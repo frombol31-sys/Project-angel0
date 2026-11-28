@@ -1,0 +1,577 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;padding:0;background:#000;overflow:hidden;width:720px;height:1280px;font-family:Inter,"DejaVu Sans",sans-serif}
+#c{position:absolute;left:0;top:0}
+#ov{position:absolute;left:0;top:0;width:720px;height:1280px;pointer-events:none}
+.sub{position:absolute;left:50%;top:930px;transform:translate(-50%,-50%);background:rgba(38,38,38,.62);color:#fff;font-weight:700;font-size:27px;line-height:1.22;padding:9px 16px 10px;border-radius:8px;text-align:center;white-space:pre;letter-spacing:.1px}
+.lab{position:absolute;color:#fff;font-weight:600;font-size:21px;letter-spacing:1.2px;text-transform:uppercase;text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 1px rgba(0,0,0,.6);white-space:nowrap}
+.lab small{display:block;font-size:14px;font-weight:500;letter-spacing:.4px;text-transform:none;opacity:.9}
+.tag{position:absolute;left:30px;top:118px;color:#fff;font-size:16px;font-weight:600;letter-spacing:1px;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.tag b{color:#f2b821;margin-right:6px}
+.counter{position:absolute;right:70px;top:190px;color:#fff;font-size:66px;font-weight:600;text-shadow:0 2px 6px rgba(0,0,0,.45)}
+.title{position:absolute;left:0;right:0;top:300px;text-align:center;color:rgba(255,255,255,.78);font-size:76px;font-weight:800;line-height:1.02;letter-spacing:2px;text-shadow:0 3px 14px rgba(0,0,0,.35)}
+.gauge{position:absolute;right:46px;top:300px;width:56px;height:330px;border:2px solid rgba(255,255,255,.85);border-radius:8px;background:rgba(20,20,20,.35)}
+.gauge i{position:absolute;left:5px;right:5px;bottom:5px;border-radius:4px}
+.gl{position:absolute;right:30px;top:268px;color:#fff;font-weight:700;font-size:16px;letter-spacing:1px;text-shadow:0 1px 3px rgba(0,0,0,.6);text-align:right;width:200px}
+.gs{position:absolute;right:30px;top:644px;font-weight:800;font-size:18px;letter-spacing:1px;text-shadow:0 1px 3px rgba(0,0,0,.6);text-align:right;width:200px}
+</style></head>
+<body>
+<canvas id="c" width="720" height="1280"></canvas>
+<div id="ov"><svg id="lines" width="720" height="1280" style="position:absolute;left:0;top:0"></svg><div id="html"></div></div>
+<script type="module">
+import * as THREE from '/node_modules/three/build/three.module.js';
+
+const TL = await (await fetch('/timeline.json')).json();
+const B = {}; TL.beats.forEach(b => B[b.key] = b);
+const T0 = k => B[k].start;
+const W = 720, H = 1280;
+
+const renderer = new THREE.WebGLRenderer({canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true});
+renderer.setSize(W, H, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xdfe3e2, 60, 420);
+const camera = new THREE.PerspectiveCamera(40, W / H, 0.1, 1200);
+
+// ---------- helpers
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeOutBack = x => { x = clamp(x); const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const lerp = (a, b, k) => a + (b - a) * k;
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({color, roughness: o.r ?? .55, metalness: o.m ?? .25, ...o.x});
+const M = {
+  yellow: std(0xe0aa1c, {r: .5, m: .15}),
+  steel: std(0x76838f, {r: .38, m: .6}),
+  dark: std(0x2c3a4c, {r: .5, m: .35}),
+  chrome: std(0xd8dde2, {r: .18, m: .95}),
+  red: std(0xd33a24, {r: .45, m: .2}),
+  orange: std(0xe2652e, {r: .7, m: .05}),
+  black: std(0x1d1f22, {r: .6, m: .2}),
+  cable: std(0x2a2a2a, {r: .4, m: .7}),
+  oil: std(0x2b1505, {r: .15, m: .1, x: {emissive: 0x120700}}),
+  oilDrop: std(0x6b3a0c, {r: .2, m: .1, x: {emissive: 0x2a1200}}),
+  white: std(0xeeeeee, {r: .5, m: .1}),
+  ball: std(0xf0c030, {r: .25, m: .5}),
+};
+function stripeTex(a = '#e0aa1c', b = '#1d1f22') {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = a; g.fillRect(0, 0, 128, 128); g.fillStyle = b;
+  for (let i = -128; i < 256; i += 40) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 20, 0); g.lineTo(i + 20 - 128, 128); g.lineTo(i - 128, 128); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+function hatchTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#e2652e'; g.fillRect(0, 0, 64, 64); g.strokeStyle = 'rgba(90,30,10,.55)'; g.lineWidth = 3;
+  for (let i = -64; i < 128; i += 16) { g.beginPath(); g.moveTo(i, 64); g.lineTo(i + 64, 0); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+M.hazard = new THREE.MeshStandardMaterial({map: stripeTex(), roughness: .5, metalness: .2});
+const hatch = hatchTex(); hatch.repeat.set(1, 12);
+M.hatch = new THREE.MeshStandardMaterial({map: hatch, roughness: .8});
+
+function box(w, h, d, mat) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; }
+function cyl(r, h, mat, seg = 32) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), mat); m.castShadow = m.receiveShadow = true; return m; }
+const UP = new THREE.Vector3(0, 1, 0);
+function stick(r, mat) { const m = cyl(r, 1, mat, 16); m.userData.set = (a, b) => { const d = b.clone().sub(a); m.position.copy(a).addScaledVector(d, .5); m.scale.set(1, d.length(), 1); m.quaternion.setFromUnitVectors(UP, d.normalize()); }; return m; }
+
+// ---------- sky & ground
+{
+  const g = new THREE.SphereGeometry(600, 32, 16);
+  const mat = new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 p; void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'varying vec3 p; void main(){float y=p.y; vec3 top=vec3(.36,.52,.74); vec3 hz=vec3(.86,.89,.90); vec3 lo=vec3(.18,.16,.15); vec3 c= y>0.? mix(hz,top,pow(clamp(y*1.6,0.,1.),.7)) : mix(hz,lo,clamp(-y*3.,0.,1.)); gl_FragColor=vec4(c,1.);}'});
+  scene.add(new THREE.Mesh(g, mat));
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
+  x.fillStyle = '#c4834e'; x.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 9000; i++) { const v = rnd(); x.fillStyle = `rgba(${v > .5 ? '255,220,180' : '90,45,20'},${.05 + rnd() * .08})`; x.fillRect(rnd() * 512, rnd() * 512, 2 + rnd() * 3, 2 + rnd() * 3); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 60);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({map: t, roughness: .95}));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  // scattered posts & cones
+  for (let i = 0; i < 70; i++) {
+    const r = 14 + rnd() * 110, a = rnd() * Math.PI * 2, px = Math.cos(a) * r, pz = Math.sin(a) * r - 10;
+    if (rnd() < .7) { const p = cyl(.35, .9, M.dark, 12); p.position.set(px, .45, pz); scene.add(p); }
+    else { const k = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 12), M.orange); k.position.set(px, .4, pz); k.castShadow = true; scene.add(k); }
+  }
+  // distant long structure on horizon
+  const far = box(700, 1.2, 1.5, std(0xb9c0c4)); far.position.set(0, 4.5, -230); scene.add(far);
+  for (let i = -340; i <= 340; i += 22) { const p = box(.8, 4.5, .8, std(0xb9c0c4)); p.position.set(i, 2.2, -230); scene.add(p); }
+}
+const hemi = new THREE.HemisphereLight(0xdfeaf5, 0x9a6a45, 1.2); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
+sun.position.set(14, 30, 20); sun.target.position.set(-4, 0, 0); scene.add(sun, sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90}); sun.shadow.bias = -0.0006;
+const under = new THREE.DirectionalLight(0xffffff, 1.6); under.position.set(4, -10, 30); under.target.position.set(0, -20, 0); scene.add(under, under.target);
+
+// ---------- underground cutaway face (z = 0)
+const FACE = {x0: -26, x1: 26, y0: -44, y1: 0, ppu: 24};
+const OIL_Y0 = -33, OIL_Y1 = -26.5, PUMP_Y = -29.6;
+{
+  const w = (FACE.x1 - FACE.x0) * FACE.ppu, h = (FACE.y1 - FACE.y0) * FACE.ppu;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  const Y = y => (FACE.y1 - y) * FACE.ppu;
+  const layers = [[0, -3.2, '#e2783a'], [-3.2, -9, '#d1602c'], [-9, -15.5, '#e88a48'], [-15.5, -21, '#c9562a'], [-21, OIL_Y1, '#df7038'], [OIL_Y1, OIL_Y0, '#2a1a10'], [OIL_Y0, -44, '#b84f28']];
+  for (const [a, b, col] of layers) {
+    g.fillStyle = col; g.fillRect(0, Y(a), w, Y(b) - Y(a));
+    g.save(); g.beginPath(); g.rect(0, Y(a), w, Y(b) - Y(a)); g.clip();
+    if (col === '#2a1a10') {
+      for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '120,70,25' : '60,35,15'},.9)`; g.beginPath(); g.arc(rnd() * w, Y(a) + rnd() * (Y(b) - Y(a)), 3 + rnd() * 5, 0, 7); g.fill(); }
+    } else {
+      g.strokeStyle = 'rgba(80,25,8,.35)'; g.lineWidth = 3;
+      const step = 22 + (layers.indexOf(layers.find(l => l[2] === col)) % 3) * 8;
+      for (let i = -h; i < w + h; i += step) { g.beginPath(); g.moveTo(i, Y(a)); g.lineTo(i - (Y(b) - Y(a)), Y(b)); g.stroke(); }
+    }
+    g.restore();
+    g.fillStyle = 'rgba(40,12,4,.55)'; g.fillRect(0, Y(b) - 2, w, 4);
+  }
+  // cut the well slot
+  const sx = (0 - FACE.x0) * FACE.ppu; g.clearRect(sx - 0.56 * FACE.ppu, 0, 1.12 * FACE.ppu, Y(-40.5));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(FACE.x1 - FACE.x0, FACE.y1 - FACE.y0), new THREE.MeshStandardMaterial({map: t, roughness: .9, alphaTest: .5, side: THREE.FrontSide}));
+  face.position.set((FACE.x0 + FACE.x1) / 2, (FACE.y0 + FACE.y1) / 2, 0); scene.add(face);
+  // top/side rim of the diorama so the cut reads as a block
+  const rim = new THREE.Mesh(new THREE.PlaneGeometry(FACE.x1 - FACE.x0, 44), std(0x7a3b1c, {r: 1}));
+  rim.rotation.x = Math.PI / 2; rim.position.set(0, -44, -22); scene.add(rim);
+}
+function half(r, h, mat) { // back half of a cylinder (z <= 0), visible from front
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 40, 1, true, Math.PI / 2, Math.PI), mat);
+  return m;
+}
+const well = new THREE.Group(); scene.add(well);
+{
+  const inner = std(0x3b4654, {r: .5, m: .5, x: {side: THREE.DoubleSide}});
+  const casing = half(.55, 40.5, inner); casing.position.y = -20.25; well.add(casing);
+  for (const s of [-1, 1]) { const e = box(.07, 40.5, .06, M.hatch); e.position.set(s * .555, -20.25, 0); e.castShadow = false; well.add(e); }
+  // perforation holes
+  for (let y = OIL_Y0 + .5; y < OIL_Y1 - .3; y += .7) for (const s of [-1, 1]) { const p = box(.1, .14, .05, M.black); p.position.set(s * .555, y, .03); well.add(p); }
+  // surface casing above ground
+  const top = cyl(.6, .5, M.dark); top.position.y = .25; well.add(top);
+}
+// annulus oil level (well beat)
+const annOil = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1, .2), M.oil); annOil.position.z = -.44; scene.add(annOil);
+
+// pump assembly (tubing + barrel + valves + plunger)
+const pump = new THREE.Group(); scene.add(pump);
+const tubMat = std(0xaab4be, {r: .4, m: .3, x2: 0, x: {side: THREE.DoubleSide}});
+const tubing = half(.31, 27.6 + PUMP_Y + 2, tubMat); tubing.position.y = (PUMP_Y + 2) / 2; pump.add(tubing);
+for (const s of [-1, 1]) { const e = box(.045, -(PUMP_Y + 2) + 0, .05, M.hatch); e.position.set(s * .315, (PUMP_Y + 2) / 2, 0); pump.add(e); }
+const barrel = half(.34, 4.2, std(0x5e6b78, {r: .3, m: .7, x: {side: THREE.DoubleSide}})); barrel.position.y = PUMP_Y; pump.add(barrel);
+for (const s of [-1, 1]) { const e = box(.06, 4.2, .05, M.hatch); e.position.set(s * .345, PUMP_Y, 0); pump.add(e); }
+const SV_Y = PUMP_Y - 1.95;
+const seat = new THREE.Mesh(new THREE.TorusGeometry(.17, .05, 12, 32), M.steel); seat.rotation.x = Math.PI / 2; seat.position.y = SV_Y; pump.add(seat);
+const svBall = new THREE.Mesh(new THREE.SphereGeometry(.15, 24, 16), M.ball); pump.add(svBall);
+const plunger = new THREE.Group(); pump.add(plunger);
+{
+  const body = cyl(.3, 1.0, std(0xa7b2bc, {r: .25, m: .8})); plunger.add(body);
+  for (const y of [-.3, 0, .3]) { const g = new THREE.Mesh(new THREE.TorusGeometry(.3, .02, 8, 32), M.dark); g.rotation.x = Math.PI / 2; g.position.y = y; plunger.add(g); }
+  const s2 = new THREE.Mesh(new THREE.TorusGeometry(.15, .04, 12, 32), M.steel); s2.rotation.x = Math.PI / 2; s2.position.y = -.55; plunger.add(s2);
+}
+const tvBall = new THREE.Mesh(new THREE.SphereGeometry(.13, 24, 16), M.ball); pump.add(tvBall);
+const tubOil = new THREE.Mesh(new THREE.BoxGeometry(.6, 1, .3), M.oil); tubOil.position.z = -.16; pump.add(tubOil);
+// sucker rod string (with couplings)
+const rodGroup = new THREE.Group(); scene.add(rodGroup);
+const rod = cyl(.06, 1, M.steel, 12); rodGroup.add(rod);
+const couplings = [];
+for (let i = 0; i < 30; i++) { const c = cyl(.1, .22, M.white, 16); rodGroup.add(c); couplings.push(c); }
+// particles
+const NP = 160;
+const parts = new THREE.InstancedMesh(new THREE.SphereGeometry(.06, 10, 8), M.oilDrop, NP); parts.frustumCulled = false; scene.add(parts);
+const P = []; for (let i = 0; i < NP; i++) P.push({y: -999, x: 0, z: 0, on: false});
+// formation inflow particles
+const NF = 60;
+const inflow = new THREE.InstancedMesh(new THREE.SphereGeometry(.09, 10, 8), M.oilDrop, NF); inflow.frustumCulled = false; scene.add(inflow);
+const Fp = []; for (let i = 0; i < NF; i++) Fp.push({s: rnd() < .5 ? -1 : 1, y: OIL_Y0 + .5 + rnd() * (OIL_Y1 - OIL_Y0 - 1), ph: rnd(), sp: .25 + rnd() * .2});
+
+// wellhead
+const wellhead = new THREE.Group(); scene.add(wellhead);
+{
+  const a = cyl(.42, .3, M.steel); a.position.y = .65; wellhead.add(a);
+  const b = cyl(.3, .9, M.red); b.position.y = 1.2; wellhead.add(b);
+  const tee = cyl(.18, 1.6, M.steel); tee.rotation.z = Math.PI / 2; tee.position.set(.8, 1.0, 0); wellhead.add(tee);
+  const fl = cyl(.15, 9, M.dark); fl.rotation.x = Math.PI / 2; fl.position.set(1.6, .35, -4.5); wellhead.add(fl);
+  const el = cyl(.16, .7, M.dark); el.position.set(1.6, .7, 0); wellhead.add(el);
+  const wheel = new THREE.Mesh(new THREE.TorusGeometry(.28, .04, 8, 24), M.yellow); wheel.position.set(1.0, 1.42, 0); wheel.rotation.x = Math.PI / 2; wellhead.add(wheel);
+  const sb = cyl(.16, .5, M.steel); sb.position.y = 1.85; wellhead.add(sb);
+  wellhead.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+}
+const polished = cyl(.07, 3.8, M.chrome, 16); scene.add(polished);
+const clamp1 = box(.42, .22, .42, M.black); scene.add(clamp1);
+
+// ---------- pumpjack factory
+const S0 = new THREE.Vector3(-4.5, 6.2, 0), A = 4.5, Bk = 3.5, O0 = new THREE.Vector3(-8, 2.4, 0), R = 1.3, L = 3.8, CABLE = 2.8;
+function beamAngle(th) {
+  const P = new THREE.Vector2(O0.x + R * Math.cos(th), O0.y + R * Math.sin(th));
+  let best = 0, bd = 1e9, prev = null;
+  for (let i = 0; i <= 400; i++) {
+    const ph = -0.9 + 1.8 * i / 400;
+    const ex = S0.x - Bk * Math.cos(ph), ey = S0.y - Bk * Math.sin(ph);
+    const f = Math.hypot(ex - P.x, ey - P.y) - L;
+    if (prev !== null && Math.sign(f) !== Math.sign(prev.f) && ey > P.y) { const r = prev.ph + (ph - prev.ph) * prev.f / (prev.f - f); if (Math.abs(r) < bd) { bd = Math.abs(r); best = r; } }
+    prev = {f, ph};
+  }
+  return best;
+}
+function buildJack(full = true) {
+  const J = {root: new THREE.Group(), parts: {}};
+  const r = J.root;
+  const add = (name, obj) => { const g = new THREE.Group(); g.add(obj); r.add(g); J.parts[name] = g; return g; };
+  // base
+  const base = new THREE.Group();
+  const sk = box(9.2, .35, 2.6, M.dark); sk.position.set(-6.4, .18, 0); base.add(sk);
+  add('base', base);
+  // samson post
+  const sp = new THREE.Group();
+  for (const z of [-.75, .75]) for (const x of [-6.2, -2.8]) { const s = stick(.13, M.yellow); s.userData.set(new THREE.Vector3(x, .35, z * 1.4), new THREE.Vector3(S0.x, S0.y - .25, z * .45)); sp.add(s); }
+  const br = box(3, .12, .12, M.yellow); br.position.set(S0.x, 2.6, -.85); sp.add(br);
+  const br2 = br.clone(); br2.position.z = .85; sp.add(br2);
+  const bearing = box(.7, .4, 1.1, M.steel); bearing.position.copy(S0).add(new THREE.Vector3(0, -.15, 0)); sp.add(bearing);
+  add('post', sp);
+  // beam (rotating group at pivot)
+  const beam = new THREE.Group(); beam.position.copy(S0); r.add(beam); J.parts.beam = beam;
+  const bb = box(A + Bk + .2, .5, .38, M.yellow); bb.position.set((A - Bk) / 2 - .5, .25, 0); beam.add(bb);
+  const tipStub = box(.9, .5, .38, M.yellow); tipStub.position.set(A - .45 - .25, .25, 0); beam.add(tipStub); J.parts.tipStub = tipStub;
+  const eq = box(.5, .35, 2.0, M.steel); eq.position.set(-Bk, -.05, 0); beam.add(eq);
+  // horsehead
+  const head = new THREE.Group(); beam.add(head); J.parts.head = head;
+  {
+    const sh = new THREE.Shape(); const a0 = -.42, a1 = .5, n = 24;
+    sh.moveTo((A - 1.3) * Math.cos(a0), A * Math.sin(a0));
+    for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; sh.lineTo(A * Math.cos(a), A * Math.sin(a)); }
+    sh.lineTo((A - 1.4) * Math.cos(a1), A * Math.sin(a1)); sh.lineTo(A - 1.6, .4); sh.lineTo(A - 1.6, -.1); sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, {depth: .7, bevelEnabled: true, bevelSize: .04, bevelThickness: .04, bevelSegments: 1, curveSegments: 24});
+    g.translate(0, 0, -.35);
+    const m = new THREE.Mesh(g, M.yellow); m.castShadow = m.receiveShadow = true; head.add(m);
+    const face = new THREE.Mesh(new THREE.CylinderGeometry(A + .02, A + .02, .74, 48, 1, true, Math.PI / 2 - a1, a1 - a0), M.dark);
+    face.rotation.x = Math.PI / 2; face.rotation.y = 0; head.add(face);
+  }
+  if (full) {
+    // gearbox + motor
+    const gb = new THREE.Group();
+    const g1 = box(1.5, 2.3, 1.2, M.steel); g1.position.set(O0.x, O0.y - .85, 0); gb.add(g1);
+    const g2 = box(1.1, .5, 1.0, M.steel); g2.position.set(O0.x - .6, .6, 0); gb.add(g2);
+    const shaft = cyl(.2, 2.3, M.dark); shaft.rotation.x = Math.PI / 2; shaft.position.copy(O0); gb.add(shaft);
+    add('gearbox', gb);
+    const mo = new THREE.Group();
+    const mm = cyl(.55, 1.4, M.red); mm.rotation.x = Math.PI / 2; mm.position.set(O0.x - 2.3, 1.05, .1); mo.add(mm);
+    const mb = box(1.3, .4, 1.3, M.dark); mb.position.set(O0.x - 2.3, .45, .1); mo.add(mb);
+    const fins = box(.08, 1.15, 1.2, M.red); fins.position.set(O0.x - 2.3, 1.05, .1); mo.add(fins);
+    const pul = cyl(.35, .18, M.black); pul.rotation.x = Math.PI / 2; pul.position.set(O0.x - 2.3, 1.05, .9); mo.add(pul); J.parts.pulley = pul;
+    const belt = stick(.05, M.black); belt.userData.set(new THREE.Vector3(O0.x - 2.3, 1.4, .9), new THREE.Vector3(O0.x - .6, 1.1, .9)); mo.add(belt);
+    const belt2 = stick(.05, M.black); belt2.userData.set(new THREE.Vector3(O0.x - 2.3, .7, .9), new THREE.Vector3(O0.x - .6, .7, .9)); mo.add(belt2);
+    add('motor', mo);
+    // cranks
+    const cr = new THREE.Group(); cr.position.copy(O0); r.add(cr); J.parts.crank = cr;
+    const cws = new THREE.Group(); cr.add(cws); J.parts.cw = cws;
+    for (const z of [-1.0, 1.0]) {
+      const arm = box(R + .6, .42, .18, M.steel); arm.position.set(R / 2 - .1, 0, z); cr.add(arm);
+      const pin = cyl(.12, .3, M.dark); pin.rotation.x = Math.PI / 2; pin.position.set(R, 0, z * 1.1); cr.add(pin);
+      const w = box(1.0, 1.25, .34, M.hazard); w.position.set(R * .55, 0, z * 1.22); cws.add(w);
+    }
+    // pitmans
+    J.pit = [];
+    const pg = new THREE.Group(); r.add(pg); J.parts.pitman = pg;
+    for (const z of [-1.1, 1.1]) { const s = stick(.11, M.yellow); pg.add(s); J.pit.push({s, z}); }
+  }
+  // bridle & carrier bar
+  const br3 = new THREE.Group(); r.add(br3); J.parts.bridle = br3;
+  J.cab = [stick(.035, M.cable), stick(.035, M.cable)]; J.cab.forEach(c => br3.add(c));
+  J.wrap = []; for (let i = 0; i < 10; i++) { const s = stick(.035, M.cable); br3.add(s); J.wrap.push(s); }
+  J.carrier = box(.9, .16, .3, M.dark); br3.add(J.carrier);
+  r.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  J.update = (th, amp = 1, vis = {}) => {
+    const phi = beamAngle(th) * amp;
+    J.parts.beam.rotation.z = phi;
+    if (J.parts.crank) {
+      // when amp < 1 we still show real crank angle (only used for full jacks with amp 1)
+      J.parts.crank.rotation.z = th;
+      const pin = new THREE.Vector3(O0.x + R * Math.cos(th), O0.y + R * Math.sin(th), 0);
+      const end = new THREE.Vector3(S0.x - Bk * Math.cos(phi), S0.y - Bk * Math.sin(phi), 0);
+      J.pit.forEach(p => p.s.userData.set(pin.clone().setZ(p.z), end.clone().add(new THREE.Vector3(0, -.1, p.z * .9))));
+      J.parts.pulley.rotation.y = th * 4;
+    }
+    const carY = S0.y - CABLE + A * phi;
+    for (const [i, z] of [[0, -.2], [1, .2]].entries()) J.cab[i].userData.set(new THREE.Vector3(S0.x + A + .03, S0.y, z[1]), new THREE.Vector3(S0.x + A + .03, carY, z[1]));
+    // wrap along the head arc (from tangent point up to top of head)
+    const aTop = .5 + phi;
+    for (let i = 0; i < J.wrap.length; i++) {
+      const a = (aTop) * i / J.wrap.length, b = (aTop) * (i + 1) / J.wrap.length;
+      const p = new THREE.Vector3(S0.x + (A + .03) * Math.cos(a), S0.y + (A + .03) * Math.sin(a), 0), q = new THREE.Vector3(S0.x + (A + .03) * Math.cos(b), S0.y + (A + .03) * Math.sin(b), 0);
+      J.wrap[i].userData.set(p, q);
+    }
+    J.carrier.position.set(S0.x + A + .03, carY, 0);
+    return {phi, carY};
+  };
+  return J;
+}
+const jack = buildJack(true); scene.add(jack.root);
+const extra = [];
+for (const [x, z, ry, ph] of [[-26, -40, .5, 1.3], [24, -55, -.4, 2.6], [-60, -90, .9, .4], [52, -110, -.2, 4.1], [-14, -130, .2, 3.3], [90, -70, -.9, 5.0]]) {
+  const j = buildJack(true); j.root.position.set(x, 0, z); j.root.rotation.y = ry; j.ph = ph; scene.add(j.root);
+  const wh = wellhead.clone(); wh.position.set(0, 0, 0); j.root.add(wh); const pr = polished.clone(); j.root.add(pr); j.pr = pr; extra.push(j);
+}
+
+// arc guide (beam/arc beats)
+const arcLine = (() => {
+  const pts = []; for (let i = 0; i <= 60; i++) { const a = -.5 + i / 60; pts.push(new THREE.Vector3(S0.x + A * Math.cos(a), S0.y + A * Math.sin(a), .5)); }
+  const g = new THREE.BufferGeometry().setFromPoints(pts);
+  const l = new THREE.Line(g, new THREE.LineDashedMaterial({color: 0xffffff, dashSize: .25, gapSize: .15, transparent: true}));
+  l.computeLineDistances(); l.visible = false; return l;
+})();
+const badRod = stick(.07, M.chrome); scene.add(badRod);
+
+// ---------- motion state
+const OMEGA = 2 * Math.PI / 5.2;
+function speedAt(t) { // slow motion during cw2
+  const a = T0('cw2') - .3, b = T0('cycle') - .4;
+  if (t > a && t < b) return lerp(1, .32, ease((t - a) / .8) * ease((b - t) / .8));
+  return 1;
+}
+function ampAt(t) { // rod motion amplitude: stops while "too heavy", restarts with the beam
+  const s1 = T0('weight') - .3, s2 = T0('beam') + .8;
+  if (t < s1) return 1;
+  if (t < s1 + 1.2) return 1 - ease((t - s1) / 1.2);
+  if (t < s2) return 0;
+  return ease((t - s2) / 1.5);
+}
+const appear = {
+  pump: T0('pump') + .2, post: T0('idea') + .9, beam: T0('idea') + 1.3, head: T0('head') + .6,
+  gearbox: T0('motor') + .3, motor: T0('motor') + .8, crank: T0('crank') + .2, pitman: T0('crank') + .9, cw: T0('cw') + .5,
+};
+const dropIn = (t, t0, hgt = 8) => t < t0 ? null : (1 - easeOutBack((t - t0) / 1.0)) * hgt;
+
+// ---------- camera keys
+const CAM = {
+  intro: {p0: [5, 2.4, 15], t0: [0, 1.4, 0], p: [7, -16, 52], t: [0, -19, 0]},
+  well: {p: [2.4, -22.8, 9.5], t: [0, -23.8, 0]},
+  pump: {p: [2.2, -29.0, 6.4], t: [0, -29.5, 0], d: [-.25, .05, -.1]},
+  up: {p: [1.6, -29.3, 5.6], t: [0, -29.8, 0], d: [-.12, 0, 0]},
+  down: {p: [-1.6, -29.3, 5.6], t: [0, -29.6, 0], d: [.12, 0, 0]},
+  ratchet: {p: [2.5, -25.5, 12], t: [0, -26.5, 0], d: [0, .3, 0]},
+  rods: {p0: [2.0, -27, 9], t0: [0, -27, 0], p: [2.0, -2.2, 9], t: [0, -1.8, 0]},
+  weight: {p: [3.8, 2.6, 8.5], t: [0, 1.6, 0], d: [-.1, 0, 0]},
+  idea: {p: [6, 6.5, 22], t: [-3.5, 4, 0], d: [-.1, 0, 0]},
+  beam: {p: [5, 6, 29], t: [-4.2, 4, 0], d: [-.15, 0, 0]},
+  arc: {p: [3.5, 6.5, 13.5], t: [-.4, 5, 0], d: [-.06, 0, 0]},
+  head: {p: [5, 6.5, 15], t: [-.6, 4.6, 0], d: [-.1, 0, 0]},
+  motor: {p: [-13.5, 4.2, 11], t: [-9, 2.0, 0], d: [.1, 0, 0]},
+  crank: {p: [-2.5, 5.5, 17], t: [-7, 3.6, 0], d: [-.1, 0, 0]},
+  load: {p: [6, 6.2, 30], t: [-4.4, 4.0, 0], d: [-.1, 0, 0]},
+  cw: {p: [-11.5, 4.0, 9.5], t: [-8, 2.4, 0], d: [.1, 0, 0]},
+  cw2: {p: [-2.2, 4.2, 15.5], t: [-6.8, 3.6, 0], d: [-.08, 0, 0]},
+  cycle: {p: [16, 9, 36], t: [-4, 3.5, -6], d: [-.5, .05, 0]},
+  final: {p0: [-20, 4, 22], t0: [-4, 4, 0], p: [-26, 7, 30], t: [-4, 4, 0]},
+};
+function camFor(t) {
+  const bs = TL.beats; let i = 0; for (let k = 0; k < bs.length; k++) if (t >= bs[k].start - .35) i = k;
+  const b = bs[i], key = CAM[b.key], next = bs[i + 1];
+  const end = next ? next.start - .35 : TL.total;
+  const st = b.start - .35, k = clamp((t - st) / (end - st));
+  let p, tg;
+  if (key.p0) { const e = ease(k); p = key.p0.map((v, j) => lerp(v, key.p[j], e)); tg = key.t0.map((v, j) => lerp(v, key.t[j], e)); }
+  else { const d = key.d || [0, 0, 0]; p = key.p.map((v, j) => v + d[j] * (t - st)); tg = key.t; }
+  if (i > 0) { // blend from previous beat
+    const prevB = bs[i - 1], pk = CAM[prevB.key]; const tr = (b.key === 'rods' || b.key === 'final') ? 1.0 : 1.3;
+    const kk = ease((t - st) / tr);
+    if (kk < 1) {
+      let pp, pt;
+      if (pk.p0) { pp = pk.p; pt = pk.t; } else { const d = pk.d || [0, 0, 0]; const dt = st - (prevB.start - .35); pp = pk.p.map((v, j) => v + d[j] * dt); pt = pk.t; }
+      p = pp.map((v, j) => lerp(v, p[j], kk)); tg = pt.map((v, j) => lerp(v, tg[j], kk));
+    }
+  }
+  return {p, tg, key: b.key, local: t - b.start, beat: b};
+}
+
+// ---------- overlay
+const ovHtml = document.getElementById('html'), svg = document.getElementById('lines');
+const proj = v => { const p = v.clone().project(camera); return {x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H, z: p.z}; };
+function subtitleChunks(text) {
+  const words = text.split(' '); const ch = []; let cur = '';
+  for (const w of words) { if ((cur + ' ' + w).trim().length > 30 && cur) { ch.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); if (/[.!:]$/.test(w) && cur.length > 8) { ch.push(cur); cur = ''; } }
+  if (cur) ch.push(cur);
+  return ch.map(c => { if (c.length <= 17) return c; const ws = c.split(' '); let best = c, bd = 1e9; for (let i = 1; i < ws.length; i++) { const a = ws.slice(0, i).join(' '), b = ws.slice(i).join(' '); const d = Math.abs(a.length - b.length); if (d < bd) { bd = d; best = a + '\n' + b; } } return best; });
+}
+TL.beats.forEach(b => { const ch = subtitleChunks(b.text); const tot = ch.reduce((s, c) => s + c.length + 6, 0); let acc = b.start; b.chunks = ch.map(c => { const d = (c.length + 6) / tot * b.dur; const o = {text: c, s: acc, e: acc + d}; acc += d; return o; }); });
+
+const LAB = (k, text, anchor, dx, dy, opt = {}) => ({k, text, anchor, dx, dy, ...opt});
+const V = (x, y, z = 0) => () => new THREE.Vector3(x, y, z);
+let ST = {}; // per-frame state for labels
+const LABELS = [
+  LAB('intro', 'OIL', V(-9, -29.8, 0), 0, 0, {from: 1.2, plain: true}),
+  LAB('intro', '≈ 2 KM', V(6.5, -14, 0), 0, 0, {from: .6, plain: true, dim: [new THREE.Vector3(5, 0, .1), new THREE.Vector3(5, -29.6, .1)]}),
+  LAB('well', 'NOT ENOUGH PRESSURE', () => new THREE.Vector3(.45, ST.annTop, .3), 40, -110, {from: 2.2}),
+  LAB('pump', 'BARREL', V(.34, PUMP_Y + 1.2, 0), 70, -60, {from: 2.4}),
+  LAB('pump', 'PLUNGER', () => plunger.position.clone().add(new THREE.Vector3(-.3, .2, .2)), -110, -90, {from: 3.4}),
+  LAB('pump', 'VALVES', () => new THREE.Vector3(.15, SV_Y, .1), 90, 70, {from: 4.6}),
+  LAB('up', () => ST.v > 0 ? 'UPSTROKE ↑' : '', () => plunger.position.clone().add(new THREE.Vector3(.3, .3, 0)), 80, -110, {from: 0}),
+  LAB('up', () => ST.v > 0 ? 'OPEN' : 'CLOSED', () => svBall.position.clone(), 110, 40, {from: .5, color: () => ST.v > 0 ? '#7cf09a' : '#ff8a7a'}),
+  LAB('down', () => ST.v < 0 ? 'DOWNSTROKE ↓' : '', () => plunger.position.clone().add(new THREE.Vector3(-.3, .3, 0)), -230, -110, {from: 0}),
+  LAB('down', () => ST.v < 0 ? 'OPEN' : 'CLOSED', () => tvBall.position.clone(), -95, 60, {from: .5, color: () => ST.v < 0 ? '#7cf09a' : '#ff8a7a'}),
+  LAB('ratchet', 'OIL RISES', () => new THREE.Vector3(.3, ST.oilTop, .2), 60, -70, {from: .3}),
+  LAB('rods', 'SUCKER RODS', () => new THREE.Vector3(.06, camera.position.y + .6, 0), 120, -40, {from: .2}),
+  LAB('weight', '↓ ≈ 10 TONS', V(1.7, 3.6, 0), 0, 0, {from: 1.3, plain: true}),
+  LAB('idea', 'WALKING BEAM', V(-6.5, 6.7, 0), -60, -120, {from: 1.6}),
+  LAB('idea', 'SAMSON POST', V(-3.8, 3.4, .4), 90, 40, {from: 1.6}),
+  LAB('arc', 'ARC', V(S0.x + A * Math.cos(.45), S0.y + A * Math.sin(.45), .5), 70, -50, {from: .8}),
+  LAB('head', 'HORSEHEAD', () => new THREE.Vector3(S0.x + A - .6, S0.y + .9 + A * ST.phi, .3), 40, -110, {from: 1.2}),
+  LAB('head', '↕ UP & DOWN ONLY', () => new THREE.Vector3(0, ST.carY - 1.2, 0), 60, 30, {from: 2.6, plain: true}),
+  LAB('motor', 'MOTOR', V(O0.x - 2.3, 1.7, .4), -60, -140, {from: 1.2}),
+  LAB('motor', 'GEARBOX', V(O0.x, 2.0, .6), 80, -150, {from: 1.6}),
+  LAB('crank', 'CRANK', () => new THREE.Vector3(O0.x + R * .5 * Math.cos(ST.th), O0.y + R * .5 * Math.sin(ST.th), 1.1), 90, 110, {from: .8}),
+  LAB('crank', 'PITMAN ARM', () => new THREE.Vector3(O0.x + .5 * (R * Math.cos(ST.th) - Bk * Math.cos(ST.phi) + 4.5 + 0), 4.3, 1.1), 90, -80, {from: 1.4}),
+  LAB('cw', 'COUNTERWEIGHTS', () => new THREE.Vector3(O0.x + R * .55 * Math.cos(ST.th), O0.y + R * .55 * Math.sin(ST.th), 1.4), -70, 130, {from: .9}),
+  LAB('cw2', () => ST.vr < 0 ? '↑ STORING ENERGY' : '↓ HELPING MOTOR', () => new THREE.Vector3(O0.x + R * .55 * Math.cos(ST.th), O0.y + R * .55 * Math.sin(ST.th), 1.4), 60, 150, {from: .3, color: () => ST.vr < 0 ? '#ffd35a' : '#7cf09a'}),
+  LAB('cycle', '≈ 10 STROKES PER MINUTE', V(-2, 9.5, 0), 0, 0, {from: .8, plain: true, small: true}),
+];
+function overlay(t, cam) {
+  let h = '', l = '';
+  // subtitles
+  const b = cam.beat;
+  for (const bb of TL.beats) for (const c of bb.chunks) if (t >= c.s && t < c.e + (c === bb.chunks[bb.chunks.length - 1] ? .3 : 0)) h += `<div class="sub">${c.text.replace(/&/g, '&amp;')}</div>`;
+  // labels
+  for (const lb of LABELS) {
+    const beat = B[lb.k]; const nb = TL.beats[TL.beats.indexOf(beat) + 1];
+    const s = beat.start + lb.from, e = nb ? nb.start - .2 : TL.total;
+    if (t < s || t > e) continue;
+    const txt = typeof lb.text === 'function' ? lb.text() : lb.text; if (!txt) continue;
+    const op = Math.min(clamp((t - s) / .3), clamp((e - t) / .3));
+    const a = proj(lb.anchor()); if (a.z > 1) continue;
+    const col = lb.color ? lb.color() : '#fff';
+    if (lb.dim) {
+      const p1 = proj(lb.dim[0]), p2 = proj(lb.dim[1]);
+      l += `<g opacity="${op}" stroke="#fff" stroke-width="1.6"><line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}"/><line x1="${p1.x - 8}" y1="${p1.y}" x2="${p1.x + 8}" y2="${p1.y}"/><line x1="${p2.x - 8}" y1="${p2.y}" x2="${p2.x + 8}" y2="${p2.y}"/></g>`;
+      h += `<div class="lab" style="left:${p1.x + 14}px;top:${(p1.y + p2.y) / 2 - 14}px;opacity:${op}">${txt}</div>`;
+      continue;
+    }
+    if (lb.plain) { h += `<div class="lab" style="left:${a.x}px;top:${a.y}px;transform:translate(-50%,-50%);opacity:${op};font-size:${lb.small ? 18 : 24}px">${txt}</div>`; continue; }
+    const lx = a.x + lb.dx, ly = a.y + lb.dy;
+    const grow = clamp((t - s) / .35);
+    l += `<g opacity="${op}"><circle cx="${a.x}" cy="${a.y}" r="3.2" fill="#fff"/><line x1="${a.x}" y1="${a.y}" x2="${lerp(a.x, lx, grow)}" y2="${lerp(a.y, ly, grow)}" stroke="#fff" stroke-width="1.5"/></g>`;
+    const left = lb.dx < 0;
+    h += `<div class="lab" style="left:${lx}px;top:${ly}px;transform:translate(${left ? '-100%' : '0'},-50%) translateX(${left ? -6 : 6}px);opacity:${op * grow};color:${col}">${txt}</div>`;
+  }
+  if (t > T0('arc') + .6 && t < T0('head') + .8) {
+    const op = Math.min(clamp((t - T0('arc') - .6) / .4), clamp((T0('head') + .8 - t) / .4));
+    let d = ''; for (let i = 0; i <= 40; i++) { const an = -.5 + i / 40; const q = proj(new THREE.Vector3(S0.x + A * Math.cos(an), S0.y + A * Math.sin(an), .2)); d += (i ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1); }
+    l += `<path d="${d}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="10 8" opacity="${op}"/>`;
+  }
+  // tags
+  const k = cam.key;
+  if (['pump', 'up', 'down'].includes(k)) h += `<div class="tag"><b>//</b>CUTAWAY</div>`;
+  if (k === 'cw2' && cam.local > -.2) h += `<div class="tag"><b>//</b>SLOW MOTION</div>`;
+  if (k === 'rods') { const n = Math.max(1, Math.round(Math.pow(clamp((t - b.start - .3) / (b.dur - .3)), 1.6) * 200)); h += `<div class="counter">×${n}</div>`; }
+  if (k === 'well') h += `<div class="tag"><b>//</b>WELL · CROSS-SECTION</div>`;
+  // load gauge
+  const gs = T0('load') + 1.0, ge = T0('cycle') - .3;
+  if (t > gs && t < ge) {
+    const op = Math.min(clamp((t - gs) / .4), clamp((ge - t) / .4));
+    const v = ST.load; const col = v > .78 ? '#ff4b3a' : v < .2 ? '#9aa3ab' : '#5fe08a';
+    const st = t < T0('cw') + 1.5 ? (v > .78 ? 'OVERLOAD' : v < .2 ? 'IDLE' : '') : 'BALANCED';
+    h += `<div style="opacity:${op}"><div class="gl">MOTOR LOAD</div><div class="gauge"><i style="height:${(v * 316).toFixed(1)}px;background:${col}"></i></div><div class="gs" style="color:${col}">${st}</div></div>`;
+  }
+  // title
+  if (k === 'final') { const o = clamp((cam.local - 1.4) / .8); h += `<div class="title" style="opacity:${o};transform:scale(${lerp(1.08, 1, ease(o))})">THE<br>PUMPJACK</div>`; }
+  ovHtml.innerHTML = h; svg.innerHTML = l;
+}
+
+// ---------- frame
+let lastT = null, theta = -Math.PI / 2 + .3, prevPlY = null, prevRod = null;
+window.renderAt = (t) => {
+  const dt = lastT === null ? 0 : t - lastT; lastT = t;
+  theta += OMEGA * speedAt(t) * dt;
+  const amp = ampAt(t);
+  // visibility & drop-ins
+  const vis = (name, t0, hgt = 8) => { const g = jack.parts[name]; const d = dropIn(t, t0, hgt); g.visible = d !== null; if (d !== null) g.position.y = d; return d !== null; };
+  jack.parts.base.visible = t > appear.post - .2; if (jack.parts.base.visible) jack.parts.base.position.y = (dropIn(t, appear.post - .2, 3)) || 0;
+  vis('post', appear.post, 10);
+  const beamOn = t > appear.beam; jack.parts.beam.visible = beamOn;
+  vis('gearbox', appear.gearbox); vis('motor', appear.motor);
+  const crankOn = t > appear.crank; jack.parts.crank.visible = crankOn; jack.parts.pitman.visible = t > appear.pitman;
+  jack.parts.cw.visible = t > appear.cw; if (jack.parts.cw.visible) jack.parts.cw.position.y = 0;
+  const headOn = t > appear.head; jack.parts.head.visible = headOn; jack.parts.tipStub.visible = !headOn;
+  if (headOn) { const k = easeOutBack((t - appear.head) / .9); jack.parts.head.scale.setScalar(Math.max(.01, k)); }
+  jack.parts.bridle.visible = headOn && t > appear.head + .5;
+  const r = jack.update(theta, amp);
+  if (beamOn && t < appear.beam + 1.2) { jack.parts.beam.position.y = S0.y + (dropIn(t, appear.beam, 7) || 0); } else jack.parts.beam.position.y = S0.y;
+  ST.phi = r.phi; ST.carY = r.carY; ST.th = theta;
+  // rod vertical displacement (beam drives everything)
+  const disp = A * r.phi; // + up
+  const preHead = t < appear.head + .5;
+  // bad rod: attached to straight beam tip
+  const tip = new THREE.Vector3(S0.x + A * Math.cos(r.phi), jack.parts.beam.position.y + A * Math.sin(r.phi), 0);
+  const tipX = S0.x + A + (tip.x - (S0.x + A)) * 3.0;
+  badRod.visible = beamOn && preHead;
+  if (badRod.visible) badRod.userData.set(new THREE.Vector3(tipX, tip.y, 0), new THREE.Vector3(0, 1.9, 0));
+  arcLine.visible = t > T0('arc') + .6 && t < T0('head') + .8;
+  // polished rod
+  const carY = preHead ? 3.4 + disp : r.carY;
+  polished.visible = !badRod.visible; polished.position.set(0, carY - 1.6, 0);
+  clamp1.visible = polished.visible; clamp1.position.set(0, carY + .05, 0);
+  // underground
+  const plY = PUMP_Y + .25 + disp * .55;
+  const v = prevPlY === null ? 0 : plY - prevPlY; prevPlY = plY; ST.v = Math.abs(v) < 1e-5 ? ST.v ?? 0 : v;
+  ST.vr = v;
+  const pumpD = dropIn(t, appear.pump, 6); pump.visible = pumpD !== null; pump.position.y = pumpD || 0;
+  plunger.position.set(0, plY, 0);
+  svBall.position.set(0, SV_Y + .12 + (v > 1e-5 ? .16 : 0), 0);
+  tvBall.position.set(0, plY - .62 - (v < -1e-5 ? .14 : 0), 0);
+  // rod string from plunger up to surface
+  const rodTop = preHead && !beamOn ? carY - 2 : carY - 2;
+  rod.position.set(0, (plY + .5 + Math.min(rodTop, 1.5)) / 2 + (pumpD || 0), 0);
+  rod.scale.y = Math.max(.1, Math.min(rodTop, 1.5) - (plY + .5));
+  rodGroup.visible = pump.visible;
+  couplings.forEach((c, i) => { c.position.set(0, plY + 1.5 + i * 1.0 + (pumpD || 0), 0); c.visible = c.position.y < -.2; });
+  // oil levels
+  const wl = T0('well');
+  ST.annTop = lerp(OIL_Y0 + .2, -22, ease((t - wl - .3) / 2.4));
+  annOil.scale.y = ST.annTop - OIL_Y0 + 1; annOil.position.y = (ST.annTop + OIL_Y0 - 1) / 2; annOil.visible = t > wl;
+  const rk = clamp((t - T0('ratchet')) / (T0('idea') - T0('ratchet')));
+  ST.oilTop = lerp(PUMP_Y + 2.0, 1.2, Math.pow(rk, .9));
+  tubOil.visible = t > T0('ratchet') - .2 && pump.visible;
+  tubOil.scale.y = Math.max(.01, ST.oilTop - (PUMP_Y + 2.1)); tubOil.position.y = (ST.oilTop + PUMP_Y + 2.1) / 2;
+  // particle ratchet inside the barrel
+  if (pump.visible) {
+    const top = PUMP_Y + 2.1, chamberBot = SV_Y + .2, plBot = plY - .55, plTop = plY + .5;
+    for (const p of P) {
+      if (!p.on) continue;
+      if (v > 0 && p.y > plTop - .2) p.y += v;
+      if (v > 0 && p.y < plBot) p.y += v * clamp((p.y - chamberBot) / Math.max(.05, plBot - chamberBot), 0, 1);
+      if (p.y > plBot - .05 && p.y < plTop + .05) { if (v < 0) { p.y = plTop + .05 + rnd() * .1; } else if (v > 0) p.y = Math.min(p.y, plBot - .05); }
+      if (p.y > top) p.on = false;
+    }
+    if (v > 0 && t > appear.pump + 1) { // spawn new oil through the standing valve
+      let low = 99; for (const p of P) if (p.on && p.y < plBot && p.y < low) low = p.y;
+      if (low - chamberBot > .14) for (let n = 0; n < 2; n++) { const q = P.find(p => !p.on); if (q) { q.on = true; q.y = chamberBot + rnd() * .05; q.x = (rnd() - .5) * .4; q.z = .05 + rnd() * .2; } }
+    }
+  }
+  const m4 = new THREE.Matrix4();
+  P.forEach((p, i) => { m4.makeTranslation(p.x, p.on && pump.visible ? p.y : -999, p.z); parts.setMatrixAt(i, m4); }); parts.instanceMatrix.needsUpdate = true;
+  // formation inflow toward perforations (from 'well' beat)
+  Fp.forEach((f, i) => { const k = ((t * f.sp + f.ph) % 1); const x = f.s * lerp(6, .6, k); m4.makeTranslation(x, f.y, .12); if (t < wl + .2) m4.makeTranslation(0, -999, 0); inflow.setMatrixAt(i, m4); }); inflow.instanceMatrix.needsUpdate = true;
+  // motor load
+  const rodV = prevRod === null ? 0 : (carY - prevRod) / Math.max(dt, 1e-3); prevRod = carY;
+  const vn = rodV / (OMEGA * speedAt(t) * 2.0 + 1e-3);
+  const balanced = t > appear.cw + .6 ? ease((t - appear.cw - .6) / 1.0) : 0;
+  const raw = vn > 0 ? clamp(.12 + vn * 1.05, 0, 1) : clamp(.06 + vn * .02, 0, 1);
+  ST.load = lerp(raw, .5 + .07 * Math.sin(theta * 2), balanced);
+  ST.vr = rodV;
+  // extra jacks
+  extra.forEach(j => { const rr = j.update(theta + j.ph, 1); j.pr.position.set(0, rr.carY - 1.6, 0); j.root.visible = t > T0('cycle') - .4; });
+  // camera
+  const cam = camFor(t);
+  camera.position.set(...cam.p); camera.lookAt(new THREE.Vector3(...cam.tg));
+  renderer.render(scene, camera);
+  overlay(t, cam);
+  return true;
+};
+window.TOTAL = TL.total;
+window.ready = true;
+</script>
+</body></html>
