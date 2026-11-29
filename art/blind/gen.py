@@ -91,6 +91,13 @@ def sub(text):
 
 SH_L, SH_R = (-68, -415), (68, -415)
 
+# ---- анимация (для видео): время кадра внутри шота, флаги шота, кто говорит
+ANIM = False
+NOW = 0.0
+FLAGS = {}
+TALK = set()
+HIDE_PEOPLE = False
+
 
 def arm(p, spec, color, skin):
     px, py = p
@@ -181,13 +188,33 @@ def head(skin, hair, hair_c, eyes, look, mouth, brows, extras, top):
 
 def person(x, y, s=1.0, top='#4f6b45', pants='#2e3440', skin='#e8b991', hair='short', hair_c='#4a3022',
            eyes='see', look=(0, 0), arms=(10, -10), mouth='line', brows=None, extras=(), shoes='#1e1e22',
-           head_only=False, opacity=1):
+           head_only=False, opacity=1, role=None):
+    if HIDE_PEOPLE:
+        return ''
     g = []
+    lower = []
+    bob = 0.0
+    hrot = 0.0
+    if ANIM:
+        t = NOW
+        ph = (x * 7.31 + y * 3.17 + s * 97.0) % 6.283
+        bob = 4 * math.sin(2 * math.pi * t / 3.3 + ph)
+        hrot = 2.2 * math.sin(1.1 * t + ph)
+        if eyes in ('see', 'blind') and ((t + ph * 0.6) % 3.9) < 0.13:
+            eyes = 'closed'
+        if eyes == 'blind':
+            look = (look[0] + 6 * math.sin(0.8 * t + ph), look[1] + 2 * math.sin(0.5 * t + ph))
+            arms = tuple(a + 10 * math.sin(1.7 * t + ph + k) if isinstance(a, (int, float)) and abs(a) > 40 else a
+                         for k, a in enumerate(arms))
+        elif eyes == 'see':
+            look = (look[0] + 3 * math.sin(0.45 * t + ph), look[1])
+        if role and role in TALK:
+            mouth = 'line' if math.sin(1.4 * t + ph) > 0.55 else ['open', 'o', 'line', 'o', 'open'][int(t * 9 + ph) % 5]
     if not head_only:
         if 'backpack' in extras:
             g.append(rect(-96, -425, 192, 190, '#7a5230', rx=34))
-        g.append(rect(-50, -232, 42, 220, pants, rx=10) + rect(8, -232, 42, 220, pants, rx=10))
-        g.append(rect(-56, -22, 54, 22, shoes, rx=8) + rect(2, -22, 54, 22, shoes, rx=8))
+        lower.append(rect(-50, -232, 42, 220, pants, rx=10) + rect(8, -232, 42, 220, pants, rx=10))
+        lower.append(rect(-56, -22, 54, 22, shoes, rx=8) + rect(2, -22, 54, 22, shoes, rx=8))
         g.append(rect(-18, -478, 36, 60, shade(skin, .9)))
         g.append(rect(-80, -432, 160, 230, top, rx=34))
         if 'zip' in extras:
@@ -222,37 +249,46 @@ def person(x, y, s=1.0, top='#4f6b45', pants='#2e3440', skin='#e8b991', hair='sh
         if 'goods' in extras:
             g.append(rect(-90, -370, 180, 70, '#3d7cc0', rx=8) + rect(-70, -410, 60, 44, '#a9b0b8', rx=6)
                      + rect(0, -414, 64, 48, '#e2c35c', rx=6) + rect(-80, -340, 160, 8, '#2c5f99'))
+        if 'bread' in extras:
+            g.append(f'<ellipse cx="{hl[0]:.0f}" cy="{hl[1] - 20:.0f}" rx="70" ry="32" fill="#c8893f"/>'
+                     f'<path d="M{hl[0] - 40:.0f},{hl[1] - 34:.0f} l14,22 M{hl[0] - 10:.0f},{hl[1] - 40:.0f} l14,24 M{hl[0] + 20:.0f},{hl[1] - 38:.0f} l14,22" stroke="#9c6428" stroke-width="5"/>')
         if 'darkglasses_hand' in extras:
             g.append(f'<g transform="translate({hr[0]:.0f} {hr[1] - 10:.0f})"><circle cx="-14" cy="0" r="14" fill="#111"/><circle cx="14" cy="0" r="14" fill="#111"/></g>')
-    g.append(head(skin, hair, hair_c, eyes, look, mouth, brows, extras, top))
+    hd = head(skin, hair, hair_c, eyes, look, mouth, brows, extras, top)
+    if hrot:
+        hd = f'<g transform="rotate({hrot:.2f} 0 -470)">{hd}</g>'
+    g.append(hd)
     op = f' opacity="{opacity}"' if opacity != 1 else ''
-    return f'<g transform="translate({x:.0f} {y:.0f}) scale({s})"{op}>' + ''.join(g) + '</g>'
+    up = ''.join(g)
+    if bob:
+        up = f'<g transform="translate(0 {bob:.2f})">{up}</g>'
+    return f'<g transform="translate({x:.1f} {y:.1f}) scale({s})"{op}>' + ''.join(lower) + up + '</g>'
 
 
 # Персонажи
 def hero(x, y, s=1, **kw):
-    base = dict(top='#4f6b45', pants='#2e3440', hair='short', hair_c='#4a3022', eyes='see', extras=('zip', 'backpack'))
+    base = dict(top='#4f6b45', pants='#2e3440', hair='short', hair_c='#4a3022', eyes='see', extras=('zip', 'backpack'), role='hero')
     base.update(kw)
     return person(x, y, s, **base)
 
 
 def petr(x, y, s=1, **kw):
     base = dict(top='#7a5a3c', pants='#3d3a36', skin='#e3b393', hair='bald', hair_c='#d5d5d0', eyes='blind',
-                mouth='smile', extras=('buttons', 'mustache', 'cane'), arms=(8, -28))
+                mouth='smile', extras=('buttons', 'mustache', 'cane'), arms=(8, -28), role='petr')
     base.update(kw)
     return person(x, y, s, **base)
 
 
 def artem(x, y, s=1, **kw):
     base = dict(top='#3b3f48', pants='#22252b', skin='#e6b48c', hair='side', hair_c='#16161a', eyes='see',
-                mouth='smirk', brows='sly', extras=('turtleneck', 'headphones', 'darkglasses'))
+                mouth='smirk', brows='sly', extras=('turtleneck', 'headphones', 'darkglasses'), role='artem')
     base.update(kw)
     return person(x, y, s, **base)
 
 
 def boy(x, y, s=0.72, **kw):
     base = dict(top='#d9822b', pants='#2f3b52', hair='beanie', hair_c='#2f6db0', eyes='blind', mouth='o',
-                extras=('zip',))
+                extras=('zip',), role='boy')
     base.update(kw)
     return person(x, y, s, **base)
 
@@ -296,8 +332,12 @@ def car(x, y, col, rot=0, s=1, smoke=False):
          '<circle cx="70" cy="-40" r="30" fill="#1e1e22"/><circle cx="250" cy="-40" r="30" fill="#1e1e22"/>',
          '<circle cx="70" cy="-40" r="12" fill="#777"/><circle cx="250" cy="-40" r="12" fill="#777"/></g>']
     if smoke:
-        g.append('<g filter="url(#blur2)" opacity="0.55">' + ''.join(
-            f'<circle cx="{x + 40 + i * 18}" cy="{y - 150 - i * 55}" r="{40 + i * 10}" fill="#8b8b8b"/>' for i in range(5)) + '</g>')
+        sm = []
+        for i in range(6):
+            d = (i * 55 + NOW * 55) % 330
+            sm.append(f'<circle cx="{x + 40 + d * 0.3 + 10 * math.sin(NOW + i):.0f}" cy="{y - 140 - d:.0f}" r="{35 + d * 0.22:.0f}" '
+                      f'fill="#8b8b8b" opacity="{max(0, 1 - d / 330):.2f}"/>')
+        g.append('<g filter="url(#blur2)" opacity="0.6">' + ''.join(sm) + '</g>')
     return ''.join(g)
 
 
@@ -348,7 +388,7 @@ def stairwell_bg():
          '<path d="M20,470 L540,700" stroke="#3a2e25" stroke-width="12"/>',
          ''.join(f'<rect x="{40 + i * 80}" y="{480 + i * 35}" width="6" height="{90}" fill="#3a2e25"/>' for i in range(7)),
          rect(0, 880, W, 200, '#6e6a60'), '<line x1="960" y1="0" x2="960" y2="60" stroke="#222" stroke-width="4"/>',
-         '<circle cx="960" cy="72" r="16" fill="#efe6b8"/><circle cx="960" cy="72" r="160" fill="url(#glow)"/>']
+         '<circle cx="960" cy="72" r="16" fill="#efe6b8"/>' + f'<circle cx="960" cy="72" r="160" fill="url(#glow)" opacity="{0.85 + 0.15 * math.sin(NOW * 29) * math.sin(NOW * 7):.2f}"/>']
     return ''.join(g)
 
 
@@ -401,7 +441,7 @@ def s02_rule1():
          blind_person(180, 980, 0.45, arms=(85, -80)), blind_person(1040, 900, 0.38),
          blind_person(900, 1020, 0.5, arms=(12, -12), mouth='open'),
          # мужчина вцепился в женщину
-         person(1320, 1010, 0.58, top='#8a7a4f', hair='short', hair_c='#2a2a2a', eyes='blind', look=(6, 0), mouth='open',
+         person(1320, 1010, 0.58, top='#8a7a4f', hair='short', hair_c='#2a2a2a', eyes='blind', look=(6, 0), mouth='open', role='man',
                 brows='angry', arms=((140, -380), (177, -393)), skin='#d9a07a'),
          person(1460, 1010, 0.55, top='#7c3f5e', hair='bob', hair_c='#6b4a2b', eyes='blind', mouth='open', brows='worried',
                 arms=(60, -100)),
@@ -441,7 +481,7 @@ def s03_rule2():
 
 def s04_rule3():
     g = [street_bg(), car(700, 860, '#6d6a5a', rot=-14, smoke=True), car(960, 880, '#3f8a5a', rot=6), car(820, 960, '#e2c35c', rot=-4),
-         car(1150, 950, '#8a4f9a', rot=170, s=1), bus(1350, 900, 0.85),
+         car(1150, 950, '#8a4f9a', rot=170, s=1), bus(1350 + (560 * (1 - min(1, NOW / 5)) ** 2 if FLAGS.get('bus_in') else 0) - 10 * NOW, 900 + 2 * math.sin(NOW * 23), 0.85),
          '<circle cx="2000" cy="820" r="240" fill="url(#glow)"/>',
          car(60, 1040, '#3d7cc0'),
          hero(520, 1060, 0.62, arms=(10, -40), mouth='o', brows='worried', look=(10, 0)),
@@ -466,13 +506,16 @@ def s06_rule5():
                  f'<path d="M{1490 - i * 80},140 L{1490 - i * 80 - 760},900" stroke="#572e20" stroke-width="3"/>')
     g.append(rect(1000, 120, 30, 780, '#4a3a2e') + rect(1490, 120, 30, 780, '#4a3a2e') + rect(1000, 100, 520, 40, '#4a3a2e'))
     g.append('<circle cx="1260" cy="330" r="12" fill="#c9b48a"/>')
-    g.append(rect(1080, 520, 70, 22, '#c9b48a', rx=8) + rect(1080, 500, 14, 60, '#b3a07a', rx=4))
-    g.append('<g stroke="#f2ead8" stroke-width="6" stroke-linecap="round" opacity="0.9">'
+    rattle = ANIM and FLAGS.get('rattle') and (NOW % 1.3) < 0.75
+    ang = 16 * math.sin(NOW * 45) if rattle else 0
+    g.append(f'<g transform="rotate({ang:.1f} 1087 531)">' + rect(1080, 520, 70, 22, '#c9b48a', rx=8) + rect(1080, 500, 14, 60, '#b3a07a', rx=4) + '</g>')
+    if not ANIM or rattle:
+        g.append('<g stroke="#f2ead8" stroke-width="6" stroke-linecap="round" opacity="0.9">'
              '<path d="M1060,470 L1040,450"/><path d="M1050,520 L1020,520"/><path d="M1060,570 L1040,590"/>'
              '<path d="M1170,470 L1190,450"/><path d="M1180,570 L1200,590"/></g>')
     g.append(rect(1030, 892, 460, 8, '#ffd27a', extra='opacity="0.6"'))
     # запах тушёнки
-    g.append('<g stroke="#e9c46a" stroke-width="5" fill="none" opacity="0.55" stroke-linecap="round">'
+    g.append(f'<g stroke="#e9c46a" stroke-width="5" fill="none" opacity="0.55" stroke-linecap="round" stroke-dasharray="40 22" stroke-dashoffset="{-NOW * 70:.0f}">'
              '<path d="M520,560 C600,500 650,620 740,560 S880,620 1000,880"/>'
              '<path d="M540,600 C620,540 690,660 780,600 S900,680 1010,890"/></g>')
     g.append(hero(480, 1040, 0.82, arms=((-30, -330), -6), extras=('zip', 'can', 'sweat'), mouth='line', brows='worried', look=(14, 0)))
@@ -490,8 +533,10 @@ def s07_rule6():
         x = random.randint(600, 1700)
         y = random.randint(800, 1040)
         people.append((y, x))
-    for y, x in sorted(people):
-        g.append(blind_person(x, y, 0.22 + (y - 800) / 240 * 0.14))
+    surge = 170 * min(1, NOW / 1.0) ** 0.5 if (ANIM and FLAGS.get('surge')) else 0
+    for i, (y, x) in enumerate(sorted(people)):
+        jx = 7 * math.sin(NOW * (3 if surge else 1.2) + i) + surge * (0.6 + 0.4 * math.sin(i))
+        g.append(blind_person(x + jx, y + (3 * math.sin(NOW * 6 + i) if surge else 0), 0.22 + (y - 800) / 240 * 0.14))
     g.append(f'<g {FONT} font-size="60" fill="#fff" text-anchor="middle" filter="url(#shadow)"><text x="1480" y="700">«ЗДЕСЬ!»</text></g>')
     g.append(rect(0, 200, 300, 880, '#8e5a46') + ''.join(rect(0, 220 + r * 46, 300, 6, '#7a4a39') for r in range(19)))
     g.append(hero(360, 1160, 0.85, arms=((-150, -560), -8), mouth='line', brows='worried', look=(14, 0)))
@@ -515,7 +560,8 @@ def s08_rule7():
              blind_person(420, 1040, 0.4, arms=(80, -80)), blind_person(560, 1060, 0.42, arms=(95, -60)),
              blind_person(1400, 1050, 0.42), blind_person(1550, 1060, 0.4, arms=(60, -60))]
     g = ['<clipPath id="bino"><circle cx="720" cy="540" r="400"/><circle cx="1200" cy="540" r="400"/></clipPath>',
-         rect(0, 0, W, H, '#050505'), '<g clip-path="url(#bino)">', *inner, '</g>',
+         rect(0, 0, W, H, '#050505'), '<g clip-path="url(#bino)">',
+         f'<g transform="translate({6 * math.sin(NOW * 1.3):.1f} {4 * math.sin(NOW * 1.9):.1f})">', *inner, '</g></g>',
          '<circle cx="720" cy="540" r="400" fill="none" stroke="#000" stroke-width="40" opacity="0.6"/>',
          '<circle cx="1200" cy="540" r="400" fill="none" stroke="#000" stroke-width="40" opacity="0.6"/>',
          rect(0, 0, W, H, 'url(#vig)'),
@@ -531,7 +577,7 @@ def s09_rule8():
          rect(0, 700, W, 160, '#8f8c84'), rect(0, 850, W, 22, '#e2c35c'),
          rect(0, 872, W, 208, '#1a1815'), rect(0, 960, W, 12, '#6e6a60'), rect(0, 1030, W, 12, '#6e6a60'),
          '<path d="M1500,700 L1500,330 Q1720,180 1940,330 L1940,700 Z" fill="#14120f"/>',
-         boy(1080, 862, 0.6, arms=(85, -85), look=(10, 2)),
+         boy(1080 + (min(220, 22 * NOW) if ANIM and not FLAGS.get('boy_stop') else 0), 862 - 5 * abs(math.sin(NOW * 4)), 0.6, arms=(85, -85), look=(10, 2)),
          hero(470, 1010, 0.72, arms=(10, (0, -495)), mouth='open', brows='worried', look=(14, 0)),
          person(1640, 900, 0.7, top='#22252b', hair='hood', hair_c='#22252b', eyes='shadow', mouth='none', arms=(4, -4), skin='#b98a6a'),
          f'<g transform="translate(760 520) rotate(-4)" {FONT}><text x="0" y="0" font-size="110" fill="#fff" text-anchor="middle" filter="url(#shadow)">СТОЙ!</text></g>',
@@ -547,7 +593,8 @@ def s10_rule9():
     g.append('<clipPath id="aw"><rect x="1120" y="380" width="260" height="300"/></clipPath><g clip-path="url(#aw)">'
              + person(1250, 1080, 0.95, top='#14161a', skin='#14161a', hair='side', hair_c='#14161a', eyes='none', mouth='none',
                       arms=((-30, -520), (30, -520)), extras=('binoculars',)) + '</g>')
-    g.append('<circle cx="1228" cy="577" r="7" fill="#cfe3f2"/><circle cx="1278" cy="577" r="7" fill="#cfe3f2"/>')
+    gl = 0.5 + 0.5 * math.sin(NOW * 2.2)
+    g.append(f'<g opacity="{gl:.2f}"><circle cx="1228" cy="577" r="9" fill="#e6f4ff"/><circle cx="1278" cy="577" r="9" fill="#e6f4ff"/></g>')
     # своё окно (вид изнутри)
     g.append('<path d="M0,0 H1920 V1080 H0 Z M200,120 V980 H1720 V120 Z" fill="#1c1712" fill-rule="evenodd"/>'
              + rect(200, 120, 1520, 24, '#e9e3d3') + rect(200, 956, 1520, 24, '#e9e3d3') + rect(200, 120, 24, 860, '#e9e3d3')
@@ -584,6 +631,8 @@ def s12_final():
         y -= 32 - i * 1.5
         s *= 0.9
         chain.append((x, y, s, 'blind'))
+    if ANIM:  # колонна идёт: шаг и медленное движение вперёд
+        chain = [(cx + 9 * min(NOW, 10), cy - 7 * cs * abs(math.sin(3.2 * NOW + i * 1.3)), cs, who) for i, (cx, cy, cs, who) in enumerate(chain)]
     parts = []
     for i, (cx, cy, cs, who) in enumerate(chain):
         if i == 0:

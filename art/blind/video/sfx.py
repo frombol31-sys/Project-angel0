@@ -286,3 +286,33 @@ def buzz(sec):
     x = np.sign(np.sin(2 * np.pi * 60 * t)) * 0.5 + np.sin(2 * np.pi * 120 * t)
     x = lp(x, 1800) * (0.7 + 0.3 * np.abs(np.sin(2 * np.pi * 9 * t)))
     return rms_norm(x)
+
+
+CHORDS = [(110.0, 130.81, 164.81), (87.31, 110.0, 130.81), (73.42, 87.31, 110.0), (82.41, 103.83, 123.47)]  # Am F Dm E
+
+
+def music(sec, chord_len=6.0):
+    """Тёмный пэд (Am-F-Dm-E) с медленным пульсом."""
+    n = _n(sec)
+    x = np.zeros(n)
+    t_all = np.arange(n) / SR
+    k = 0
+    s = 0.0
+    while s < sec:
+        L = chord_len + 1.5
+        tt = t_(min(L, sec - s + 0.01))
+        seg = np.zeros(len(tt))
+        for f in CHORDS[k % 4]:
+            for det in (0.997, 1.003):
+                for h in range(1, 7):
+                    seg += np.sin(2 * np.pi * f * det * h * tt + h) / h ** 1.3
+        seg += 1.5 * np.sin(2 * np.pi * CHORDS[k % 4][0] / 2 * tt)
+        seg = fade(lp(seg, 700), 1.5, 1.5)
+        a = _n(s)
+        b = min(n, a + len(seg))
+        x[a:b] += seg[:b - a]
+        s += chord_len
+        k += 1
+    pulse = np.sin(2 * np.pi * 48 * t_all) * np.exp(-((t_all % 1.5) / 0.09))
+    x = rms_norm(x) + 0.5 * pulse
+    return rms_norm(x)

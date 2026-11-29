@@ -106,7 +106,7 @@ def stair_shout():
          rect(1330, 330, 340, 560, '#4a3a2e'), rect(1350, 350, 300, 540, '#15110e'),
          '<polygon points="1350,350 1240,390 1240,880 1350,890" fill="#6b3b2a"/>',
          person(1500, 900, 0.82, top='#b86b8a', hair='bob', hair_c='#6b4a2b', eyes='blind', mouth='open', brows='worried',
-                arms=(85, -100), skin='#efc7a4'),
+                arms=(85, -100), skin='#efc7a4', role='neighbor'),
          f'<g transform="translate(760 300) rotate(-4)" filter="url(#shadow)" {FONT} text-anchor="middle">'
          f'<text font-size="92" fill="#fff">«СВЕТ!</text><text y="110" font-size="92" fill="#fff">ВКЛЮЧИТЕ СВЕТ!»</text></g>',
          rect(0, 0, W, H, '#140c1c', extra='opacity="0.18"'), rect(0, 0, W, H, 'url(#vig)')]

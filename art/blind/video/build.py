@@ -25,6 +25,7 @@ PNG = os.path.join(HERE, 'png4k')
 OUT = os.path.join(HERE, 'out')
 SEG = os.path.join(OUT, 'seg')
 ANIM = os.path.join(OUT, 'anim')
+FRAMES = os.path.join(OUT, 'frames')
 TEXT = open(os.path.join(os.path.dirname(HERE), 'voiceover.txt'), encoding='utf-8').read()
 
 
@@ -107,7 +108,7 @@ SHOTS = [
     # 1
     ('Правило номер один', 'card_1', CARD),
     ('День первый. Ты стоишь', 'bust_r1', BUST),
-    ('Но тут замечаешь мужчину', 'scene_r1', ((1300, 720, 1.6), (1390, 720, 2.0))),
+    ('Но тут замечаешь мужчину', 'scene_r1', ((1300, 720, 1.6), (1390, 720, 2.0)), {'talk': ('man',)}),
     ('Она пытается вырваться', 'scene_r1', ((1460, 700, 2.3), (1420, 720, 1.9))),
     ('И ты понимаешь главное', 'scene_r1', OUTM),
     ('Если ты скажешь', 'bust_r1', ((960, 470, 1.15), (960, 500, 1.0))),
@@ -123,27 +124,30 @@ SHOTS = [
     ('Правило номер три', 'card_3', CARD),
     ('День второй', 'scene_r3', ((560, 640, 1.6), (900, 640, 1.3))),
     ('Ты проезжаешь ровно', 'scene_r3', Z(950, 800, 1.6)),
-    ('А потом из-за поворота', 'scene_r3', ((1500, 760, 1.6), (1700, 760, 2.1))),
+    ('А потом из-за поворота', 'scene_r3', ((1500, 760, 1.3), (1650, 760, 1.6)), {'flags': {'bus_in': 1}}),
     ('Ты бросаешь ключи', 'bust_r3', BUST),
     # 4
     ('Правило номер четыре', 'card_4', CARD),
     ('День четвёртый', 'scene_r4', IN),
-    ('Он поворачивает голову', 'petr_r4', BUST),
+    ('Он поворачивает голову', 'petr_r4', BUST, {'talk': ('petr',)}),
     ('У тебя холодеет', 'scene_r4', Z(760, 580, 1.8)),
+    ('А он улыбается', 'petr_r4', ((960, 450, 1.3), (960, 470, 1.15)), {'talk': ('petr',)}),
     ('И он учит тебя', 'bust_r4', BUST),
     ('С этого дня ты играешь роль', 'scene_r4', ((980, 600, 1.4), (960, 540, 1.0))),
     # 5
     ('Правило номер пять', 'card_5', CARD),
     ('День седьмой', 'scene_r5', IN),
     ('Однажды ночью ты совершаешь', 'bust_r5', BUST),
-    ('Через десять минут', 'scene_r5', ((1150, 540, 1.8), (1115, 530, 2.6))),
+    ('Через десять минут', 'scene_r5', ((1150, 540, 1.8), (1115, 530, 2.6)), {'flags': {'rattle': 1, 'shake': 0.6}}),
     ('Ты замираешь', 'bust_r5', ((960, 450, 1.2), (960, 430, 1.45))),
+    ('Ручка дёргается ещё раз', 'scene_r5', ((1115, 530, 2.2), (1115, 530, 2.5)), {'flags': {'rattle': 1, 'shake': 0.4}}),
+    ('И шаги медленно', 'bust_r5', ((960, 470, 1.25), (960, 520, 1.0))),
     ('Тебя выдал запах', 'scene_r5', OUTM),
     # 6
     ('Правило номер шесть', 'card_6', CARD),
     ('День десятый', 'scene_r6', Z(380, 620, 1.8)),
     ('У больницы собираются', 'scene_r6', ((1000, 880, 1.7), (1500, 860, 1.7))),
-    ('А потом кто-то кричит', 'scene_r6', ((1400, 780, 1.3), (1300, 800, 1.6))),
+    ('А потом кто-то кричит', 'scene_r6', ((1400, 780, 1.3), (1300, 800, 1.6)), {'flags': {'surge': 1, 'shake': 1.0}}),
     ('Ты понимаешь страшную вещь', 'bust_r6', BUST),
     ('С этого дня ты обходишь', 'scene_r6', OUTM),
     # 7
@@ -157,26 +161,27 @@ SHOTS = [
     ('Правило номер восемь', 'card_8', CARD),
     ('Ты спускаешься в метро', 'scene_r8', ((700, 560, 1.3), (1100, 560, 1.3))),
     ('И вдруг ты видишь мальчика', 'scene_r8', Z(1080, 600, 2.0)),
-    ('Ты кричишь', 'bust_r8', ((960, 470, 1.3), (960, 500, 1.05))),
-    ('Мальчик замирает', 'scene_r8', IN),
-    ('А у стены стоял человек', 'scene_r8', ((1600, 560, 1.7), (1640, 520, 2.3))),
-    ('Вечером ты рассказываешь', 'petr_r8', BUST),
-    ('И ты понимаешь. Каждая помощь', 'bust_r6', ((960, 470, 1.12), (960, 520, 1.0))),
+    ('Ты кричишь', 'bust_r8', ((960, 470, 1.3), (960, 500, 1.05)), {'flags': {'shake': 1.0}}),
+    ('Мальчик замирает', 'scene_r8', IN, {'flags': {'boy_stop': 1}}),
+    ('А у стены стоял человек', 'scene_r8', ((1600, 560, 1.7), (1640, 520, 2.3)), {'flags': {'boy_stop': 1}}),
+    ('Вечером ты рассказываешь', 'bust_r8b', BUST),
+    ('Он долго молчит', 'petr_r8', BUST, {'talk': ('petr',)}),
+    ('И ты понимаешь. Каждая помощь', 'bust_r8b', ((960, 470, 1.12), (960, 520, 1.0))),
     # 9
     ('Правило номер девять', 'card_9', CARD),
-    ('День семнадцатый', 'scene_r4', ((400, 650, 1.6), (700, 600, 1.3))),
-    ('Артём с третьего этажа', 'artem_r10', BUST),
-    ('А ещё ты замечаешь, что он', 'scene_r4', ((300, 660, 1.9), (200, 600, 1.6))),
+    ('День семнадцатый', 'scene_stairs_artem', ((700, 600, 1.5), (900, 600, 1.2))),
+    ('Артём с третьего этажа', 'artem_r9', BUST),
+    ('А ещё ты замечаешь, что он', 'scene_stairs_artem', ((1100, 600, 1.9), (1100, 640, 1.5))),
     ('Той ночью ты не спишь', 'scene_r9', IN),
     ('И в доме напротив', 'scene_r9', ((1100, 540, 1.3), (1250, 530, 2.6))),
     ('И тут ты вспоминаешь', 'bust_r9', BUST),
     # 10
     ('Правило номер десять', 'card_10', CARD),
     ('День восемнадцатый', 'scene_r10', IN),
-    ('А потом рассказывает правду', 'artem_r10', BUST),
+    ('А потом рассказывает правду', 'artem_r10', BUST, {'talk': ('artem',)}),
     ('Еду, воду, склады', 'scene_r7', IN),
-    ('Тех, кто соглашается', 'artem_r10', ((960, 450, 1.3), (960, 470, 1.15))),
-    ('Он не договаривает', 'scene_r10', Z(1330, 480, 1.6)),
+    ('Тех, кто соглашается', 'artem_r10', ((960, 450, 1.3), (960, 470, 1.15)), {'talk': ('artem',)}),
+    ('Он не договаривает', 'scene_r10', Z(1330, 480, 1.6), {'talk': ()}),
     ('Ты смотришь мимо него', 'bust_r10', ((960, 520, 1.0), (960, 450, 1.3))),
     ('Он долго стоит рядом', 'scene_r10', OUTM),
     # финал
@@ -207,7 +212,8 @@ INTRO_OV = {'anim_flash': 'ov_night', 'facade_green': 'ov_night', 'scene_bed': '
 def overlay_for():
     """Слой подписей для каждого кадра: по текущему разделу (правилу)."""
     res, sec = [], None
-    for _, img, _ in SHOTS:
+    for row in SHOTS:
+        img = row[1]
         if img.startswith('card_'):
             sec = 'ov_r' + img.split('_')[1]
             res.append(None)
@@ -223,74 +229,97 @@ def overlay_for():
     return res
 
 
+POI = {
+    'r1': [(1390, 720, 1.9), (1740, 700, 1.9), (480, 780, 1.7), (200, 760, 1.8), (960, 560, 1.05)],
+    'street': [(1390, 720, 1.9), (480, 780, 1.7), (1740, 700, 1.9), (960, 560, 1.05)],
+    'r2': [(1030, 620, 1.7), (330, 760, 2.0), (1400, 500, 1.5), (760, 520, 1.4), (960, 540, 1.05)],
+    'r3': [(520, 700, 1.8), (900, 820, 1.6), (1650, 760, 1.8), (960, 540, 1.05)],
+    'r4': [(720, 560, 1.8), (1240, 560, 1.8), (980, 620, 1.3)],
+    'r5': [(1115, 530, 2.3), (480, 600, 1.9), (760, 640, 1.4), (960, 540, 1.05)],
+    'r6': [(380, 620, 1.8), (1100, 880, 1.8), (1500, 860, 1.8), (960, 540, 1.05)],
+    'r7': [(960, 800, 1.8), (700, 780, 1.6), (1250, 780, 1.6), (960, 540, 1.0)],
+    'r8': [(1080, 600, 2.0), (470, 620, 1.9), (1640, 560, 2.1), (960, 540, 1.05)],
+    'r9': [(1250, 530, 2.4), (960, 540, 1.0), (1250, 530, 1.6)],
+    'r10': [(1330, 480, 1.6), (560, 480, 1.6), (960, 560, 1.0)],
+    'final': [(1500, 720, 1.8), (1270, 700, 1.8), (800, 800, 1.6), (960, 540, 1.0)],
+    'bed': [(450, 700, 1.8), (1390, 370, 1.6)],
+    'stairs_artem': [(1100, 560, 1.8), (640, 600, 1.7), (960, 540, 1.0)],
+}
+MAX_SHOT = 6.5
+ALL_SIL = sorted(OFF[k] + x for k in range(4) for x in SIL[k])
+
+
+def variant(img, j, base):
+    """Другой ракурс для j-го куска длинного шота."""
+    if img in ('woman_cry',) or img.startswith(('bust_', 'petr_', 'artem_')):
+        return [((960, 430, 1.35), (960, 450, 1.45)), ((960, 520, 1.0), (960, 500, 1.1)),
+                ((900, 470, 1.2), (1020, 470, 1.25))][j % 3]
+    key = img.replace('scene_', '')
+    pts = POI.get(key)
+    if not pts:
+        return base
+    cx, cy, z = pts[(j - 1) % len(pts)]
+    d = 50 if j % 2 else -50
+    return ((cx - d, cy, z), (cx + d, cy, z * 1.06))
+
+
 def timeline():
-    tl = [(when(k), img, mv) for k, img, mv in SHOTS]
-    for i in range(1, len(tl)):  # две фразы прилипли к одной паузе -> берём оценку без прилипания
-        if tl[i][0] <= tl[i - 1][0] + 0.8 and isinstance(SHOTS[i][0], str):
+    rows = [(when(r[0]),) + tuple(r[1:3]) + ((r[3] if len(r) > 3 else {}),) for r in SHOTS]
+    for i in range(1, len(rows)):  # две фразы прилипли к одной паузе -> берём оценку без прилипания
+        if rows[i][0] <= rows[i - 1][0] + 0.8 and isinstance(SHOTS[i][0], str):
             t = T(SHOTS[i][0], snap=0)
-            tl[i] = (t if t > tl[i - 1][0] + 0.8 else tl[i - 1][0] + 1.5,) + tl[i][1:]
-    for a, b in zip(tl, tl[1:]):
+            rows[i] = (t if t > rows[i - 1][0] + 0.8 else rows[i - 1][0] + 1.5,) + rows[i][1:]
+    for a, b in zip(rows, rows[1:]):
         assert b[0] > a[0] + 0.5, (a, b)
+    ovs = overlay_for()
     out = []
-    for i, (t, img, mv) in enumerate(tl):
-        end = tl[i + 1][0] if i + 1 < len(tl) else TOTAL
-        out.append((round(t * FPS), round(end * FPS), img, mv))
-    return [o + (ov,) for o, ov in zip(out, overlay_for())]
+    for i, (t, img, mv, opt) in enumerate(rows):
+        end = rows[i + 1][0] if i + 1 < len(rows) else TOTAL
+        cuts = [t]
+        splittable = not img.startswith(('anim_', 'card_')) and img not in ('quote', 'outro')
+        while splittable and end - cuts[-1] > MAX_SHOT + 1:
+            c0 = cuts[-1]
+            cand = [x - 0.1 for x in ALL_SIL if c0 + 3.0 < x < c0 + MAX_SHOT and x < end - 2.5]
+            cuts.append(min(cand, key=lambda x: abs(x - (c0 + 4.8))) if cand else c0 + 4.8)
+        cuts.append(end)
+        for j in range(len(cuts) - 1):
+            out.append(dict(f0=round(cuts[j] * FPS), f1=round(cuts[j + 1] * FPS), img=img,
+                            move=mv if j == 0 else variant(img, j, mv), flags=opt.get('flags', {}),
+                            talk=opt.get('talk', ()), t0=cuts[j] - t, ov=ovs[i]))
+    return out
 
 
-def seg_cmd(i, f0, f1, img, mv, ov):
-    n = f1 - f0
+def seg_job(i, sh):
+    import anim
+    n = sh['f1'] - sh['f0']
     out = os.path.join(SEG, f'{i:03d}.mp4')
-    if img.startswith('anim_'):
-        src = f'-framerate {FPS} -i "{os.path.join(ANIM, f"{i:03d}_{img}", "%04d.png")}"'
-        if ov:
-            src += f' -i "{os.path.join(PNG, ov + ".png")}"'
-            fc = '[0][1]overlay=0:0,format=yuv420p'
-        else:
-            fc = '[0]format=yuv420p'
-        return out, (f'ffmpeg -v error -y {src} -filter_complex "{fc}" -frames:v {n} '
-                     f'-c:v libx264 -preset veryfast -crf 19 -r {FPS} "{out}"')
-    (x0, y0, z0), (x1, y1, z1) = mv
-    p = f'(on/{max(n - 1, 1)})'
-    e = f'({p}*{p}*(3-2*{p}))'
-    z = f'{z0}+({z1 - z0})*{e}'
-    cx = f'2*({x0}+({x1 - x0})*{e})'
-    cy = f'2*({y0}+({y1 - y0})*{e})'
-    vf = (f"zoompan=z='{z}':x='max(0,min(iw-iw/zoom,{cx}-iw/zoom/2))':y='max(0,min(ih-ih/zoom,{cy}-ih/zoom/2))'"
-          f":d={n}:s=1920x1080:fps={FPS}")
-    out = os.path.join(SEG, f'{i:03d}.mp4')
-    src = f'-i "{os.path.join(PNG, img + ".png")}"'
-    if ov:
-        src += f' -i "{os.path.join(PNG, ov + ".png")}"'
-        fc = f'[0]{vf}[v];[v][1]overlay=0:0,format=yuv420p'
+    if os.path.exists(out):
+        return
+    d = os.path.join(FRAMES, f'{i:03d}')
+    run(f'rm -rf "{d}"')
+    os.makedirs(d)
+    for k in range(n):
+        with open(os.path.join(d, f'{k:04d}.svg'), 'w') as f:
+            f.write(anim.frame_svg(sh, k / FPS, n / FPS))
+    run(f'node "{os.path.join(HERE, "render_frames.js")}" --jpg "{d}"')
+    src = f'-framerate {FPS} -i "{d}/%04d.jpg"'
+    if sh['ov']:
+        src += f' -i "{os.path.join(PNG, sh["ov"] + ".png")}"'
+        fc = '[0][1]overlay=0:0,format=yuv420p'
     else:
-        fc = f'[0]{vf},format=yuv420p'
-    return out, (f'ffmpeg -v error -y {src} -filter_complex "{fc}" -frames:v {n} '
-                 f'-c:v libx264 -preset veryfast -crf 19 -r {FPS} "{out}"')
-
-
-def render_anims(tl):
-    import intro
-    dirs = []
-    for i, (f0, f1, img, _, _) in enumerate(tl):
-        if img.startswith('anim_') and not os.path.exists(os.path.join(SEG, f'{i:03d}.mp4')):
-            d = os.path.join(ANIM, f'{i:03d}_{img}')
-            run(f'rm -rf "{d}"')
-            intro.write_anim(img, f1 - f0, FPS, d)
-            dirs.append(d)
-    if dirs:
-        run('node "' + os.path.join(HERE, 'render_frames.js') + '" ' + ' '.join(f'"{d}"' for d in dirs))
+        fc = '[0]format=yuv420p'
+    run(f'ffmpeg -v error -y {src} -filter_complex "{fc}" -frames:v {n} -c:v libx264 -preset veryfast -crf 19 -r {FPS} "{out}"')
+    run(f'rm -rf "{d}"')
 
 
 def build_video(tl):
     os.makedirs(SEG, exist_ok=True)
-    render_anims(tl)
-    jobs = [seg_cmd(i, *s) for i, s in enumerate(tl)]
-    todo = [j for j in jobs if not os.path.exists(j[0])]  # готовые сегменты не пересобираем (удалите out/seg для полной пересборки)
-    with ThreadPoolExecutor(3) as ex:
-        list(ex.map(lambda j: run(j[1]), todo))
+    os.makedirs(FRAMES, exist_ok=True)
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(4) as ex:
+        list(ex.map(seg_job, range(len(tl)), tl))
     with open(os.path.join(SEG, 'list.txt'), 'w') as f:
-        f.writelines(f"file '{o}'\n" for o, _ in jobs)
+        f.writelines(f"file '{os.path.join(SEG, f'{i:03d}.mp4')}'\n" for i in range(len(tl)))
     run(f'ffmpeg -v error -y -f concat -safe 0 -i "{SEG}/list.txt" -c copy "{OUT}/video_only.mp4"')
 
 
@@ -328,6 +357,9 @@ def build_audio(path):
         amb[k:k + len(x)] += x[:max(0, n - k)]
 
     E = TOTAL
+    # музыка: тёмный эмбиент-пэд + тихий пульс
+    bed(0, E, sfx.music, 0.08, fi=2, fo=4)
+    bed('Это был AI protocol', E, sfx.music, 0.12, fi=0.3, fo=3)
     # сквозной низкий гул
     bed(0, E, sfx.drone, 0.10, fi=3, fo=3)
     # вступление
@@ -371,7 +403,7 @@ def build_audio(path):
     hit('Через десять минут', sfx.rattle, 0.5)
     hit(('Через десять минут', 1.8), sfx.rattle, 0.45)
     bed('Ты замираешь', 'Тебя выдал запах', sfx.heartbeat, 0.35, fi=0.5)
-    hit(('Ты замираешь', 9), sfx.rattle, 0.4)
+    hit('Ручка дёргается ещё раз', sfx.rattle, 0.45)
     bed(('Ты замираешь', 12), 'Тебя выдал запах', sfx.footsteps, 0.12, rate=1.2)
     # 6
     bed('У больницы собираются', 'А потом кто-то кричит', sfx.murmur, 0.12)
@@ -422,8 +454,9 @@ def build_audio(path):
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     tl = timeline()
-    for f0, f1, img, _, ov in tl:
-        print(f'{f0 / FPS:7.2f}-{f1 / FPS:7.2f}  {img:12s} {ov or ""}')
+    for sh in tl:
+        print(f"{sh['f0'] / FPS:7.2f}-{sh['f1'] / FPS:7.2f}  {sh['img']:14s} {sh['ov'] or ''} {sh['flags'] or ''}")
+    print(len(tl), 'shots')
     what = sys.argv[1:] or ['audio', 'video', 'mux']
     if 'audio' in what:
         build_audio(os.path.join(OUT, 'mix.wav'))

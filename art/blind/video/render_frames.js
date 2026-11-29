@@ -4,10 +4,14 @@ const fs = require('fs'), path = require('path');
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
-  for (const d of process.argv.slice(2)) {
+  const args = process.argv.slice(2);
+  const jpg = args[0] === '--jpg';
+  for (const d0 of (jpg ? args.slice(1) : args)) {
+    const d = path.resolve(d0);
     for (const f of fs.readdirSync(d).filter(f => f.endsWith('.svg')).sort()) {
       await p.goto('file://' + path.join(d, f));
-      await p.screenshot({ path: path.join(d, f.replace('.svg', '.png')) });
+      if (jpg) await p.screenshot({ path: path.join(d, f.replace('.svg', '.jpg')), type: 'jpeg', quality: 92 });
+      else await p.screenshot({ path: path.join(d, f.replace('.svg', '.png')) });
     }
   }
   await b.close();
