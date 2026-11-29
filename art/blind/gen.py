@@ -61,12 +61,19 @@ def finish(dim=0.22, tint='#140c1c'):
     return rect(0, 0, W, H, tint, extra=f'opacity="{dim}"') + rect(0, 0, W, H, 'url(#vig)')
 
 
+SHOW = {'hud': True, 'badge': True, 'sub': True}  # для видео-кадров часть подписей отключается
+
+
 def hud(day, place):
+    if not SHOW['hud']:
+        return ''
     return (f'<g {FONT} text-anchor="end"><text x="1840" y="80" font-size="40" fill="#fff">{day}</text>'
             f'<text x="1840" y="122" font-size="28" fill="#e9a23b">{place}</text></g>')
 
 
 def badge(n):
+    if not SHOW['badge']:
+        return ''
     return (f'<g transform="translate(100 150) rotate(-3)" filter="url(#shadow)">'
             f'<rect x="0" y="-52" width="420" height="76" rx="10" fill="#e8463c"/>'
             f'<text x="210" y="0" {FONT} font-size="40" fill="#fff" text-anchor="middle">ПРАВИЛО №{n}</text></g>'
@@ -74,6 +81,8 @@ def badge(n):
 
 
 def sub(text):
+    if not SHOW['sub']:
+        return ''
     return (f'<rect x="0" y="930" width="1920" height="110" fill="#000" opacity="0.45"/>'
             f'<text x="960" y="1000" {FAM} font-weight="700" font-size="44" fill="#fff" text-anchor="middle">{text}</text>')
 
