@@ -353,6 +353,7 @@ def s00_title():
              f'<text x="960" y="460" font-size="92" fill="#fff">ЕСЛИ ВСЕ ОСЛЕПЛИ,</text></g>'
              f'<g transform="translate(960 560) rotate(-3)" filter="url(#shadow)"><rect x="-300" y="-72" width="600" height="116" rx="14" fill="#e8463c"/>'
              f'<text x="0" y="16" {FONT} font-size="84" fill="#fff" text-anchor="middle">А ТЫ НЕТ</text></g>')
+    g.append('<g opacity="0.9">' + logo(960, 760, 170) + '</g>')
     g.append(hud('НОЧЬ, 03:12', 'ВСПЫШКА'))
     return ''.join(g)
 
@@ -608,6 +609,15 @@ def s_chars():
     return ''.join(g)
 
 
+def logo(cx, top, h):
+    """Логотип AI PROTOCOL (белый, прозрачный фон) из logo_white.png."""
+    import base64
+    with open(os.path.join(OUT, 'logo_white.png'), 'rb') as f:
+        data = base64.b64encode(f.read()).decode()
+    w = h * 666 / 647
+    return f'<image x="{cx - w / 2:.0f}" y="{top}" width="{w:.0f}" height="{h}" href="data:image/png;base64,{data}"/>'
+
+
 def s13_outro():
     g = [rect(0, 0, W, H, 'url(#greensky)'), '<ellipse cx="960" cy="900" rx="1200" ry="300" fill="url(#greenglow)"/>']
     x = -30
@@ -618,13 +628,14 @@ def s13_outro():
         x += w + random.randint(0, 30)
     g.append(rect(0, 0, W, H, '#000', extra='opacity="0.25"') + rect(0, 0, W, H, 'url(#vig)'))
     g.append(hero(300, 1180, 0.9, arms=(10, -10), mouth='smile', look=(8, 0)))
-    g.append(f'<g transform="translate(1060 300) rotate(-3)" filter="url(#shadow)"><rect x="-520" y="-80" width="1040" height="130" rx="16" fill="#e8463c"/>'
+    g.append('<g filter="url(#shadow)">' + logo(1060, 50, 300) + '</g>')
+    g.append(f'<g transform="translate(1060 480) rotate(-3)" filter="url(#shadow)"><rect x="-520" y="-80" width="1040" height="130" rx="16" fill="#e8463c"/>'
              f'<text x="0" y="20" {FONT} font-size="72" fill="#fff" text-anchor="middle">ЭТО БЫЛ AI PROTOCOL!</text></g>')
     g.append(f'<g {FONT} fill="#fff" text-anchor="middle" filter="url(#shadow)">'
-             f'<text x="1060" y="520" font-size="56">НАПИШИ В КОММЕНТАРИЯХ,</text>'
-             f'<text x="1060" y="600" font-size="56">КАКОЕ ПРАВИЛО ТЫ БЫ</text>'
-             f'<text x="1060" y="680" font-size="56" fill="#e9a23b">НАРУШИЛ ПЕРВЫМ</text></g>')
-    g.append('<g transform="translate(1060 820)" filter="url(#shadow)"><rect x="-60" y="-50" width="120" height="84" rx="20" fill="#fff"/>'
+             f'<text x="1060" y="630" font-size="56">НАПИШИ В КОММЕНТАРИЯХ,</text>'
+             f'<text x="1060" y="705" font-size="56">КАКОЕ ПРАВИЛО ТЫ БЫ</text>'
+             f'<text x="1060" y="780" font-size="56" fill="#e9a23b">НАРУШИЛ ПЕРВЫМ</text></g>')
+    g.append('<g transform="translate(1060 900)" filter="url(#shadow)"><rect x="-60" y="-50" width="120" height="84" rx="20" fill="#fff"/>'
              '<polygon points="-30,30 -30,62 4,34" fill="#fff"/>'
              '<circle cx="-28" cy="-8" r="9" fill="#e8463c"/><circle cx="0" cy="-8" r="9" fill="#e8463c"/><circle cx="28" cy="-8" r="9" fill="#e8463c"/></g>')
     return ''.join(g)
