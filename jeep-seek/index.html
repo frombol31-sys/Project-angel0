@@ -1,0 +1,1044 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Jeep Seek Banana Run</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rubik:wght@400;600;800&display=swap">
+<style>
+/* Layout: full-screen 3D canvas, HUD pinned to the safe-area edges, overlays centred. Single dark look. */
+:root{
+  --ink:#f3ead7;        /* warm paper-white text */
+  --night:#07050a;      /* corridor black */
+  --banana:#ffd23a;     /* banana yellow, the accent */
+  --jeep:#6b9a2c;       /* jeep body green */
+  --blood:#e4291b;      /* eye / wheel red */
+  --muted:#a49a88;
+  --display:"Russo One","Arial Black",system-ui,sans-serif;
+  --body:"Rubik",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%;margin:0;background:var(--night);color:var(--ink);font-family:var(--body);overflow:hidden;
+  -webkit-user-select:none;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+#game{position:fixed;inset:0;display:block}
+#game canvas{display:block;width:100%;height:100%}
+.hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+.hud-top{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.door-no{font-family:var(--display);font-size:clamp(18px,3.4vw,28px);letter-spacing:.06em;text-shadow:0 2px 0 #000}
+.door-no small{display:block;font-family:var(--body);font-size:11px;letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
+.mode{font-family:var(--display);font-size:12px;letter-spacing:.14em;color:#1a1200;background:var(--banana);padding:6px 10px;border-radius:3px;transform:rotate(2deg);
+  box-shadow:0 3px 0 #8a6a00}
+.mirror[hidden]{display:none}
+.mirror{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);
+  width:min(34vw,260px);aspect-ratio:2.4/1;border:5px solid #2a1d12;border-radius:40px/24px;box-shadow:0 0 0 2px #000,0 6px 18px #000a;
+  pointer-events:none}
+.mirror::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 20px #000c}
+.gapbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);width:min(70vw,420px);display:grid;gap:6px;text-align:center}
+.gapbar label{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.gaptrack{height:12px;background:#ffffff14;border:1px solid #ffffff2a;border-radius:2px;overflow:hidden}
+.gapfill{height:100%;width:100%;background:linear-gradient(90deg,var(--blood),var(--banana) 55%,var(--jeep));transform-origin:left;transition:transform .1s linear}
+.vignette{position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,transparent 45%,#c00000 120%);opacity:0;transition:opacity .15s}
+.flash{position:fixed;left:0;right:0;top:34%;text-align:center;pointer-events:none;z-index:6;font-family:var(--display);
+  font-size:clamp(40px,11vw,110px);letter-spacing:.04em;color:var(--banana);text-shadow:0 5px 0 #000,0 0 40px #000;opacity:0;transform:scale(.8);transition:opacity .15s,transform .15s}
+.flash.on{opacity:1;transform:scale(1)}
+.hint{position:fixed;left:0;right:0;top:52%;text-align:center;pointer-events:none;z-index:6;font-weight:600;font-size:clamp(14px,2.6vw,20px);color:var(--ink);text-shadow:0 2px 6px #000;opacity:0;transition:opacity .2s}
+.hint.on{opacity:1}
+.touch{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 56px);left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));
+  display:none;justify-content:space-between;z-index:7;pointer-events:none}
+.touch button{pointer-events:auto;width:72px;height:72px;border-radius:50%;border:2px solid #ffffff40;background:#00000066;color:var(--ink);font-size:26px;font-family:var(--display)}
+.touch button:active{background:#ffd23a55}
+.touch .mid{display:flex;gap:12px}
+@media (pointer:coarse){.touch{display:flex}}
+
+.screen{position:fixed;inset:0;z-index:10;display:grid;place-items:center;overflow:auto;
+  padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  background:radial-gradient(ellipse at 50% 30%,#1a1408cc 0%,#07050af2 70%)}
+.screen[hidden]{display:none!important}
+.card{width:min(100%,560px);display:grid;gap:18px;justify-items:center;text-align:center}
+.card img{width:min(78vw,300px);filter:drop-shadow(0 14px 30px #000) drop-shadow(0 0 30px #e4291b44);animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px) rotate(-1.5deg)}}
+h1{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(46px,12vw,92px);line-height:.9;letter-spacing:.02em;text-wrap:balance;
+  color:var(--jeep);text-shadow:0 4px 0 #2d4510,0 8px 0 #000}
+h1 span{color:var(--blood);text-shadow:0 4px 0 #6d0f08,0 8px 0 #000}
+.tag{font-family:var(--display);color:#1a1200;background:var(--banana);padding:6px 14px;letter-spacing:.16em;font-size:14px;transform:rotate(-2deg);box-shadow:0 4px 0 #8a6a00}
+.card p{margin:0;max-width:46ch;line-height:1.5;color:var(--ink)}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;text-align:left;font-size:14px;color:var(--muted)}
+.keys b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.btn{font-family:var(--display);font-size:22px;letter-spacing:.08em;color:#1a1200;background:var(--banana);border:0;padding:16px 36px;border-radius:4px;cursor:pointer;
+  box-shadow:0 6px 0 #8a6a00;transition:transform .08s}
+.btn:hover{transform:translateY(-2px)}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #8a6a00}
+.btn:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+.dead h2,.win h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(34px,8vw,64px);line-height:1}
+.dead h2{color:var(--blood);text-shadow:0 4px 0 #000}
+.win h2{color:var(--banana);text-shadow:0 4px 0 #000}
+.stats{display:flex;gap:22px;flex-wrap:wrap;justify-content:center;font-variant-numeric:tabular-nums}
+.stats div{display:grid;gap:2px}
+.stats b{font-family:var(--display);font-size:26px;font-weight:400}
+.stats span{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.sound-note{font-size:12px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.card img{animation:none}}
+</style>
+
+<div id="game"></div>
+<div class="vignette" id="vignette"></div>
+<div class="hud" id="hud" hidden>
+  <div class="hud-top">
+    <div class="door-no"><small>дверь</small><span id="doorNo">050</span></div>
+    <div class="mode">SUPER HARD MODE</div>
+  </div>
+  <div class="mirror" id="mirror" hidden></div>
+  <div class="gapbar"><label>Jeep Seek позади</label><div class="gaptrack"><div class="gapfill" id="gapfill"></div></div></div>
+</div>
+<div class="flash" id="flash"></div>
+<div class="hint" id="hint"></div>
+<div class="touch" id="touch">
+  <button id="tLeft" aria-label="Влево">◀</button>
+  <div class="mid"><button id="tJump" aria-label="Прыжок">▲</button></div>
+  <button id="tRight" aria-label="Вправо">▶</button>
+</div>
+
+<section class="screen" id="menu">
+  <div class="card">
+    <img src="jeep.jpg" alt="Jeep Seek: деревянный джип с чёрным одноглазым водителем">
+    <h1>JEEP <span>SEEK</span></h1>
+    <div class="tag">SUPER HARD MODE · БАНАНЫ</div>
+    <p>Коридор отеля смотрит на тебя сотней глаз. Потом сзади сигналит Jeep Seek. Беги, перепрыгивай ящики, не наступай на бананы и выбирай дверь, над которой горит свет.</p>
+    <div class="keys">
+      <b>A / D, ← / →</b><span>сменить полосу</span>
+      <b>W, ↑, Пробел</b><span>прыжок</span>
+      <b>Свайп / кнопки</b><span>на телефоне</span>
+    </div>
+    <button class="btn" id="startBtn">ИГРАТЬ</button>
+    <div class="sound-note">Включи звук. Свою озвучку можно положить в папку sounds/.</div>
+  </div>
+</section>
+
+<section class="screen dead" id="deadScreen" hidden>
+  <div class="card">
+    <h2 id="deadTitle">ТЕБЯ ПОЙМАЛИ</h2>
+    <p id="deadTip"></p>
+    <div class="stats">
+      <div><b id="dDoor">050</b><span>дверь</span></div>
+      <div><b id="dSlips">0</b><span>бананов</span></div>
+      <div><b id="dTime">0.0</b><span>секунд</span></div>
+    </div>
+    <button class="btn" id="retryBtn">ЕЩЁ РАЗ</button>
+  </div>
+</section>
+
+<section class="screen win" id="winScreen" hidden>
+  <div class="card">
+    <h2>ТЫ СБЕЖАЛ!</h2>
+    <p>Jeep Seek влетел в закрытую дверь и рассыпался на доски и бананы. Super Hard Mode пройден.</p>
+    <div class="stats">
+      <div><b id="wTime">0.0</b><span>секунд</span></div>
+      <div><b id="wSlips">0</b><span>бананов</span></div>
+      <div><b id="wHits">0</b><span>ящиков</span></div>
+    </div>
+    <button class="btn" id="againBtn">ПРОЙТИ СНОВА</button>
+  </div>
+</section>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ================================================================
+   ОЗВУЧКА: положи свои файлы в папку sounds/ с этими именами.
+   Если файла нет, играет встроенный синтезированный звук.
+   ================================================================ */
+const SOUND_FILES = {
+  intro: 'sounds/intro.mp3',        // перед появлением джипа (шёпот/скрип)
+  honk:  'sounds/honk.mp3',         // гудок Jeep Seek
+  voice: 'sounds/jeep_voice.mp3',   // голос/рык Jeep Seek в начале погони
+  chase: 'sounds/chase_music.mp3',  // музыка погони (зацикливается)
+  slip:  'sounds/slip.mp3',         // поскользнулся на банане
+  crash: 'sounds/crate.mp3',        // врезался в ящик
+  throw: 'sounds/throw.mp3',        // джип кидает банан
+  door:  'sounds/door.mp3',         // прошёл дверь
+  hands: 'sounds/hands.mp3',        // руки из стен
+  death: 'sounds/death.mp3',        // смерть
+  win:   'sounds/win.mp3',          // победа
+};
+
+/* ---------------- constants ---------------- */
+const LANES = [-2.6, 0, 2.6];
+const HALF_W = 4, WALL_H = 5.6;
+const CHASE_FIRST_OBS = -40;
+const FORKS_Z = [-250, -480, -710];
+const HANDS_START = -770, HANDS_END = -880;
+const EXIT_Z = -905;
+const FLOOR_FROM = 40, FLOOR_TO = EXIT_Z - 14;
+const CATCH_GAP = 1.7, START_GAP = 14;
+
+/* ---------------- rng ---------------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let rand = mulberry32(2026);
+
+/* ---------------- renderer ---------------- */
+const host = document.getElementById('game');
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+host.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x07050a);
+scene.fog = new THREE.FogExp2(0x07050a, 0.034);
+
+const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 200);
+const mirrorCam = new THREE.PerspectiveCamera(55, 2.4, 0.1, 80);
+
+function resize(){
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  renderer.domElement.style.width = w+'px'; renderer.domElement.style.height = h+'px';
+  camera.aspect = w/h; camera.fov = w/h < 0.8 ? 82 : 68; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+/* ---------------- procedural textures ---------------- */
+function canvasTex(w, h, draw, repeat){
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  if (repeat){ t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
+  return t;
+}
+function woodGrain(g, w, h, base, dark, light, vertical){
+  g.fillStyle = base; g.fillRect(0,0,w,h);
+  const r = mulberry32(base.length*97 + w);
+  for (let i=0;i<70;i++){
+    const off = r()*(vertical?w:h), amp = 2+r()*6, freq = 0.01+r()*0.03, ph = r()*6;
+    g.strokeStyle = r()<.5 ? dark : light; g.globalAlpha = .18+r()*.3; g.lineWidth = .6+r()*2.2;
+    g.beginPath();
+    for (let s=0;s<=(vertical?h:w);s+=4){
+      const d = off + Math.sin(s*freq+ph)*amp;
+      vertical ? (s?g.lineTo(d,s):g.moveTo(d,s)) : (s?g.lineTo(s,d):g.moveTo(s,d));
+    }
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+}
+const tex = {
+  jeepGreen: canvasTex(256,256,(g,w,h)=>woodGrain(g,w,h,'#5e8f26','#2f4d10','#8fbf48',false)),
+  jeepGreen2: canvasTex(256,256,(g,w,h)=>woodGrain(g,w,h,'#4c7a1f','#253f0c','#78a83c',true)),
+  jeepRed: canvasTex(256,256,(g,w,h)=>woodGrain(g,w,h,'#e3341d','#9a160b','#ff7a4c',false)),
+  maroon: canvasTex(256,256,(g,w,h)=>woodGrain(g,w,h,'#7a2630','#43121a','#a8505a',false)),
+  floor: canvasTex(256,256,(g,w,h)=>{
+    woodGrain(g,w,h,'#4a2f1b','#24150b','#6d4a2c',true);
+    g.fillStyle='#120a05'; for(let x=0;x<w;x+=64) g.fillRect(x,0,3,h);
+    g.fillRect(0,90,64,3); g.fillRect(64,190,64,3); g.fillRect(128,40,64,3); g.fillRect(192,150,64,3);
+  },[3,1]),
+  wall: canvasTex(256,256,(g,w,h)=>{
+    g.fillStyle='#26322f'; g.fillRect(0,0,w,h);
+    for(let x=0;x<w;x+=32){ g.fillStyle='#2e3d39'; g.fillRect(x,0,14,h); }
+    g.globalAlpha=.25; g.fillStyle='#8a7a4a';
+    for(let y=16;y<h;y+=48) for(let x=8;x<w;x+=32){ g.beginPath(); g.arc(x+7,y,3,0,7); g.fill(); }
+    g.globalAlpha=1;
+    const gr=g.createLinearGradient(0,0,0,h); gr.addColorStop(0,'#0006'); gr.addColorStop(.5,'#0000'); gr.addColorStop(1,'#0008');
+    g.fillStyle=gr; g.fillRect(0,0,w,h);
+  },[1,1]),
+  ceiling: canvasTex(128,128,(g,w,h)=>{ g.fillStyle='#1b1714'; g.fillRect(0,0,w,h); g.strokeStyle='#2a241f'; g.lineWidth=3; g.strokeRect(0,0,w,h); },[2,1]),
+  crate: canvasTex(256,256,(g,w,h)=>{
+    woodGrain(g,w,h,'#a8733a','#5a3816','#d09a5a',false);
+    g.strokeStyle='#5a3414'; g.lineWidth=22; g.strokeRect(11,11,w-22,h-22);
+    g.lineWidth=18; g.beginPath(); g.moveTo(20,20); g.lineTo(w-20,h-20); g.stroke();
+  }),
+  door: canvasTex(128,256,(g,w,h)=>{
+    woodGrain(g,w,h,'#5b3620','#2c180c','#7d5232',true);
+    g.strokeStyle='#2a160a'; g.lineWidth=5; g.strokeRect(16,18,w-32,96); g.strokeRect(16,136,w-32,100);
+    g.fillStyle='#c9a24a'; g.beginPath(); g.arc(w-22,138,6,0,7); g.fill();
+  }),
+};
+tex.floor.repeat.set(2.2, (FLOOR_FROM-FLOOR_TO)/3);
+tex.wall.repeat.set((FLOOR_FROM-FLOOR_TO)/4, 1.4);
+tex.ceiling.repeat.set(2, (FLOOR_FROM-FLOOR_TO)/4);
+
+function eyeTexture(){
+  return canvasTex(128,128,(g)=>{
+    // goo
+    g.fillStyle='#000';
+    g.beginPath(); g.ellipse(64,64,58,40,0,0,7); g.fill();
+    for(let i=0;i<6;i++){ g.beginPath(); g.ellipse(20+i*18,92+(i%2)*6,6,18+(i%3)*8,0,0,7); g.fill(); }
+    // eye
+    g.fillStyle='#f4efe6'; g.beginPath(); g.ellipse(64,62,36,24,0,0,7); g.fill();
+    g.fillStyle='#d21f14'; g.beginPath(); g.arc(64,62,17,0,7); g.fill();
+    g.fillStyle='#4a0603'; g.beginPath(); g.arc(64,62,11,0,7); g.fill();
+    g.fillStyle='#000'; g.beginPath(); g.arc(64,62,6,0,7); g.fill();
+    g.fillStyle='#fff'; g.beginPath(); g.arc(58,56,4,0,7); g.fill();
+  });
+}
+function labelTexture(text, bg, fg, w=128, h=64, font='bold 40px Russo One, Arial Black, sans-serif'){
+  return canvasTex(w,h,(g)=>{ g.fillStyle=bg; g.fillRect(0,0,w,h); g.strokeStyle='#c9a24a'; g.lineWidth=5; g.strokeRect(3,3,w-6,h-6);
+    g.fillStyle=fg; g.font=font; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,w/2,h/2+2); });
+}
+function glowTexture(color){
+  return canvasTex(64,64,(g)=>{ const gr=g.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,color); gr.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); });
+}
+
+/* ---------------- materials ---------------- */
+const M = {
+  green: new THREE.MeshStandardMaterial({map:tex.jeepGreen, roughness:.75}),
+  green2: new THREE.MeshStandardMaterial({map:tex.jeepGreen2, roughness:.75}),
+  red: new THREE.MeshStandardMaterial({map:tex.jeepRed, roughness:.6}),
+  maroon: new THREE.MeshStandardMaterial({map:tex.maroon, roughness:.7}),
+  black: new THREE.MeshStandardMaterial({color:0x050505, roughness:.18, metalness:.1}),
+  eyeWhite: new THREE.MeshStandardMaterial({color:0xf5f0e6, roughness:.2, emissive:0x221a14}),
+  eyeRed: new THREE.MeshStandardMaterial({color:0xff2a1a, emissive:0xb00a00, emissiveIntensity:1.4, roughness:.3}),
+  floor: new THREE.MeshStandardMaterial({map:tex.floor, roughness:.55}),
+  wall: new THREE.MeshStandardMaterial({map:tex.wall, roughness:.9}),
+  ceiling: new THREE.MeshStandardMaterial({map:tex.ceiling, roughness:1}),
+  trim: new THREE.MeshStandardMaterial({color:0x3a2414, roughness:.6}),
+  lampOn: new THREE.MeshStandardMaterial({color:0xffe2b0, emissive:0xffc87a, emissiveIntensity:2.2}),
+  lampOff: new THREE.MeshStandardMaterial({color:0x332a20, emissive:0x1a1208, emissiveIntensity:.4}),
+  crate: new THREE.MeshStandardMaterial({map:tex.crate, roughness:.8}),
+  door: new THREE.MeshStandardMaterial({map:tex.door, roughness:.7}),
+  banana: new THREE.MeshStandardMaterial({color:0xffd33a, roughness:.45, emissive:0x2a2000}),
+  bananaTip: new THREE.MeshStandardMaterial({color:0x3b2a10, roughness:.7}),
+  hand: new THREE.MeshStandardMaterial({color:0x070707, roughness:.3, emissive:0x400000, emissiveIntensity:0}),
+  warn: new THREE.MeshBasicMaterial({color:0xff2a1a, transparent:true, opacity:.7, depthWrite:false}),
+  goo: new THREE.MeshBasicMaterial({color:0x000000, transparent:true, opacity:.85, depthWrite:false}),
+  exitLight: new THREE.MeshBasicMaterial({color:0xfff3d6}),
+};
+
+/* ---------------- lights ---------------- */
+scene.add(new THREE.HemisphereLight(0x5a5070, 0x1a0d05, 0.55));
+const playerLight = new THREE.PointLight(0xffd29a, 70, 28, 1.4); scene.add(playerLight);
+const aheadLight = new THREE.PointLight(0xffc888, 60, 34, 1.4); scene.add(aheadLight);
+const jeepLight = new THREE.PointLight(0xff2010, 0, 16, 1.4); scene.add(jeepLight);
+
+/* ---------------- world containers ---------------- */
+let world = new THREE.Group(); scene.add(world);
+
+/* ---------------- static corridor ---------------- */
+function buildCorridor(){
+  const len = FLOOR_FROM - FLOOR_TO, mid = (FLOOR_FROM + FLOOR_TO)/2;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W*2, len), M.floor);
+  floor.rotation.x = -Math.PI/2; floor.position.set(0,0,mid); world.add(floor);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W*2, len), M.ceiling);
+  ceil.rotation.x = Math.PI/2; ceil.position.set(0,WALL_H,mid); world.add(ceil);
+  for (const s of [-1,1]){
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(len, WALL_H), M.wall);
+    wall.rotation.y = -s*Math.PI/2; wall.position.set(s*HALF_W, WALL_H/2, mid); world.add(wall);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.45, len), M.trim);
+    base.position.set(s*(HALF_W-0.06), 0.22, mid); world.add(base);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, len), M.trim);
+    rail.position.set(s*(HALF_W-0.05), 1.6, mid); world.add(rail);
+  }
+  // back wall behind the start
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W*2, WALL_H), M.wall);
+  back.rotation.y = Math.PI; back.position.set(0, WALL_H/2, FLOOR_FROM); world.add(back);
+  // ceiling lamps
+  const lampGeo = new THREE.BoxGeometry(1.5, .1, .55);
+  for (let z = FLOOR_FROM-6; z > FLOOR_TO; z -= 10){
+    const on = rand() > 0.28;
+    const l = new THREE.Mesh(lampGeo, on ? M.lampOn : M.lampOff);
+    l.position.set(0, WALL_H-0.06, z); world.add(l);
+  }
+  // decorative side doors
+  const sideDoorGeo = new THREE.BoxGeometry(0.1, 3.3, 1.7);
+  const frameGeo = new THREE.BoxGeometry(0.16, 3.6, 2.1);
+  let k = 0;
+  for (let z = FLOOR_FROM-14; z > FLOOR_TO+10; z -= 17 + rand()*10){
+    const s = (k++ % 2) ? 1 : -1;
+    const fr = new THREE.Mesh(frameGeo, M.trim); fr.position.set(s*(HALF_W-0.05), 1.8, z); world.add(fr);
+    const d = new THREE.Mesh(sideDoorGeo, M.door); d.position.set(s*(HALF_W-0.12), 1.66, z); world.add(d);
+  }
+}
+
+/* ---------------- eyes on walls ---------------- */
+const eyeTex = eyeTexture();
+const eyeMat = new THREE.MeshBasicMaterial({map:eyeTex, transparent:true, depthWrite:false, fog:true});
+const eyeGeo = new THREE.PlaneGeometry(1.1, 1.1);
+let eyes = [];
+function addEye(z, side, y, appearAt){
+  const m = new THREE.Mesh(eyeGeo, eyeMat.clone());
+  m.position.set(side*(HALF_W-0.03), y, z);
+  m.rotation.y = -side*Math.PI/2;
+  const s = 0.7 + rand()*0.9; m.scale.setScalar(s);
+  m.userData = {base:s, blink:rand()*5, appearAt};
+  if (appearAt !== undefined){ m.material.opacity = 0; }
+  world.add(m); eyes.push(m);
+}
+function buildEyes(){
+  // intro: eyes open up as you walk
+  for (let z = 4; z > -30; z -= 1.6){
+    addEye(z + rand(), rand()<.5?-1:1, 1.0 + rand()*3.8, z + 10);
+  }
+  // rest of the corridor: plenty of eyes
+  for (let z = -30; z > EXIT_Z+4; z -= 2.2 + rand()*3){
+    addEye(z, rand()<.5?-1:1, 0.9 + rand()*4.2);
+  }
+}
+
+/* ---------------- props ---------------- */
+const bananaGeo = new THREE.TorusGeometry(0.38, 0.11, 6, 14, Math.PI*0.95);
+const flapGeo = new THREE.TorusGeometry(0.22, 0.06, 5, 8, Math.PI*0.7);
+const tipGeo = new THREE.SphereGeometry(0.09, 6, 6);
+function makeBanana(){
+  const g = new THREE.Group();
+  const p = new THREE.Mesh(bananaGeo, M.banana); p.rotation.x = -Math.PI/2; g.add(p);
+  const t1 = new THREE.Mesh(tipGeo, M.bananaTip); t1.position.set(0.38,0,0); g.add(t1);
+  const t2 = new THREE.Mesh(tipGeo, M.bananaTip); t2.position.set(-0.37,0,-0.06); g.add(t2);
+  for (let i=0;i<3;i++){ const f = new THREE.Mesh(flapGeo, M.banana); f.rotation.set(-Math.PI/2, 0, i*2.1); f.position.set(0.38+Math.cos(i*2.1)*.15,0.02,Math.sin(i*2.1)*.15); g.add(f); }
+  g.scale.setScalar(1.25);
+  g.position.y = 0.12;
+  return g;
+}
+const crateGeo = new THREE.BoxGeometry(1.7, 0.95, 1.0);
+function makeCrate(){ const c = new THREE.Mesh(crateGeo, M.crate); c.position.y = 0.475; return c; }
+const warnGeo = new THREE.RingGeometry(0.55, 0.85, 24);
+
+/* ---------------- hands ---------------- */
+const armGeo = new THREE.CylinderGeometry(0.13, 0.2, 1, 8);
+const palmGeo = new THREE.BoxGeometry(0.5, 0.16, 0.55);
+const fingerGeo = new THREE.CylinderGeometry(0.04, 0.06, 0.55, 5);
+function makeHand(){
+  const g = new THREE.Group();
+  const palm = new THREE.Mesh(palmGeo, M.hand); g.add(palm);
+  for (let i=0;i<4;i++){ const f = new THREE.Mesh(fingerGeo, M.hand); f.rotation.z = Math.PI/2; f.position.set(0.45, 0, -0.2+i*0.13); f.userData.i=i; g.add(f); }
+  return g;
+}
+function makeArm(lane){
+  const g = new THREE.Group();
+  const arm = new THREE.Mesh(armGeo, M.hand); g.add(arm);
+  const hand = makeHand(); g.add(hand);
+  if (lane === 1){
+    // from ceiling
+    g.position.set(0, WALL_H, 0);
+    arm.scale.y = 3.9; arm.position.y = -1.95;
+    hand.position.y = -3.95; hand.rotation.z = -Math.PI/2;
+    g.userData = {axis:'y', len:3.9, arm, hand};
+  } else {
+    const s = lane === 0 ? -1 : 1;
+    g.position.set(s*HALF_W, 1.25 + rand()*0.5, 0);
+    arm.rotation.z = Math.PI/2; arm.scale.y = 2.6; arm.position.x = -s*1.3;
+    hand.position.x = -s*2.7; if (s>0) hand.rotation.y = Math.PI;
+    g.userData = {axis:'x', side:s, len:2.6, arm, hand};
+  }
+  return g;
+}
+
+/* ---------------- jeep seek ---------------- */
+function box(w,h,d,mat,x,y,z){ const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat); m.position.set(x,y,z); return m; }
+function buildJeep(){
+  const j = new THREE.Group();
+  const body = new THREE.Group(); j.add(body);
+  body.add(box(3.0,0.9,5.0,M.green,0,1.15,0));
+  body.add(box(2.7,0.85,1.9,M.green2,0,2.0,-1.45));
+  body.add(box(0.9,0.5,0.06,M.maroon,0,2.0,-2.42));
+  const emblem = new THREE.Mesh(new THREE.PlaneGeometry(0.45,0.28), new THREE.MeshStandardMaterial({color:0xd8281a, emissive:0x400000}));
+  emblem.position.set(0,2.0,-2.46); emblem.rotation.y = Math.PI; body.add(emblem);
+  for (const s of [-1,1]){
+    body.add(box(0.28,1.8,0.28,M.green,s*1.35,2.45,-0.35));
+    body.add(box(0.28,0.28,1.9,M.green,s*1.35,3.35,0.5));
+    body.add(box(0.28,1.8,0.28,M.green,s*1.35,2.45,1.35));
+  }
+  body.add(box(3.0,0.3,0.3,M.green,0,3.4,-0.35));
+  body.add(box(3.0,0.3,0.3,M.green,0,3.4,1.35));
+  body.add(box(2.4,0.95,0.5,M.green2,0,2.05,1.9));
+  body.add(box(3.9,0.55,0.75,M.maroon,0,0.7,-2.85));
+  const wheels = [];
+  const wGeo = new THREE.CylinderGeometry(0.88,0.88,0.75,22);
+  for (const [x,z] of [[-1.75,-1.6],[1.75,-1.6],[-1.75,1.7],[1.75,1.7]]){
+    const w = new THREE.Mesh(wGeo, M.red); w.rotation.z = Math.PI/2; w.position.set(x,0.88,z); j.add(w); wheels.push(w);
+  }
+  // steering wheel
+  const sw = new THREE.Mesh(new THREE.TorusGeometry(0.32,0.06,6,16), M.red); sw.position.set(0.55,2.75,-0.55); sw.rotation.x = -0.6; body.add(sw);
+  // driver
+  const d = new THREE.Group(); d.position.set(0.55,1.7,0.8); body.add(d);
+  d.add(box(0.6,1.25,0.45,M.black,0,0.95,0));
+  const head = new THREE.Group(); head.position.set(0,2.05,-0.1); d.add(head);
+  head.add(new THREE.Mesh(new THREE.SphereGeometry(0.48,18,14), M.black));
+  const ew = new THREE.Mesh(new THREE.SphereGeometry(0.3,18,14), M.eyeWhite); ew.scale.z = .55; ew.position.z = -0.36; head.add(ew);
+  const ir = new THREE.Mesh(new THREE.SphereGeometry(0.17,14,10), M.eyeRed); ir.scale.z = .5; ir.position.z = -0.47; head.add(ir);
+  const pu = new THREE.Mesh(new THREE.SphereGeometry(0.07,10,8), M.black); pu.position.z = -0.54; head.add(pu);
+  // long arms to the wheel
+  const armG = new THREE.CylinderGeometry(0.07,0.08,1.6,6);
+  for (const s of [-1,1]){
+    const a = new THREE.Mesh(armG, M.black); a.position.set(s*0.32, 1.15, -0.65); a.rotation.x = 1.05; a.rotation.z = s*0.2; d.add(a);
+  }
+  // goo drips
+  for (let i=0;i<10;i++){
+    const g = new THREE.Mesh(new THREE.SphereGeometry(0.12+rand()*0.12,8,6), M.black);
+    g.scale.y = 1.8 + rand()*1.5; g.position.set((rand()-.5)*2.8, 0.7, (rand()-.5)*4.6); body.add(g);
+  }
+  j.scale.setScalar(1.18);
+  j.userData = {wheels, head, body};
+  return j;
+}
+
+/* ---------------- player ---------------- */
+function buildPlayer(){
+  const p = new THREE.Group();
+  const skin = new THREE.MeshStandardMaterial({color:0xf0c49a, roughness:.7});
+  const shirt = new THREE.MeshStandardMaterial({color:0x3a6fae, roughness:.8});
+  const pants = new THREE.MeshStandardMaterial({color:0x26262e, roughness:.8});
+  const torso = box(0.9,0.95,0.48,shirt,0,1.45,0); p.add(torso);
+  const head = box(0.6,0.6,0.6,skin,0,2.25,0); p.add(head);
+  const hair = box(0.64,0.18,0.64,new THREE.MeshStandardMaterial({color:0x2b1a0e}),0,2.58,0); p.add(hair);
+  const limb = (mat, x, y, len) => { const g = new THREE.Group(); g.position.set(x,y,0); const m = box(0.38,len,0.4,mat,0,-len/2,0); g.add(m); p.add(g); return g; };
+  const la = limb(shirt,-0.66,1.9,0.9), ra = limb(shirt,0.66,1.9,0.9);
+  const ll = limb(pants,-0.22,0.98,0.98), rl = limb(pants,0.22,0.98,0.98);
+  p.userData = {la, ra, ll, rl};
+  p.scale.setScalar(0.92);
+  return p;
+}
+
+/* ---------------- level state ---------------- */
+let jeep, player, forks, obstacles, handRows, thrown, gooPool, exitDoors, bigFlash;
+function buildLevel(){
+  scene.remove(world); world = new THREE.Group(); scene.add(world);
+  rand = mulberry32(2026);
+  eyes = []; obstacles = []; handRows = []; thrown = []; forks = [];
+  buildCorridor(); buildEyes();
+
+  // forks
+  FORKS_Z.forEach((z, i) => forks.push(makeFork(z, rand() < .5 ? 0 : 2, 51 + i)));
+
+  // obstacles
+  let z = CHASE_FIRST_OBS;
+  while (z > HANDS_START + 18){
+    const p = (CHASE_FIRST_OBS - z) / (CHASE_FIRST_OBS - HANDS_START);
+    const nearFork = FORKS_Z.some(fz => z < fz + 26 && z > fz - 10);
+    const lanesUsed = nearFork ? 0 : placeRow(z, p);
+    z -= 10 - p*2 + rand()*3 + (lanesUsed === 3 ? 3.5 : 0);
+  }
+  // hand rows
+  let free = 1;
+  for (let hz = HANDS_START; hz > HANDS_END; hz -= 11){
+    const nf = Math.max(0, Math.min(2, free + (rand()<.5?-1:1) * (rand()<.75?1:0)));
+    free = nf;
+    const row = {z:hz, free, arms:[], hit:false};
+    for (const lane of [0,1,2]) if (lane !== free){
+      const a = makeArm(lane); a.position.z = hz; world.add(a); row.arms.push(a);
+    }
+    handRows.push(row);
+  }
+  buildExit();
+
+  // goo trail pool
+  gooPool = [];
+  const gg = new THREE.CircleGeometry(1, 14);
+  for (let i=0;i<36;i++){ const g = new THREE.Mesh(gg, M.goo.clone()); g.rotation.x = -Math.PI/2; g.position.y = 0.015; g.visible = false; world.add(g); gooPool.push(g); }
+
+  jeep = buildJeep(); world.add(jeep);
+  player = buildPlayer(); world.add(player);
+}
+
+function placeRow(z, p){
+  const r = rand();
+  const lanes = [0,1,2].sort(()=>rand()-.5);
+  const used = new Set();
+  const add = (type, lane) => { used.add(lane);
+    const m = type === 'banana' ? makeBanana() : makeCrate();
+    m.position.x = LANES[lane] + (rand()-.5)*0.3; m.position.z = z;
+    if (type === 'banana') m.rotation.y = rand()*6.28;
+    world.add(m);
+    obstacles.push({type, lane, z, mesh:m, hit:false, h: type === 'crate' ? 0.95 : 0.3, vel:null});
+  };
+  if (p < 0.25){
+    if (r < .45) add('banana', lanes[0]);
+    else if (r < .75) add('crate', lanes[0]);
+    else { add('banana', lanes[0]); add('banana', lanes[1]); }
+  } else if (p < 0.6){
+    if (r < .25) { add('banana', lanes[0]); add('banana', lanes[1]); }
+    else if (r < .5) { add('crate', lanes[0]); add('crate', lanes[1]); }
+    else if (r < .7) { add('crate', lanes[0]); add('banana', lanes[1]); }
+    else if (r < .85) { add('banana', 0); add('banana', 1); add('banana', 2); }
+    else add('crate', lanes[0]);
+  } else {
+    if (r < .25) { add('crate', lanes[0]); add('crate', lanes[1]); add('banana', lanes[2]); }
+    else if (r < .45) { add('banana', 0); add('banana', 1); add('banana', 2); }
+    else if (r < .65) { add('crate', lanes[0]); add('banana', lanes[1]); }
+    else if (r < .85) { add('crate', lanes[0]); add('crate', lanes[1]); }
+    else { add('banana', lanes[0]); add('banana', lanes[1]); }
+  }
+  return used.size;
+}
+
+function makeFork(z, side, number){
+  const g = new THREE.Group(); g.position.z = z; world.add(g);
+  const doorH = 3.6, doorHalf = 1.1;
+  const seg = (x0, x1, y0, y1) => { const w = x1-x0, h = y1-y0; const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.4), M.wall); m.position.set((x0+x1)/2, (y0+y1)/2, 0); g.add(m); };
+  seg(-HALF_W, LANES[0]-doorHalf, 0, doorH);
+  seg(LANES[0]+doorHalf, LANES[2]-doorHalf, 0, doorH);
+  seg(LANES[2]+doorHalf, HALF_W, 0, doorH);
+  seg(-HALF_W, HALF_W, doorH, WALL_H);
+  const leaves = [];
+  for (const lane of [0,2]){
+    const cx = LANES[lane];
+    g.add(box(0.16, doorH, 0.5, M.trim, cx-doorHalf-0.06, doorH/2, 0));
+    g.add(box(0.16, doorH, 0.5, M.trim, cx+doorHalf+0.06, doorH/2, 0));
+    g.add(box(doorHalf*2+0.4, 0.2, 0.5, M.trim, cx, doorH+0.1, 0));
+    const pivot = new THREE.Group(); pivot.position.set(cx-doorHalf, 0, 0); g.add(pivot);
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(doorHalf*2, doorH, 0.12), M.door); leaf.position.set(doorHalf, doorH/2, 0); pivot.add(leaf);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.7,0.35), new THREE.MeshBasicMaterial({map:labelTexture(String(number).padStart(3,'0'),'#1c120a','#e8d6a6')}));
+    plate.position.set(doorHalf, 2.9, 0.07); pivot.add(plate);
+    pivot.rotation.y = 1.45;
+    const lit = lane === side;
+    const lamp = box(0.55, 0.22, 0.22, lit ? M.lampOn : M.lampOff, cx, doorH+0.45, 0.3); g.add(lamp);
+    if (lit){
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({map:glowTexture('rgba(255,215,140,1)'), transparent:true, depthWrite:false, blending:THREE.AdditiveBlending}));
+      glow.position.set(cx, doorH+0.45, 0.5); glow.scale.set(3.2,3.2,1); g.add(glow);
+      const pl = new THREE.PointLight(0xffd090, 30, 12, 1.5); pl.position.set(cx, doorH+0.2, 1.2); g.add(pl);
+    }
+    leaves.push({lane, pivot});
+  }
+  // big sign on the middle wall
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.6,0.8), new THREE.MeshBasicMaterial({map:labelTexture('?', '#16100a', '#ffd23a', 128, 64, 'bold 50px Russo One, sans-serif')}));
+  sign.position.set(0, 2.4, 0.21); g.add(sign);
+  return {z, side, number, group:g, leaves, passed:false};
+}
+
+function buildExit(){
+  const g = new THREE.Group(); g.position.z = EXIT_Z; world.add(g);
+  const seg = (x0,x1,y0,y1) => { const m = new THREE.Mesh(new THREE.BoxGeometry(x1-x0, y1-y0, 0.5), M.wall); m.position.set((x0+x1)/2,(y0+y1)/2,0); g.add(m); };
+  seg(-HALF_W,-3.6,0,WALL_H); seg(3.6,HALF_W,0,WALL_H); seg(-3.6,3.6,4.0,WALL_H);
+  g.add(box(0.2,4,0.6,M.trim,-3.65,2,0)); g.add(box(0.2,4,0.6,M.trim,3.65,2,0)); g.add(box(7.5,0.25,0.6,M.trim,0,4.1,0));
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.4,0.6), new THREE.MeshBasicMaterial({map:labelTexture('EXIT','#1c120a','#9cff6a')}));
+  plate.position.set(0,4.6,0.3); g.add(plate);
+  const leaves = [];
+  for (const s of [-1,1]){
+    const pivot = new THREE.Group(); pivot.position.set(s*3.6,0,0); g.add(pivot);
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(3.6,4,0.15), M.door); leaf.position.set(-s*1.8,2,0); pivot.add(leaf);
+    pivot.rotation.y = s*1.4; leaves.push({s,pivot});
+  }
+  const light = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W*2, WALL_H), M.exitLight); light.position.set(0, WALL_H/2, -8); g.add(light);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({map:glowTexture('rgba(255,240,210,1)'), transparent:true, depthWrite:false, blending:THREE.AdditiveBlending}));
+  glow.position.set(0,2.2,-1); glow.scale.set(9,7,1); g.add(glow);
+  exitDoors = {g, leaves, glow};
+}
+
+/* ---------------- audio ---------------- */
+let ac = null, master = null, engine = null;
+const custom = {};
+for (const [k, src] of Object.entries(SOUND_FILES)){
+  const a = new Audio(); a.preload = 'auto';
+  a.addEventListener('canplaythrough', () => { custom[k] = a; }, {once:true});
+  a.addEventListener('error', () => {}, {once:true});
+  a.src = src;
+}
+let chaseMusic = null;
+function initAudio(){
+  if (ac) { ac.resume(); return; }
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = 0.8; master.connect(ac.destination);
+  } catch(e){ ac = null; }
+}
+function tone(freq, dur, type='sine', vol=.2, slideTo=null, delay=0){
+  if (!ac) return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t+dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t+dur+0.02);
+}
+function noise(dur, vol=.2, freq=1000, delay=0){
+  if (!ac) return;
+  const t = ac.currentTime + delay, n = Math.floor(ac.sampleRate*dur);
+  const b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+  for (let i=0;i<n;i++) d[i] = Math.random()*2-1;
+  const s = ac.createBufferSource(); s.buffer = b;
+  const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq;
+  const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t);
+}
+const synth = {
+  intro(){ tone(55, 2.5, 'sawtooth', .08, 40); tone(830, 2, 'sine', .03, 790); },
+  honk(){ for (const d of [0, .32]) { tone(370,.26,'square',.18,null,d); tone(466,.26,'square',.14,null,d); } },
+  voice(){ tone(90, 1.1, 'sawtooth', .22, 45); noise(1.0, .18, 500); },
+  slip(){ tone(1100,.45,'sine',.18,180); noise(.3,.12,3000); },
+  crash(){ tone(90,.3,'sine',.5,40); noise(.25,.3,900); },
+  throw(){ tone(500,.25,'triangle',.12,1200); },
+  door(){ noise(.18,.25,600); tone(140,.15,'sine',.25,90); },
+  hands(){ noise(.6,.15,300); tone(70,.6,'sawtooth',.1,55); },
+  death(){ noise(1.4,.55,500); tone(120,1.4,'sawtooth',.3,35); },
+  win(){ [523,659,784,1046].forEach((f,i)=>tone(f,.35,'square',.1,null,i*.12)); noise(.8,.4,700); },
+  step(){ noise(.05,.09,700); },
+  beat(){ tone(62,.13,'sine',.45); tone(55,.13,'sine',.35,null,.17); },
+};
+function sfx(k){
+  if (custom[k] && k !== 'chase'){ try { const c = custom[k].cloneNode(); c.volume = 1; c.play().catch(()=>synth[k]?.()); return; } catch(e){} }
+  synth[k]?.();
+}
+function startEngine(){
+  if (custom.chase){ chaseMusic = custom.chase; chaseMusic.loop = true; chaseMusic.currentTime = 0; chaseMusic.volume = .8; chaseMusic.play().catch(()=>{}); }
+  if (!ac || engine) return;
+  const o1 = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+  o1.type = 'sawtooth'; o1.frequency.value = 48; o2.type = 'square'; o2.frequency.value = 49.5;
+  f.type = 'lowpass'; f.frequency.value = 320; g.gain.value = 0;
+  o1.connect(f); o2.connect(f); f.connect(g); g.connect(master); o1.start(); o2.start();
+  engine = {o1, o2, g, f};
+}
+function stopEngine(){
+  if (chaseMusic){ chaseMusic.pause(); chaseMusic = null; }
+  if (!engine) return;
+  const t = ac.currentTime; engine.g.gain.setTargetAtTime(0, t, .1);
+  const e = engine; setTimeout(()=>{ try{ e.o1.stop(); e.o2.stop(); }catch(_){} }, 600); engine = null;
+}
+
+/* ---------------- UI ---------------- */
+const $ = id => document.getElementById(id);
+const ui = { hud:$('hud'), door:$('doorNo'), gap:$('gapfill'), flash:$('flash'), hint:$('hint'), vig:$('vignette'), mirror:$('mirror') };
+let flashTimer = 0, hintTimer = 0;
+function flash(text, color='var(--banana)', dur=1){ ui.flash.textContent = text; ui.flash.style.color = color; ui.flash.classList.add('on'); flashTimer = dur; }
+function hint(text, dur=1.6){ ui.hint.textContent = text; ui.hint.classList.add('on'); hintTimer = dur; }
+
+/* ---------------- input ---------------- */
+const input = { left:false, right:false, jump:false };
+addEventListener('keydown', e => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === 'a' || k === 'arrowleft' || k === 'ф') input.left = true;
+  if (k === 'd' || k === 'arrowright' || k === 'в') input.right = true;
+  if (k === 'w' || k === 'arrowup' || k === ' ' || k === 'ц') { input.jump = true; e.preventDefault(); }
+  if ((k === 'enter' || k === ' ') && state !== 'chase' && state !== 'intro' && state !== 'countdown'){
+    if (!$('menu').hidden) $('startBtn').click(); else if (!$('deadScreen').hidden) $('retryBtn').click(); else if (!$('winScreen').hidden) $('againBtn').click();
+  }
+});
+let tStart = null;
+host.addEventListener('touchstart', e => { const t = e.changedTouches[0]; tStart = {x:t.clientX, y:t.clientY}; }, {passive:true});
+host.addEventListener('touchend', e => {
+  if (!tStart) return; const t = e.changedTouches[0]; const dx = t.clientX - tStart.x, dy = t.clientY - tStart.y; tStart = null;
+  if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) { dx < 0 ? input.left = true : input.right = true; }
+  else input.jump = true;
+}, {passive:true});
+const press = (id, key) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); input[key] = true; });
+press('tLeft','left'); press('tRight','right'); press('tJump','jump');
+
+/* ---------------- game state ---------------- */
+let state = 'menu', T = 0, introSeen = false;
+const P = { z:0, x:0, lane:1, y:0, vy:0, mul:1, slipT:0, stumbleT:0, spin:0, run:0, stepT:0 };
+let J = { z:0, speed:0, throwT:0, gooT:0, gooI:0, rise:0 };
+let stats = { slips:0, crates:0, time:0, door:50 };
+let shake = 0, beatT = 0, deathInfo = null, winT = 0, camMode = 'follow';
+
+function resetRun(withIntro){
+  buildLevel();
+  Object.assign(P, { z: withIntro ? 12 : -30, x:0, lane:1, y:0, vy:0, mul:1, slipT:0, stumbleT:0, spin:0, run:0, stepT:0 });
+  J = { z: P.z + 60, speed:0, throwT: 3, gooT:0, gooI:0, rise: withIntro ? 0 : 1 };
+  jeep.position.set(0, withIntro ? -4 : 0, J.z);
+  stats = { slips:0, crates:0, time:0, door:50 };
+  ui.door.textContent = '050';
+  input.left = input.right = input.jump = false;
+  T = 0; shake = 0; deathInfo = null; winT = 0; camMode = 'follow';
+  ['menu','deadScreen','winScreen'].forEach(id => $(id).hidden = true);
+  ui.hud.hidden = false; ui.mirror.hidden = true;
+  if (withIntro){ state = 'intro'; sfx('intro'); }
+  else { state = 'countdown'; J.z = P.z + START_GAP; jeep.position.set(0,0,J.z); flash('ГОТОВ?', 'var(--ink)', 1); }
+  camera.position.set(0, 3.4, P.z + 5);
+}
+
+function beginChase(){
+  state = 'chase'; introSeen = true; T = 0; ui.mirror.hidden = false;
+  flash('БЕГИ!', 'var(--blood)', 1.1);
+  sfx('honk'); setTimeout(()=>sfx('voice'), 350);
+  startEngine();
+}
+
+function die(kind){
+  if (state !== 'chase') return;
+  state = 'dead'; T = 0; deathInfo = kind; stopEngine(); sfx('death'); ui.mirror.hidden = true;
+  ui.vig.style.opacity = 1;
+  const tips = {
+    caught: ['JEEP SEEK ДОГНАЛ ТЕБЯ', 'Каждый банан и каждый ящик отдают ему пару метров. Смотри под ноги и прыгай заранее.'],
+    wrongdoor: ['НЕ ТА ДВЕРЬ', 'Дверь захлопнулась перед носом. Беги к той, над которой горит лампа.'],
+    wall: ['ПРЯМО В СТЕНУ', 'Между дверями стена. Уходи на левую или правую полосу заранее.'],
+    hands: ['РУКИ СХВАТИЛИ ТЕБЯ', 'В конце коридора из стен лезут руки. Каждый ряд оставляет одну свободную полосу.'],
+  };
+  const [title, tip] = tips[kind];
+  $('deadTitle').textContent = title; $('deadTip').textContent = tip;
+  $('dDoor').textContent = String(stats.door).padStart(3,'0'); $('dSlips').textContent = stats.slips; $('dTime').textContent = stats.time.toFixed(1);
+  setTimeout(() => { if (state === 'dead'){ $('deadScreen').hidden = false; ui.hud.hidden = true; ui.vig.style.opacity = 0; $('retryBtn').focus(); } }, 1700);
+}
+
+function win(){
+  state = 'win'; T = 0; stopEngine(); sfx('door'); ui.mirror.hidden = true; exitDoors.glow.visible = false;
+  $('wTime').textContent = stats.time.toFixed(1); $('wSlips').textContent = stats.slips; $('wHits').textContent = stats.crates;
+}
+
+$('startBtn').addEventListener('click', () => { initAudio(); resetRun(true); });
+$('retryBtn').addEventListener('click', () => { initAudio(); resetRun(false); });
+$('againBtn').addEventListener('click', () => { initAudio(); resetRun(true); });
+
+/* ---------------- update ---------------- */
+function laneOf(x){ let b = 0; for (let i=1;i<3;i++) if (Math.abs(LANES[i]-x) < Math.abs(LANES[b]-x)) b = i; return b; }
+
+function updatePlayerControls(dt){
+  if (input.left){ P.lane = Math.max(0, P.lane-1); input.left = false; }
+  if (input.right){ P.lane = Math.min(2, P.lane+1); input.right = false; }
+  if (input.jump){ if (P.y <= 0.001 && P.slipT <= 0) { P.vy = 8.4; sfx('step'); } input.jump = false; }
+  P.x += (LANES[P.lane] - P.x) * Math.min(1, dt*14);
+  P.vy -= 30*dt; P.y = Math.max(0, P.y + P.vy*dt); if (P.y === 0) P.vy = Math.max(0, P.vy);
+}
+
+function animatePlayer(dt, speed){
+  P.run += dt * speed * 0.9;
+  const a = Math.sin(P.run) * Math.min(1, speed/6) * 0.9;
+  const u = player.userData;
+  const air = P.y > 0.05;
+  u.la.rotation.x = air ? -2.4 : a; u.ra.rotation.x = air ? -2.4 : -a;
+  u.ll.rotation.x = air ? 0.6 : -a; u.rl.rotation.x = air ? -0.4 : a;
+  player.position.set(P.x, P.y + Math.abs(Math.cos(P.run))*0.08, P.z);
+  player.rotation.y = Math.PI + (LANES[P.lane]-P.x)*-0.12 + P.spin;
+  player.rotation.z = P.slipT > 0 ? Math.sin(T*30)*0.25 : 0;
+  if (speed > 3 && !air){ P.stepT -= dt; if (P.stepT <= 0){ P.stepT = 0.27; synth.step(); } }
+}
+
+function updateChase(dt){
+  stats.time += dt;
+  const prog = Math.min(1, (CHASE_FIRST_OBS - P.z) / (CHASE_FIRST_OBS - EXIT_Z));
+  const base = 11 + prog*1.8;
+  updatePlayerControls(dt);
+  if (P.slipT > 0){ P.slipT -= dt; P.mul = 0.45; P.spin += dt*9; }
+  else if (P.stumbleT > 0){ P.stumbleT -= dt; P.mul = 0.18; }
+  else { P.mul += (1 - P.mul) * Math.min(1, dt*3); P.spin *= 0.85; }
+  const speed = base * P.mul;
+  const prevZ = P.z;
+  P.z -= speed * dt;
+  animatePlayer(dt, speed);
+
+  // jeep
+  let gap = J.z - P.z;
+  let jv = base - 0.35;
+  if (gap > START_GAP + 2) jv = base + 5;
+  J.z -= jv * dt;
+  gap = J.z - P.z;
+  if (gap < CATCH_GAP) { J.z = P.z + CATCH_GAP; return die('caught'); }
+
+  // obstacles
+  for (const o of obstacles){
+    if (o.vel){ // knocked crate
+      o.mesh.position.addScaledVector(o.vel, dt); o.vel.y -= 20*dt; o.mesh.rotation.x += dt*6;
+      if (o.mesh.position.y < -3) { o.mesh.visible = false; o.vel = null; }
+      continue;
+    }
+    if (o.hit || o.landing) continue;
+    const dz = Math.abs(o.z - P.z);
+    if (dz > 0.65) continue;
+    if (laneOf(P.x) !== o.lane || Math.abs(LANES[o.lane]-P.x) > 1.15) continue;
+    if (o.type === 'banana' && P.y < 0.35){
+      o.hit = true; P.slipT = 0.7; stats.slips++; sfx('slip'); flash('БАНАН!', 'var(--banana)', .7); shake = .4;
+      o.mesh.visible = false;
+    } else if (o.type === 'crate' && P.y < o.h - 0.15){
+      o.hit = true; P.stumbleT = 0.6; stats.crates++; sfx('crash'); shake = .6;
+      o.vel = new THREE.Vector3((rand()-.5)*6, 6, -10);
+    }
+  }
+
+  // thrown bananas
+  J.throwT -= dt;
+  const nearFork = forks.some(f => !f.passed && P.z - f.z < 45 && P.z > f.z);
+  if (J.throwT <= 0 && !nearFork && P.z > HANDS_START + 25 && P.z < CHASE_FIRST_OBS){
+    J.throwT = 2.6 + rand()*2.2 - prog*1.2;
+    const lane = laneOf(P.x), tz = P.z - 16;
+    const ring = new THREE.Mesh(warnGeo, M.warn.clone()); ring.rotation.x = -Math.PI/2; ring.position.set(LANES[lane], 0.03, tz); world.add(ring);
+    const b = makeBanana(); b.position.set(jeep.position.x + 0.6, 4.5, J.z); world.add(b);
+    const o = {type:'banana', lane, z:tz, mesh:b, hit:false, h:.3, landing:true, t:0, from:b.position.clone(), ring};
+    obstacles.push(o); thrown.push(o); sfx('throw');
+  }
+  for (const o of thrown){
+    if (!o.landing) continue;
+    o.t += dt / 0.95;
+    const t = Math.min(1, o.t);
+    o.mesh.position.set(THREE.MathUtils.lerp(o.from.x, LANES[o.lane], t), THREE.MathUtils.lerp(o.from.y, 0.12, t) + Math.sin(t*Math.PI)*3.5, THREE.MathUtils.lerp(o.from.z, o.z, t));
+    o.mesh.rotation.y += dt*12;
+    o.ring.material.opacity = 0.35 + Math.sin(T*18)*0.3;
+    o.ring.scale.setScalar(1 + (1-t)*0.6);
+    if (t >= 1){ o.landing = false; o.from.z = o.z; o.mesh.position.y = 0.12; world.remove(o.ring); }
+  }
+
+  // forks
+  for (const f of forks){
+    if (f.passed) continue;
+    const d = P.z - f.z;
+    if (d < 40 && !f.hinted){ f.hinted = true; hint('Выбери дверь со светом!'); }
+    // wrong door slams shut as you approach
+    for (const l of f.leaves){
+      if (l.lane !== f.side && d < 9) l.pivot.rotation.y += (0 - l.pivot.rotation.y) * Math.min(1, dt*14);
+    }
+    if (prevZ > f.z + 0.3 && P.z <= f.z + 0.3){
+      const lane = laneOf(P.x);
+      if (lane === 1) { P.z = f.z + 0.5; return die('wall'); }
+      if (lane !== f.side) { P.z = f.z + 0.5; return die('wrongdoor'); }
+      f.passed = true; stats.door = f.number; ui.door.textContent = String(f.number).padStart(3,'0'); sfx('door');
+    }
+  }
+
+  // hands
+  for (const r of handRows){
+    const d = P.z - r.z;
+    for (const a of r.arms){
+      const u = a.userData;
+      const ext = THREE.MathUtils.clamp((26 - d)/10, 0.15, 1);
+      if (u.axis === 'x'){ u.arm.scale.y = u.len*ext; u.arm.position.x = -u.side*u.len*ext/2; u.hand.position.x = -u.side*(u.len*ext+0.1); }
+      else { u.arm.scale.y = u.len*ext; u.arm.position.y = -u.len*ext/2; u.hand.position.y = -(u.len*ext+0.05); }
+      u.hand.children.forEach((c,i) => { if (i) c.rotation.y = Math.sin(T*10 + i)*0.4; });
+      u.hand.rotation.x = Math.sin(T*6 + r.z)*0.2;
+    }
+    if (!r.warned && d < 30){ r.warned = true; if (r === handRows[0]) { hint('Руки! Ищи свободную полосу'); sfx('hands'); } }
+    if (!r.hit && Math.abs(d) < 0.6){
+      r.hit = true;
+      if (laneOf(P.x) !== r.free) return die('hands');
+    }
+  }
+  M.hand.emissiveIntensity = P.z < HANDS_START + 30 ? 0.6 + Math.sin(T*8)*0.4 : 0;
+
+  // exit
+  if (P.z < EXIT_Z - 1.5) return win();
+
+  // heartbeat + engine by gap
+  const danger = THREE.MathUtils.clamp(1 - (gap - CATCH_GAP)/(START_GAP - CATCH_GAP), 0, 1);
+  beatT -= dt; if (beatT <= 0){ beatT = 0.95 - danger*0.55; synth.beat(); }
+  if (engine){ engine.g.gain.setTargetAtTime(0.05 + danger*0.16, ac.currentTime, .1); engine.o1.frequency.setTargetAtTime(46 + danger*30, ac.currentTime, .1); engine.f.frequency.setTargetAtTime(260 + danger*600, ac.currentTime, .1); }
+  ui.vig.style.opacity = (danger*danger*0.9).toFixed(2);
+  ui.gap.style.transform = `scaleX(${(1-danger).toFixed(3)})`;
+  shake = Math.max(shake, danger*0.12);
+  if (gap < 5 && Math.random() < dt*0.6) sfx('honk');
+}
+
+function updateJeepVisual(dt, moving){
+  jeep.position.z = J.z;
+  jeep.position.x += ((state === 'chase' ? P.x*0.4 : 0) - jeep.position.x) * Math.min(1, dt*2);
+  jeep.position.y = J.rise < 1 ? -4 + J.rise*4 : Math.abs(Math.sin(T*18))*0.06;
+  jeep.rotation.z = Math.sin(T*9)*0.025;
+  const u = jeep.userData;
+  if (moving) u.wheels.forEach(w => w.rotation.x -= dt*14);
+  u.head.lookAt(player.position.x, player.position.y + 2, player.position.z); u.head.rotateY(Math.PI);
+  jeepLight.position.set(jeep.position.x, 3.2, J.z - 2.5);
+  jeepLight.intensity = J.rise > 0.2 ? 40 : 0;
+  // goo trail
+  J.gooT -= dt;
+  if (moving && J.gooT <= 0){
+    J.gooT = 0.12; const g = gooPool[J.gooI++ % gooPool.length];
+    g.visible = true; g.position.set(jeep.position.x + (rand()-.5)*2.2, 0.015 + (J.gooI%5)*0.002, J.z + 2); g.scale.setScalar(0.4 + rand()*0.6); g.material.opacity = .85;
+  }
+  for (const g of gooPool) if (g.visible){ g.material.opacity -= dt*0.25; if (g.material.opacity <= 0) g.visible = false; }
+}
+
+function updateEyes(dt){
+  for (const e of eyes){
+    const u = e.userData;
+    if (u.appearAt !== undefined && P.z < u.appearAt && e.material.opacity < 1) e.material.opacity = Math.min(1, e.material.opacity + dt*1.5);
+    u.blink -= dt;
+    if (u.blink < 0){ u.blink = 2 + rand()*5; }
+    e.scale.y = u.base * (u.blink < 0.12 ? 0.1 : 1);
+  }
+}
+
+function lightsFollow(){
+  playerLight.position.set(P.x*0.5, 4.6, P.z - 1);
+  aheadLight.position.set(0, 5, P.z - 15);
+  const fl = Math.random() < 0.03 ? 0.25 : 1;
+  aheadLight.intensity = 60 * fl;
+}
+
+/* ---------------- camera ---------------- */
+const tmpV = new THREE.Vector3(), lookV = new THREE.Vector3();
+function followCam(dt, k=6){
+  tmpV.set(P.x*0.55, 3.4 + P.y*0.4, P.z + 5.4);
+  camera.position.lerp(tmpV, Math.min(1, dt*k));
+  lookV.set(P.x*0.4, 1.6, P.z - 8);
+  camera.lookAt(lookV);
+  if (P.slipT > 0) camera.rotation.z += Math.sin(T*14)*0.06;
+}
+function applyShake(dt){
+  if (shake > 0){ camera.position.x += (Math.random()-.5)*shake; camera.position.y += (Math.random()-.5)*shake; shake = Math.max(0, shake - dt*1.5); }
+}
+
+/* ---------------- main loop ---------------- */
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(0.05, (now - last)/1000); last = now; T += dt;
+  if (flashTimer > 0){ flashTimer -= dt; if (flashTimer <= 0) ui.flash.classList.remove('on'); }
+  if (hintTimer > 0){ hintTimer -= dt; if (hintTimer <= 0) ui.hint.classList.remove('on'); }
+
+  if (state === 'menu'){
+    // idle preview behind the menu
+    if (!jeep) { buildLevel(); P.z = 0; J.z = 6; J.rise = 1; }
+    jeep.position.set(0,0,-6 + Math.sin(T*.5)*.4); jeep.rotation.y = Math.PI + T*0.4;
+    jeep.userData.head.lookAt(camera.position); jeep.userData.head.rotateY(Math.PI);
+    player.visible = false;
+    camera.position.set(Math.sin(T*.2)*1.2, 3.2, 4); camera.lookAt(0, 2, -6);
+    jeepLight.position.set(0,3,-3); jeepLight.intensity = 40;
+    playerLight.position.set(0,4.6,1); aheadLight.position.set(0,5,-10);
+  } else {
+    player.visible = true; jeep.rotation.y = 0;
+  }
+
+  if (state === 'intro'){
+    P.z -= 3.2*dt; animatePlayer(dt, 3.2);
+    updateEyes(dt);
+    if (T > 1.5 && T < 1.6) hint('Тихо... слишком тихо');
+    if (T > 5.2 && !J.spawned){ J.spawned = true; J.z = P.z + 9; sfx('honk'); shake = .8; flash('БИП-БИП', 'var(--blood)', .9); }
+    if (J.spawned){ J.rise = Math.min(1, J.rise + dt*0.9); updateJeepVisual(dt, false);
+      // look back
+      tmpV.set(P.x - 1.8, 2.2, P.z - 3); camera.position.lerp(tmpV, Math.min(1, dt*3));
+      camera.lookAt(jeep.position.x, 2.2, J.z);
+    } else followCam(dt, 4);
+    if (T > 7.8){ J.z = P.z + START_GAP; beginChase(); }
+  } else if (state === 'countdown'){
+    J.rise = 1; updateJeepVisual(dt, false); animatePlayer(dt, 0); followCam(dt);
+    if (T > 1.2) beginChase();
+  } else if (state === 'chase'){
+    updateChase(dt);
+    if (state === 'chase'){ updateJeepVisual(dt, true); updateEyes(dt); followCam(dt); }
+  } else if (state === 'dead'){
+    // jeep rams forward, camera faces it
+    player.visible = false;
+    {
+      J.z += (P.z + 1.2 - J.z) * Math.min(1, dt*3);
+      updateJeepVisual(dt, true);
+      tmpV.set(P.x*0.5, 4.3, P.z - 4.2); camera.position.lerp(tmpV, Math.min(1, dt*5));
+      camera.lookAt(jeep.position.x + 0.6, 4.2, J.z + 1);
+      shake = Math.max(shake, 0.25);
+    }
+  } else if (state === 'win'){
+    winT += dt;
+    P.z -= 6*dt*Math.max(0, 1 - winT); animatePlayer(dt, 6*Math.max(0, 1-winT));
+    for (const l of exitDoors.leaves) l.pivot.rotation.y += (0 - l.pivot.rotation.y) * Math.min(1, dt*10);
+    J.z -= 14*dt; if (J.z < EXIT_Z + 4) J.z = EXIT_Z + 4;
+    updateJeepVisual(dt, J.z > EXIT_Z + 4);
+    tmpV.set(0, 2.4, EXIT_Z - 4); camera.position.lerp(tmpV, Math.min(1, dt*3)); camera.lookAt(0, 2, EXIT_Z);
+    if (J.z <= EXIT_Z + 4 && !exitDoors.crashed){ exitDoors.crashed = true; sfx('win'); shake = 1.6; flash('БАБАХ!', 'var(--banana)', 1.2); }
+    if (winT > 2.6 && $('winScreen').hidden){ $('winScreen').hidden = false; ui.hud.hidden = true; ui.vig.style.opacity = 0; $('againBtn').focus(); }
+  }
+  if (state !== 'menu') lightsFollow();
+  applyShake(dt);
+
+  // render main + rear-view mirror
+  const w = innerWidth, h = innerHeight;
+  renderer.setScissorTest(false);
+  renderer.setViewport(0,0,w,h);
+  // keep the jeep from swallowing the chase camera when it gets very close; the mirror still shows it
+  const hideJeep = state === 'chase' && J.z - P.z < 7.5;
+  if (hideJeep) jeep.visible = false;
+  renderer.render(scene, camera);
+  jeep.visible = true;
+  if (state === 'chase'){
+    const r = ui.mirror.getBoundingClientRect();
+    const bx = r.left + 5, by = h - r.bottom + 5, bw = r.width - 10, bh = r.height - 10;
+    mirrorCam.aspect = bw/bh; mirrorCam.updateProjectionMatrix();
+    mirrorCam.position.set(P.x, 2.6 + P.y, P.z - 0.8);
+    mirrorCam.lookAt(P.x*0.3, 2.2, P.z + 10);
+    renderer.setScissorTest(true);
+    renderer.setScissor(bx, by, bw, bh); renderer.setViewport(bx, by, bw, bh);
+    player.visible = false;
+    renderer.render(scene, mirrorCam);
+    player.visible = true;
+    renderer.setScissorTest(false);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__jeepSeek = { get state(){ return state; }, P, input, get J(){ return J; }, get stats(){ return stats; }, get obstacles(){ return obstacles; }, get forks(){ return forks; }, get handRows(){ return handRows; } };
+</script>
