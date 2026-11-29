@@ -608,11 +608,33 @@ def s_chars():
     return ''.join(g)
 
 
+def s13_outro():
+    g = [rect(0, 0, W, H, 'url(#greensky)'), '<ellipse cx="960" cy="900" rx="1200" ry="300" fill="url(#greenglow)"/>']
+    x = -30
+    while x < W:
+        w = random.randint(140, 320)
+        h = random.randint(160, 360)
+        g.append(building(x, 1080, w, h, '#0c1a13', win='#10241a', lit=0.12, litc='#cdf7c0'))
+        x += w + random.randint(0, 30)
+    g.append(rect(0, 0, W, H, '#000', extra='opacity="0.25"') + rect(0, 0, W, H, 'url(#vig)'))
+    g.append(hero(300, 1180, 0.9, arms=(10, -10), mouth='smile', look=(8, 0)))
+    g.append(f'<g transform="translate(1060 300) rotate(-3)" filter="url(#shadow)"><rect x="-520" y="-80" width="1040" height="130" rx="16" fill="#e8463c"/>'
+             f'<text x="0" y="20" {FONT} font-size="72" fill="#fff" text-anchor="middle">ЭТО БЫЛ AI PROTOCOL!</text></g>')
+    g.append(f'<g {FONT} fill="#fff" text-anchor="middle" filter="url(#shadow)">'
+             f'<text x="1060" y="520" font-size="56">НАПИШИ В КОММЕНТАРИЯХ,</text>'
+             f'<text x="1060" y="600" font-size="56">КАКОЕ ПРАВИЛО ТЫ БЫ</text>'
+             f'<text x="1060" y="680" font-size="56" fill="#e9a23b">НАРУШИЛ ПЕРВЫМ</text></g>')
+    g.append('<g transform="translate(1060 820)" filter="url(#shadow)"><rect x="-60" y="-50" width="120" height="84" rx="20" fill="#fff"/>'
+             '<polygon points="-30,30 -30,62 4,34" fill="#fff"/>'
+             '<circle cx="-28" cy="-8" r="9" fill="#e8463c"/><circle cx="0" cy="-8" r="9" fill="#e8463c"/><circle cx="28" cy="-8" r="9" fill="#e8463c"/></g>')
+    return ''.join(g)
+
+
 SCENES = [
     ('00_chars', s_chars), ('01_title', s00_title), ('02_intro_bed', s01_bed), ('03_rule01', s02_rule1),
     ('04_rule02', s03_rule2), ('05_rule03', s04_rule3), ('06_rule04', s05_rule4), ('07_rule05', s06_rule5),
     ('08_rule06', s07_rule6), ('09_rule07', s08_rule7), ('10_rule08', s09_rule8), ('11_rule09', s10_rule9),
-    ('12_rule10', s11_rule10), ('13_final', s12_final),
+    ('12_rule10', s11_rule10), ('13_final', s12_final), ('14_outro', s13_outro),
 ]
 
 if __name__ == '__main__':
