@@ -58,17 +58,15 @@ def norm(s):
     return re.sub(r'\s+', ' ', s)
 
 
-def T(phrase, snap=3.0, lead=0.15):
-    """Глобальное время начала фразы (сек)."""
+import align  # noqa: E402
+ALIGN = [align.Aligner(PARTS[k], VOICE[k], DUR[k]) for k in range(4)]
+
+
+def T(phrase, snap=None, lead=0.12):
+    """Глобальное время начала фразы (сек) по выравниванию текста с паузами."""
     for k, p in enumerate(PARTS):
         if phrase in p:
-            i = p.index(phrase)
-            if i == 0:
-                return OFF[k] + max(0.0, (SIL[k][0] if SIL[k] and SIL[k][0] < 1.5 else 0) - lead)
-            est = len(norm(p[:i])) / len(norm(p)) * DUR[k]
-            cand = [s for s in SIL[k] if abs(s - est) <= snap]
-            t = min(cand, key=lambda s: abs(s - est)) if cand else est
-            return OFF[k] + max(0.0, t - lead)
+            return OFF[k] + max(0.0, ALIGN[k].time_of_char(p.index(phrase)) - lead)
     raise KeyError(phrase)
 
 
