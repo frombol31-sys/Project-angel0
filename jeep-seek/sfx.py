@@ -1,10 +1,13 @@
 # Synthesizes a simple SFX/ambience track (sfx.wav) matching anim.html timing.
 import numpy as np, wave
-SR=44100; D=41.0; N=int(SR*D); out=np.zeros(N)
+import numpy as _np
+K=[[0,0],[2.7,4],[4.95,6],[8.25,8],[10.8,11],[12.35,12.3],[14.65,14.5],[16.15,16],[17.95,17.3],[20.3,19.5],[21.95,21],[23.1,22.5],[24.25,23.4],[26.4,25.5],[29.4,28],[31.8,30.5],[34.2,33],[35.65,34.2],[37.0,35.2],[39.3,36.6],[41.0,38.2],[42.7,39.6],[44.6,41]]
+def W(g): return float(_np.interp(g,[b for a,b in K],[a for a,b in K]))
+SR=44100; D=K[-1][0]; N=int(SR*D); out=np.zeros(N)
 t_all=np.arange(N)/SR
 rng=np.random.default_rng(7)
 def add(t0,sig,g=1.0):
-    i=int(t0*SR); n=min(len(sig),N-i)
+    i=int(W(t0)*SR); n=min(len(sig),N-i)
     if n>0: out[i:i+n]+=sig[:n]*g
 def env(n,a=0.005,r=0.1):
     e=np.ones(n); ai=int(a*SR); ri=int(r*SR)
