@@ -88,9 +88,9 @@ def siren(sec, far=True):
     return rms_norm(x)
 
 
-def alarm(sec):
+def alarm(sec, f1=1050, f2=1450, rate=3):
     t = t_(sec)
-    f = np.where((t * 3).astype(int) % 2 == 0, 1050, 1450)
+    f = np.where((t * rate).astype(int) % 2 == 0, f1, f2)
     ph = 2 * np.pi * np.cumsum(f) / SR
     x = np.sign(np.sin(ph)) * 0.6
     gate = ((t % 4.0) < 3.0).astype(float)
@@ -271,3 +271,18 @@ def tap(n=6, period=0.9):
         k = _n(i * period)
         x[k:k + len(clk)] += clk
     return peak_norm(echo(x, ((0.09, .35), (0.2, .2))))
+
+
+def riser(sec=1.6):
+    t = t_(sec)
+    f = 80 * (12 ** (t / sec))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    x = (np.sin(ph) + 0.5 * hp(white(sec), 2000) * (t / sec)) * (t / sec) ** 2
+    return peak_norm(x)
+
+
+def buzz(sec):
+    t = t_(sec)
+    x = np.sign(np.sin(2 * np.pi * 60 * t)) * 0.5 + np.sin(2 * np.pi * 120 * t)
+    x = lp(x, 1800) * (0.7 + 0.3 * np.abs(np.sin(2 * np.pi * 9 * t)))
+    return rms_norm(x)

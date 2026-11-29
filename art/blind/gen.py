@@ -160,6 +160,10 @@ def head(skin, hair, hair_c, eyes, look, mouth, brows, extras, top):
          'sad': '<path d="M-14,48 Q0,38 14,48" stroke="#3a1714" stroke-width="6" fill="none" stroke-linecap="round"/>',
          'none': ''}
     g.append(m[mouth])
+    if 'tears' in extras:
+        g.append('<path d="M-30,24 q8,18 0,28 q-8,-10 0,-28z M30,24 q8,18 0,28 q-8,-10 0,-28z" fill="#9fd3ff"/>')
+    if 'maskup' in extras:
+        g.append(rect(-70, -66, 140, 30, '#2b2d4a', rx=14))
     if 'sleepmask' in extras:
         g.append(rect(-70, -14, 140, 38, '#2b2d4a', rx=16))
     if 'darkglasses' in extras:
@@ -193,6 +197,9 @@ def person(x, y, s=1.0, top='#4f6b45', pants='#2e3440', skin='#e8b991', hair='sh
             g.append(f'<path d="M-40,-432 L0,-330 L40,-432" stroke="{shade(top, .75)}" stroke-width="6" fill="none"/>')
         if 'turtleneck' in extras:
             g.append(rect(-30, -458, 60, 34, shade(top, 1.15), rx=10))
+        if 'suit' in extras:
+            g.append('<polygon points="-38,-432 38,-432 0,-330" fill="#f2f2ee"/>'
+                     '<polygon points="-9,-430 9,-430 12,-350 0,-330 -12,-350" fill="#c0392b"/>')
         if 'apron' in extras:
             g.append(rect(-55, -400, 110, 190, '#e9e3d3', rx=10))
         if 'backpack' in extras:

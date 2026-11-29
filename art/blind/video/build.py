@@ -24,6 +24,7 @@ VOICE = [os.path.join(HERE, 'voice', f'part{i}.mp3') for i in range(1, 5)]
 PNG = os.path.join(HERE, 'png4k')
 OUT = os.path.join(HERE, 'out')
 SEG = os.path.join(OUT, 'seg')
+ANIM = os.path.join(OUT, 'anim')
 TEXT = open(os.path.join(os.path.dirname(HERE), 'voiceover.txt'), encoding='utf-8').read()
 
 
@@ -83,15 +84,26 @@ def Z(cx, cy, z, cx2=None, cy2=None, z2=None):
 CARD = ((960, 540, 1.0), (960, 540, 1.05))
 
 SHOTS = [
-    (0, 'title', IN),
-    ('Той ночью небо', 'night', IN),
-    (('Той ночью небо', 1.6), 'flash', ((960, 600, 1.12), (960, 540, 1.0))),
-    ('А ты спал', 'scene_bed', ((900, 540, 1.0), (450, 700, 1.7))),
-    ('Утром ты просыпаешься', 'bust_wake', BUST),
-    ('Ты выходишь на улицу', 'street', ((800, 560, 1.15), (1100, 560, 1.15))),
-    ('Мужчина в костюме', 'street', Z(1390, 720, 1.7)),
-    ('И ты понимаешь. Ослепли все', 'bust_street', BUST),
-    ('В первую секунду', 'street', ((1700, 700, 1.9), (960, 540, 1.0))),
+    # ---- интро
+    (0, 'anim_title', None),
+    ('Той ночью небо', 'anim_flash', None),
+    ('Миллионы людей', 'facade_green', ((960, 500, 1.0), (960, 560, 1.12))),
+    ('А ты спал', 'scene_bed', ((900, 540, 1.0), (700, 640, 1.25))),
+    ('Ты всегда спишь в маске', 'sleep_close', ((960, 540, 1.0), (960, 520, 1.15))),
+    ('И этой ночью эта дурацкая', 'sleep_close', ((960, 520, 1.25), (960, 500, 1.45))),
+    ('Утром ты просыпаешься', 'wake', ((960, 560, 1.15), (960, 500, 1.0))),
+    ('Город молчит', 'courtyard', ((800, 600, 1.15), (1100, 600, 1.15))),
+    ('А потом… потом начинают', 'anim_alarms', None),
+    ('В подъезде кто-то кричит', 'stair_shout', ((1000, 540, 1.05), (1150, 560, 1.15))),
+    ('А свет горит', 'anim_bulb', None),
+    ('Ты выходишь на улицу', 'street', ((960, 540, 1.0), (900, 600, 1.15))),
+    ('На перекрёстке столкнулись', 'street', Z(450, 780, 1.8)),
+    ('Люди стоят на тротуаре', 'street', ((1000, 700, 1.6), (1300, 700, 1.6))),
+    ('Женщина сидит прямо', 'woman_cry', ((960, 600, 1.0), (960, 560, 1.12))),
+    ('Мужчина в костюме', 'anim_suit', None),
+    ('И ты понимаешь. Ослепли все', 'anim_eyes', None),
+    ('В первую секунду', 'bust_street', BUST),
+    ('Вот эти правила', 'anim_rules', None),
     # 1
     ('Правило номер один', 'card_1', CARD),
     ('День первый. Ты стоишь', 'bust_r1', BUST),
@@ -186,7 +198,10 @@ def when(key):
     return T(key)
 
 
-INTRO_OV = {'scene_bed': 'ov_bed', 'bust_wake': 'ov_bed', 'street': 'ov_street', 'bust_street': 'ov_street'}
+INTRO_OV = {'anim_flash': 'ov_night', 'facade_green': 'ov_night', 'scene_bed': 'ov_sleep', 'sleep_close': 'ov_sleep',
+            'wake': 'ov_morning', 'courtyard': 'ov_yard', 'anim_alarms': 'ov_yard', 'stair_shout': 'ov_stair',
+            'anim_bulb': 'ov_stair', 'street': 'ov_street', 'woman_cry': 'ov_street', 'anim_suit': 'ov_street',
+            'bust_street': 'ov_street'}
 
 
 def overlay_for():
@@ -199,7 +214,7 @@ def overlay_for():
         elif img == 'scene_final' and sec != 'ov_final':
             sec = 'ov_final'
             res.append(sec)
-        elif img in ('title', 'night', 'flash', 'quote', 'outro'):
+        elif img in ('title', 'night', 'flash', 'quote', 'outro', 'anim_title', 'anim_eyes', 'anim_rules'):
             res.append(None)
         elif sec is None:
             res.append(INTRO_OV.get(img))
@@ -210,6 +225,10 @@ def overlay_for():
 
 def timeline():
     tl = [(when(k), img, mv) for k, img, mv in SHOTS]
+    for i in range(1, len(tl)):  # две фразы прилипли к одной паузе -> берём оценку без прилипания
+        if tl[i][0] <= tl[i - 1][0] + 0.8 and isinstance(SHOTS[i][0], str):
+            t = T(SHOTS[i][0], snap=0)
+            tl[i] = (t if t > tl[i - 1][0] + 0.8 else tl[i - 1][0] + 1.5,) + tl[i][1:]
     for a, b in zip(tl, tl[1:]):
         assert b[0] > a[0] + 0.5, (a, b)
     out = []
@@ -221,6 +240,16 @@ def timeline():
 
 def seg_cmd(i, f0, f1, img, mv, ov):
     n = f1 - f0
+    out = os.path.join(SEG, f'{i:03d}.mp4')
+    if img.startswith('anim_'):
+        src = f'-framerate {FPS} -i "{os.path.join(ANIM, f"{i:03d}_{img}", "%04d.png")}"'
+        if ov:
+            src += f' -i "{os.path.join(PNG, ov + ".png")}"'
+            fc = '[0][1]overlay=0:0,format=yuv420p'
+        else:
+            fc = '[0]format=yuv420p'
+        return out, (f'ffmpeg -v error -y {src} -filter_complex "{fc}" -frames:v {n} '
+                     f'-c:v libx264 -preset veryfast -crf 19 -r {FPS} "{out}"')
     (x0, y0, z0), (x1, y1, z1) = mv
     p = f'(on/{max(n - 1, 1)})'
     e = f'({p}*{p}*(3-2*{p}))'
@@ -240,11 +269,26 @@ def seg_cmd(i, f0, f1, img, mv, ov):
                  f'-c:v libx264 -preset veryfast -crf 19 -r {FPS} "{out}"')
 
 
+def render_anims(tl):
+    import intro
+    dirs = []
+    for i, (f0, f1, img, _, _) in enumerate(tl):
+        if img.startswith('anim_') and not os.path.exists(os.path.join(SEG, f'{i:03d}.mp4')):
+            d = os.path.join(ANIM, f'{i:03d}_{img}')
+            run(f'rm -rf "{d}"')
+            intro.write_anim(img, f1 - f0, FPS, d)
+            dirs.append(d)
+    if dirs:
+        run('node "' + os.path.join(HERE, 'render_frames.js') + '" ' + ' '.join(f'"{d}"' for d in dirs))
+
+
 def build_video(tl):
     os.makedirs(SEG, exist_ok=True)
+    render_anims(tl)
     jobs = [seg_cmd(i, *s) for i, s in enumerate(tl)]
+    todo = [j for j in jobs if not os.path.exists(j[0])]  # готовые сегменты не пересобираем (удалите out/seg для полной пересборки)
     with ThreadPoolExecutor(3) as ex:
-        list(ex.map(lambda j: run(j[1]), jobs))
+        list(ex.map(lambda j: run(j[1]), todo))
     with open(os.path.join(SEG, 'list.txt'), 'w') as f:
         f.writelines(f"file '{o}'\n" for o, _ in jobs)
     run(f'ffmpeg -v error -y -f concat -safe 0 -i "{SEG}/list.txt" -c copy "{OUT}/video_only.mp4"')
@@ -287,12 +331,29 @@ def build_audio(path):
     # сквозной низкий гул
     bed(0, E, sfx.drone, 0.10, fi=3, fo=3)
     # вступление
-    hit(('Той ночью небо', 1.5), sfx.boom, 0.55)
-    hit(('Той ночью небо', 1.5), sfx.crackle, 0.25)
+    import intro
+    bed(0, 'Той ночью небо', sfx.wind, 0.05, fi=0.5)
+    hit(0.25, sfx.boom, 0.3)
+    hit(1.4, sfx.whoosh, 0.3)
+    hit(1.6, sfx.boom, 0.45)
+    tf = T('Той ночью небо') + 1.0
+    hit(tf - 1.6, sfx.riser, 0.25)
+    hit(tf, sfx.boom, 0.6)
+    hit(tf, sfx.crackle, 0.3)
+    bed(tf, tf + 4.0, sfx.buzz, 0.18, fi=0.05, fo=0.4)
+    bed('Той ночью небо', 'Утром ты просыпаешься', sfx.wind, 0.06)
     bed('А ты спал', 'Утром ты просыпаешься', sfx.ticks, 0.10)
-    bed('А потом… потом начинают', 'Правило номер один', sfx.alarm, 0.10, fi=0.3)
+    ta, r1 = T('А потом… потом начинают'), T('Правило номер один')
+    for st, (f1, f2) in zip(intro.ALARM_START, ((1050, 1450), (880, 1240), (1320, 1700), (700, 980), (1150, 1550))):
+        bed(ta + st, r1, sfx.alarm, 0.06, fi=0.05, f1=f1, f2=f2)
+    bed('А свет горит', 'Ты выходишь на улицу', sfx.hum, 0.10, fi=0.2)
     bed('Ты выходишь на улицу', 'Правило номер два', sfx.siren, 0.08, fi=3)
-    bed('Ты выходишь на улицу', 'Правило номер один', sfx.murmur, 0.07, voices=6)
+    bed('Ты выходишь на улицу', 'Правило номер один', sfx.murmur, 0.08, voices=8)
+    hit('И ты понимаешь. Ослепли все', sfx.boom, 0.35)
+    bed('И ты понимаешь. Ослепли все', 'В первую секунду', sfx.heartbeat, 0.35, fi=0.2)
+    tr = T('Вот эти правила')
+    for i in range(10):
+        hit(tr + 0.1 + i * 0.2, sfx.whoosh, 0.15, sec=0.25)
     # 2
     bed('Пока все в шоке', 'Вечером ты смотришь', sfx.hum, 0.06)
     bed('Вечером ты смотришь', 'Ты смотришь на это и запоминаешь', sfx.murmur, 0.14)
