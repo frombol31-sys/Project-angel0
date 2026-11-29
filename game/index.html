@@ -376,7 +376,7 @@ body.mouse #fireBtn,body.mouse #jumpBtn,body.mouse #downBtn,body.mouse #reloadBt
       <button class="mi" id="bHelp"><span>КАК ИГРАТЬ</span><em>управление и советы</em></button>
       <button class="mi danger hidden" id="bQuit"><span>ВЫЙТИ</span><em>закрыть игру</em></button>
     </nav>
-    <div class="foot"><span id="tip"></span><span id="verLbl">v1.0.1</span></div>
+    <div class="foot"><span id="tip"></span><span id="verLbl">v1.0.2</span></div>
   </div>
 </div>
 
@@ -1393,6 +1393,17 @@ const LIMBS = { lArm: { root: 16, joint: 2 }, rArm: { root: 18, joint: 3 }, lLeg
 const POINT_LIMB = ['head', null, 'lArm', 'rArm', 'lArm', 'rArm', 'lArm', 'rArm', null, 'lLeg', 'rLeg', 'lLeg', 'rLeg', 'lLeg', 'rLeg'];
 const PRAD = [.13, .1, .1, .1, .07, .07, .06, .06, .14, .09, .09, .08, .08, .07, .07];
 const midTorso = h => { const a = h.P[1], b = h.P[8]; return { x: a.x * .45 + b.x * .55, y: a.y * .45 + b.y * .55, z: a.z * .45 + b.z * .55 }; };
+// limb segments between joints (a capsule each), hit point reported as the lower joint: no gaps along a thigh or a forearm
+const LIMB_SEGS = [[9, 11, .11], [11, 13, .095], [10, 12, .11], [12, 14, .095], [2, 4, .09], [4, 6, .075], [3, 5, .09], [5, 7, .075]];
+function rayCapsule(o, d, A, B, r) { // ray (unit d) vs capsule A-B; returns t or null
+  const ux = B.x - A.x, uy = B.y - A.y, uz = B.z - A.z, wx = o.x - A.x, wy = o.y - A.y, wz = o.z - A.z;
+  const a = ux * ux + uy * uy + uz * uz, b = ux * d.x + uy * d.y + uz * d.z, c = wx * ux + wy * uy + wz * uz, e = wx * d.x + wy * d.y + wz * d.z;
+  const den = a - b * b; let s2 = den > 1e-9 ? (c - b * e) / den : 0; s2 = Math.max(0, Math.min(1, s2));
+  const px = A.x + ux * s2, py = A.y + uy * s2, pz = A.z + uz * s2;
+  const tc = (px - o.x) * d.x + (py - o.y) * d.y + (pz - o.z) * d.z; if (tc < 0) return null;
+  const qx = o.x + d.x * tc - px, qy = o.y + d.y * tc - py, qz = o.z + d.z * tc - pz, d2 = qx * qx + qy * qy + qz * qz;
+  if (d2 > r * r) return null; return Math.max(0, tc - Math.sqrt(r * r - d2));
+}
 const HITS = [[0, .15], [1, .16], [8, .2], [2, .13], [3, .13], [4, .09], [5, .09], [6, .08], [7, .08], [9, .12], [10, .12], [11, .11], [12, .11], [13, .1], [14, .1]];
 
 const AIMED = new Set(['gun', 'rocket', 'saw', 'arrow', 'flame', 'taser', 'grav', 'hook']);
@@ -2212,6 +2223,21 @@ drawCrushScreen('spawn');
 const glassMat = new THREE.MeshLambertMaterial({ color: '#e8f4ff', transparent: true, opacity: .35, depthWrite: false });
 const WM_CACHE = {};
 function weaponModel(id) { return (WM_CACHE[id] || (WM_CACHE[id] = makeWeaponModel(id))).clone(); }
+// shared gun textures: wood grain and worn metal (white-based, tinted by the material colour)
+const GUN_TEX = {};
+function gunTex(k) {
+  if (GUN_TEX[k]) return GUN_TEX[k];
+  return GUN_TEX[k] = canvasTex(64, 256, (g, w, h) => {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+    if (k === 'wood') { for (let i = 0; i < 46; i++) { const x = Math.random() * w, a = Math.random() * .22 + .05; g.strokeStyle = `rgba(60,30,10,${a})`; g.lineWidth = Math.random() * 2 + .5; g.beginPath(); g.moveTo(x, 0);
+        for (let y = 0; y <= h; y += 16) g.lineTo(x + Math.sin(y * .03 + i) * 3 + Math.sin(y * .11 + i * 2) * 1.2, y); g.stroke(); }
+      for (let i = 0; i < 3; i++) { g.fillStyle = 'rgba(50,25,8,.25)'; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 3 + Math.random() * 3, 8 + Math.random() * 8, 0, 0, 7); g.fill(); } } // knots
+    else { noise(g, w, h, .1, 1800); g.strokeStyle = 'rgba(255,255,255,.18)'; for (let i = 0; i < 14; i++) { g.lineWidth = .6; g.beginPath(); const x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); g.lineTo(x + Math.random() * 14 - 7, y + Math.random() * 30); g.stroke(); } } // scratches
+  });
+}
+const gunMats = {};
+const wood = c => gunMats['w' + c] || (gunMats['w' + c] = new THREE.MeshLambertMaterial({ color: c, map: gunTex('wood') }));
+const metal = c => gunMats['m' + c] || (gunMats['m' + c] = new THREE.MeshLambertMaterial({ color: c, map: gunTex('metal') }));
 function makeWeaponModel(id) {
   const g = new THREE.Group();
   const add = (w, h, d, c, x, y, z, geo) => { const m = new THREE.Mesh(geo || new THREE.BoxGeometry(w, h, d), typeof c === 'string' ? colMat(c) : c); m.position.set(x, y, z); g.add(m); return m; };
@@ -2250,12 +2276,21 @@ function makeWeaponModel(id) {
       for (const sx of [-.05, .05]) { const l = add(.012, .2, .012, '#1a1a1a', sx, -.08, .48); l.rotation.x = .35; l.rotation.z = sx * 3; }
       add(.04, .1, .05, '#1d1d1f', 0, -.08, -.08).rotation.x = -.3; add(.02, .05, .12, '#111', 0, .09, .0);
       break;
-    case 'ak47': // wooden stock and handguard, black receiver, curved magazine
-      add(.045, .07, .28, '#7a4a22', 0, -.02, -.22).rotation.x = .08; add(.054, .075, .26, '#2a2a2c', 0, .01, .05); add(.05, .05, .2, '#8a5428', 0, 0, .27);
-      cylZ(.011, .011, .3, '#1a1a1a', 0, .03, .48); cylZ(.008, .008, .22, '#1a1a1a', 0, .052, .33); add(.012, .045, .014, '#111', 0, .065, .52);
-      { const mg = add(.035, .17, .06, '#3a3a3c', 0, -.11, .1); mg.rotation.x = .38; const mg2 = add(.034, .08, .055, '#3a3a3c', 0, -.2, .16); mg2.rotation.x = .7; }
-      add(.035, .09, .045, '#5a3418', 0, -.07, -.05).rotation.x = -.3; add(.03, .02, .1, '#151515', 0, .06, .0);
-      break;
+    case 'ak47': { // textured wood furniture, worn steel receiver with a ribbed dust cover, curved banana magazine
+      const W1 = wood('#8a5228'), W2 = wood('#6e3d1b'), M1 = metal('#2c2c2f'), M2 = metal('#38393c'), BK = metal('#161617');
+      { const st = add(.042, .066, .27, W1, 0, -.026, -.235); st.rotation.x = .1; add(.047, .078, .016, BK, 0, -.045, -.37).rotation.x = .1; } // stock + butt plate
+      add(.054, .07, .26, M1, 0, .008, .05); add(.05, .02, .24, M2, 0, .046, .045);                                   // receiver, dust cover
+      for (const z of [-.02, .03, .08]) add(.052, .006, .008, BK, 0, .057, z);                                          // dust-cover ribs
+      add(.006, .012, .05, BK, .029, .02, .1);                                                                          // charging handle
+      add(.034, .092, .046, W2, 0, -.075, -.04).rotation.x = -.3;                                                     // pistol grip
+      add(.01, .012, .07, BK, 0, -.048, .0);                                                                            // trigger guard
+      add(.05, .05, .19, W1, 0, -.004, .265); add(.04, .028, .15, W2, 0, .046, .255);                                 // lower + upper handguard
+      cylZ(.009, .009, .14, M2, 0, .052, .39);                                                                          // gas tube
+      cylZ(.011, .011, .32, BK, 0, .02, .49); cylZ(.015, .015, .045, BK, 0, .02, .66);                                 // barrel, muzzle brake
+      add(.012, .046, .014, BK, 0, .058, .56); add(.03, .02, .045, BK, 0, .06, .17);                                  // front sight post, rear sight block
+      { const m1 = add(.034, .085, .062, M1, 0, -.085, .105); m1.rotation.x = .2; const m2 = add(.033, .07, .06, M1, 0, -.155, .13); m2.rotation.x = .45;
+        const m3 = add(.032, .06, .058, M1, 0, -.21, .168); m3.rotation.x = .72; add(.034, .008, .064, BK, 0, -.24, .19).rotation.x = .72; } // banana magazine
+      break; }
     case 'rifle':
       add(.05, .075, .26, '#2b2b2d', 0, -.005, -.19); add(.056, .08, .3, '#36373a', 0, .01, .08); add(.04, .15, .06, '#202022', 0, -.09, .1).rotation.x = .25;
       add(.035, .09, .045, '#1d1d1f', 0, -.07, -.02).rotation.x = -.25; add(.05, .055, .22, '#2a2a2c', 0, .005, .32); cylZ(.012, .012, .2, '#1a1a1a', 0, .02, .5);
@@ -2799,9 +2834,12 @@ function castRay(o, d, maxT, owner, skip) {
     if (h.alive) {
       if (h === game.player) { for (const [c, r, i] of playerSpheres(h)) { const t = raySphere(o, d, c, r); if (t !== null && t < best) { best = t; res = { kind: 'body', h, i }; } } }
       else if (h.P) { for (const [i, r] of HITS) { if (ptGone(h, i)) continue; const t = raySphere(o, d, h.P[i], r * (h.size || 1)); if (t !== null && t < best) { best = t; res = { kind: 'body', h, i }; } }
-        const t = raySphere(o, d, midTorso(h), .19 * (h.size || 1)); if (t !== null && t < best) { best = t; res = { kind: 'body', h, i: 8 }; } } // the belly: between chest and pelvis
+        const t = raySphere(o, d, midTorso(h), .19 * (h.size || 1)); if (t !== null && t < best) { best = t; res = { kind: 'body', h, i: 8 }; } // the belly: between chest and pelvis
+        for (const [ia, ib, r] of LIMB_SEGS) { if (ptGone(h, ib)) continue; const t = rayCapsule(o, d, h.P[ia], h.P[ib], r * (h.size || 1)); if (t !== null && t < best) { best = t; res = { kind: 'body', h, i: ib }; } } }
     } else if (h.ragdoll) {
-      h.ragdoll.p.forEach((p, i) => { if (ptGone(h, i)) return; const t = raySphere(o, d, p, Math.max(p.r, .1)); if (t !== null && t < best) { best = t; res = { kind: 'corpse', h, i }; } });
+      const rp = h.ragdoll.p;
+      rp.forEach((p, i) => { if (ptGone(h, i)) return; const t = raySphere(o, d, p, Math.max(p.r, .1)); if (t !== null && t < best) { best = t; res = { kind: 'corpse', h, i }; } });
+      if (rp.length >= 15) for (const [ia, ib, r] of LIMB_SEGS) { if (ptGone(h, ia) || ptGone(h, ib)) continue; const t = rayCapsule(o, d, rp[ia], rp[ib], r); if (t !== null && t < best) { best = t; res = { kind: 'corpse', h, i: ib }; } }
     }
   }
   for (const c of game.cars || []) { // car body as an oriented box
@@ -2866,7 +2904,7 @@ function damage(h, dmg, dir, at, o) {
   if (pt === 0 && w && w.cat === 'gun') h.headHits = (h.headHits || 0) + 1;
   if (!isP && !o.fire) bloodyClothes(h, dmg);
   if (!isP && h.hp > 0 && h.team !== 'zombie' && h.team !== 'dummy' && pt !== undefined && !(o.fire)) { // where you hit decides how they suffer
-    if (pt >= 9 && pt <= 14 && dmg >= 12 && !h.legShot) { h.legShot = true; h.fallT = game.time; scream(h); npcSay(h, pick([L('Моя нога!!'), L('А-а-а, нога!'), L('Я не могу встать!')])); }
+    if (pt >= 9 && pt <= 14 && dmg >= 9 && !h.legShot) { h.legShot = true; h.fallT = game.time; scream(h); npcSay(h, pick([L('Моя нога!!'), L('А-а-а, нога!'), L('Я не могу встать!')])); }
     else if (pt === 8 && dmg >= 10 && !h.belly) { h.belly = true; h.bleed = Math.max(h.bleed, 4); npcSay(h, pick([L('Живот... больно...'), L('Мне в живот попали!'), L('Кровь... не останавливается...')])); }
     else if (pt === 1 && h.P && at.y > h.P[1].y + .05 && Math.abs(at.x - h.P[1].x) + Math.abs(at.z - h.P[1].z) < .16 && dmg >= 10 && !h.throat) { h.throat = game.time; h.throatDur = rnd(5, 7.5); h.say = L('*хрипит*'); h.sayT = game.time + 3; h.tgt = null; h.angry = 0; sfx('gurgle', h); }
   }
@@ -5304,7 +5342,7 @@ function toggleFly(on = !game.flyOn) {
 tap('flyBtn', () => toggleFly());
 tap('carBtn', () => toggleCar());
 tap('devBtn', () => toggleDevPanel());
-if (DEV) { $('verLbl').textContent = 'v1.0.1 DEV'; $('buildTag').style.display = ''; $('buildTag').textContent = 'DEV BUILD 1.0.1'; $('buildTag').classList.add('dev'); document.title += ' DEV'; }
+if (DEV) { $('verLbl').textContent = 'v1.0.2 DEV'; $('buildTag').style.display = ''; $('buildTag').textContent = 'DEV BUILD 1.0.2'; $('buildTag').classList.add('dev'); document.title += ' DEV'; }
 tap('slowBtn', () => toggleSlow());
 tap('pauseBtn', pauseGame);
 // a tap that opened a menu must not also press whatever button appears under the finger
