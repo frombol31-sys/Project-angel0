@@ -1,138 +1,119 @@
 {
- "total": 107.954,
+ "total": 109.4,
  "beats": [
   {
    "key": "need",
    "text": "Тебе нужно электричество. Много. На целый город.",
-   "start": 0.6,
-   "dur": 3.262,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/00.wav"
+   "start": 0.0,
+   "dur": 3.952
   },
   {
    "key": "gen",
    "text": "Ты знаешь: если крутить магнит внутри медной катушки, в ней появляется ток. Это генератор.",
-   "start": 4.462,
-   "dur": 6.187,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/01.wav"
+   "start": 4.419,
+   "dur": 6.056
   },
   {
    "key": "spin",
    "text": "Осталось только его крутить. Без остановки. Днём и ночью.",
-   "start": 11.099,
-   "dur": 3.813,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/02.wav"
+   "start": 10.84,
+   "dur": 4.02
   },
   {
    "key": "coal",
    "text": "Руками не выйдет. Ветра нет. Реки рядом тоже нет. Зато есть уголь.",
-   "start": 15.362,
-   "dur": 4.491,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/03.wav"
+   "start": 15.271,
+   "dur": 5.597
   },
   {
    "key": "fire",
    "text": "Уголь отлично горит, но огонь ничего не крутит. Нужно превратить жар в движение.",
-   "start": 20.303,
-   "dur": 5.124,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/04.wav"
+   "start": 21.268,
+   "dur": 5.862
   },
   {
    "key": "idea",
    "text": "И тут тебе приходит идея. Пар.",
-   "start": 25.877,
-   "dur": 2.056,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/05.wav"
+   "start": 27.605,
+   "dur": 2.467
   },
   {
    "key": "boiler",
    "text": "Ставишь над огнём огромный котёл с водой. Вода закипает, и пар рвётся наружу под огромным давлением.",
-   "start": 28.833,
-   "dur": 6.537,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/06.wav"
+   "start": 30.485,
+   "dur": 6.892
   },
   {
    "key": "turbine",
    "text": "Направляешь этот пар на колесо с лопатками. Оно раскручивается. Это турбина.",
-   "start": 35.82,
-   "dur": 4.949,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/07.wav"
+   "start": 37.748,
+   "dur": 5.115
   },
   {
    "key": "connect",
    "text": "Соединяешь турбину с генератором, и по проводам идёт ток.",
-   "start": 41.219,
-   "dur": 3.75,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/08.wav"
+   "start": 43.273,
+   "dur": 3.556
   },
   {
    "key": "mill",
    "text": "Но куски угля горят медленно. Поэтому ты перемалываешь уголь в пыль и вдуваешь её в топку. Теперь она вспыхивает мгновенно.",
-   "start": 45.419,
-   "dur": 7.658,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/09.wav"
+   "start": 47.244,
+   "dur": 8.474
   },
   {
    "key": "tubes",
    "text": "Котёл ты делаешь не из бака, а из тысяч тонких труб. Огонь обнимает их со всех сторон, и вода превращается в пар за секунды.",
-   "start": 53.527,
-   "dur": 8.109,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/10.wav"
+   "start": 56.092,
+   "dur": 8.298
   },
   {
    "key": "superheat",
    "text": "Пар раскаляешь ещё сильнее, до пятисот градусов. Теперь он бьёт по лопаткам, как ураган.",
-   "start": 62.086,
-   "dur": 6.281,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/11.wav"
+   "start": 64.746,
+   "dur": 6.038
   },
   {
    "key": "exhaust",
    "text": "Отработанный пар нельзя просто выпустить: так ты потеряешь всю воду.",
-   "start": 68.817,
-   "dur": 4.207,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/12.wav"
+   "start": 71.19,
+   "dur": 3.775
   },
   {
    "key": "condenser",
    "text": "Поэтому ты охлаждаешь его в конденсаторе, и пар снова становится водой.",
-   "start": 73.475,
-   "dur": 4.783,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/13.wav"
+   "start": 75.301,
+   "dur": 4.375
   },
   {
    "key": "tower",
    "text": "Воду для охлаждения гоняешь через огромную башню. Тёплая вода стекает вниз, воздух уносит жар вверх. Вот откуда эти белые облака.",
-   "start": 78.708,
-   "dur": 8.837,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/14.wav"
+   "start": 80.021,
+   "dur": 9.163
   },
   {
    "key": "chimney",
    "text": "А дым из топки уходит через высокую трубу, подальше от людей.",
-   "start": 87.995,
-   "dur": 4.15,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/15.wav"
+   "start": 89.506,
+   "dur": 3.944
   },
   {
    "key": "cycle",
    "text": "Уголь, огонь, пар, турбина, ток. И вода снова возвращается в котёл.",
-   "start": 92.595,
-   "dur": 5.121,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/16.wav"
+   "start": 93.89,
+   "dur": 5.922
   },
   {
    "key": "city",
    "text": "Одна такая станция питает целый город.",
-   "start": 98.517,
-   "dur": 2.623,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/17.wav"
+   "start": 100.141,
+   "dur": 2.657
   },
   {
    "key": "final",
    "text": "Поздравляю! Ты изобрёл угольную электростанцию.",
-   "start": 101.739,
-   "dur": 3.215,
-   "wav": "/tmp/claude-0/-home-user-Project-angel0/3d2a02e5-d99c-5db3-bb70-72bcf3ffd854/scratchpad/tes/audio/18.wav"
+   "start": 103.291,
+   "dur": 3.549
   }
  ]
 }
