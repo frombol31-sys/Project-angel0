@@ -131,13 +131,17 @@ def ground(col='#7cc96b'):
 # ---------------------------------------------------------------- сцены
 
 def sc_hook(t):
-    g = [rect(0, 0, VW, VH, '#ffd633'), f'<circle cx="540" cy="1100" r="{600 + 40 * math.sin(t * 3):.0f}" fill="#fff3b0"/>']
-    z = 1.15 - 0.15 * ease(t / 0.4)
-    g.append(f'<g transform="translate(540 1100) scale({z:.3f}) translate(-540 -1100)">'
-             + me(540, 1100 + 535 * 2.6, 2.6, age=30, mouth='o', brows='up', look=(0, -4)) + '</g>')
-    g.append(title(t, 0.05, ['ЧТО ЕСЛИ ТЫ', 'НИКОГДА', 'НЕ СЪЕДЕШЬ', 'ОТ РОДИТЕЛЕЙ?'], 230, 92))
-    g.append(sticker(t, 0.9, 'ВСЮ ЖИЗНЬ 😳', 780, 70, '#e8463c', '#fff'))
-    g.append(sticker(t, 2.1, 'СПОЙЛЕР: ЭТО НЕ ТАК ПЛОХО 👀', 1760, 46, '#2db85c', '#fff', 2))
+    """Прямой хук: текст сразу на первом кадре, удар и встряска."""
+    sh = 14 * math.exp(-t / 0.15) * math.sin(t * 80)
+    g = [rect(0, 0, VW, VH, '#e8463c'), f'<g transform="translate({sh:.1f} {sh * 0.6:.1f})">',
+         me(540, 1180 + 535 * 2.4, 2.4, age=60, mouth='o', brows='up', look=(0, -4)),
+         f'<g {FONT} {STROKE} text-anchor="middle">'
+         f'<text x="540" y="250" font-size="108" fill="#fff">ТЫ ПРОЖИЛ</text>'
+         f'<text x="540" y="380" font-size="108" fill="#fff">С РОДИТЕЛЯМИ</text>'
+         f'<text x="540" y="560" font-size="190" fill="#ffd633">60 ЛЕТ</text></g>', '</g>']
+    if t > 0.9:
+        g.append(f'<g transform="translate(540 1760) rotate(-2)" filter="url(#shadow)"><rect x="-330" y="-70" width="660" height="110" rx="24" fill="#ffd633"/>'
+                 f'<text y="12" {FONT} font-size="66" fill="#1d3b2a" text-anchor="middle">ВОТ ЧТО БУДЕТ 👇</text></g>')
     return ''.join(g)
 
 
@@ -222,7 +226,7 @@ def sc_outro(t):
     return ''.join(g)
 
 
-BEATS = [(sc_hook, 3.6), (sc_18, 6.4), (sc_25, 6.4), (sc_35, 6.4), (sc_45, 6.6), (sc_60, 6.6), (sc_outro, 4.5)]
+BEATS = [(sc_hook, 2.0), (sc_18, 6.4), (sc_25, 6.4), (sc_35, 6.4), (sc_45, 6.6), (sc_60, 6.6), (sc_outro, 4.5)]
 
 
 # ---------------------------------------------------------------- музыка
@@ -280,7 +284,13 @@ def build_audio(path, total, cuts):
         for d in (0.1, 2.6):
             a = int((c + d) * sfx.SR)
             m[a:a + len(pop_)] += pop_[:max(0, len(m) - a)]
-    m = sfx.fade(m, 0.05, 1.5)
+    hb = sfx.boom(1.2) * 0.9
+    m[:len(hb)] += hb
+    hb2 = sfx.boom(0.8) * 0.5
+    a = int(0.9 * sfx.SR)
+    m[a:a + len(hb2)] += hb2
+    m[:int(0.9 * sfx.SR)] *= 0.35  # музыка тише под удар
+    m = sfx.fade(m, 0.0, 1.5)
     m /= np.abs(m).max() * 1.1
     pcm = (m * 32767).astype('<i2').tobytes()
     subprocess.run(f'ffmpeg -v error -y -f s16le -ar {sfx.SR} -ac 1 -i - "{path}"', shell=True, input=pcm, check=True)
