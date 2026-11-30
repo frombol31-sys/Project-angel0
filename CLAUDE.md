@@ -18,12 +18,16 @@
 | Шортс: что если жить с родителями всю жизнь | `art/light/shorts/parents/` | 9:16, ~38 с |
 | Шортс: 7 вещей, которые учитель не имеет права делать | `art/light/shorts/teacher/` | 9:16, ~51 с |
 | Шортс: что если Т9 срабатывал всегда | `art/light/shorts/t9/` | 9:16, ~2 мин, pycairo-движок, хук-нарезка |
+| Шортс: ты изобрёл нефтяную качалку | `art/light/shorts/kachalka/` | 9:16, ~1:44, 3D (three.js), серия «Ты изобрёл…» |
+| Шортс: ты изобрёл угольную электростанцию | `art/light/shorts/tes/` | 9:16, ~1:49, 3D (three.js), серия «Ты изобрёл…» |
 
 Готовые сжатые видео (последние версии) лежат в `videos/` в корне репозитория.
 
 В каждой папке: `voiceover.txt` (текст озвучки), `video/voice/*.mp3` (озвучка ElevenLabs), `build.py`, сцены, обложки `thumbs/`.
 
 ## Как устроено
+- 3D-шортсы «Ты изобрёл…» (`kachalka`, `tes`): сцена `video/scene.html` на three.js, `render.cjs` рендерит кадры в Chromium
+  (`node render.cjs . full frames`), `align.py` ставит сцены по паузам озвучки → `timeline.json`, звук и сборка — ffmpeg.
 - Плоская векторная рисовка: SVG генерируется Python-скриптами, рендерится в Chromium (Playwright), собирается ffmpeg.
 - Общий движок: `art/blind/gen.py` (персонажи `person()`, `hero()`, фоны, HUD «ДЕНЬ/МЕСТО», плашка «ПРАВИЛО №N»),
   `art/blind/video/align.py` (синхронизация текста с озвучкой по паузам), `art/blind/video/sfx.py` (процедурные звуки и музыка),
