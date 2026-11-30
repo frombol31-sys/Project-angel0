@@ -90,8 +90,8 @@ def sc_hook(t):
          f'<text x="540" y="230" font-size="104" fill="#fff">УЧИТЕЛЬ</text>'
          f'<text x="540" y="370" font-size="104" fill="#ffd633">НЕ ИМЕЕТ ПРАВА</text>'
          f'<text x="540" y="500" font-size="104" fill="#fff">ЭТО ДЕЛАТЬ</text></g>', '</g>']
-    if t > 1.1:
-        g.append(sticker(t, 1.1, '№1 ДЕЛАЮТ ПОЧТИ ВСЕ 😳', 1760, 56, '#e8463c', '#fff'))
+    if t > 2.35:
+        g.append(sticker(t, 2.35, '№1 ДЕЛАЮТ ПОЧТИ ВСЕ 😳', 1760, 56, '#e8463c', '#fff'))
     return ''.join(g)
 
 
@@ -111,8 +111,8 @@ def sc_phone(t):  # забирать телефон
             + teacher(330, 1910, 1.08, mouth='smirk', arms=(10, (180, -330)))
             + student(760, 1910, 1.08, arms=((-160, -330), -10))
             + rect(px - 45, 1440, 90, 160, '#1c1c1c', rx=14) + rect(px - 36, 1450, 72, 136, '#4a78c8', rx=8)
-            + stamp(t, 2.0)
-            + sticker(t, 3.0, 'ПОПРОСИТЬ УБРАТЬ — МОЖНО ✅', 1110, 46, '#2db85c', '#fff')
+            + stamp(t, 4.6)
+            + sticker(t, 2.55, 'ПОПРОСИТЬ УБРАТЬ — МОЖНО ✅', 1110, 46, '#2db85c', '#fff')
             + law('ЛИЧНАЯ СОБСТВЕННОСТЬ — СТ. 35 КОНСТИТУЦИИ', t))
 
 
@@ -124,7 +124,7 @@ def sc_insult(t):  # оскорблять
     for i in range(3):
         d = (t * 1.6 + i * 0.33) % 1
         g.append(f'<text x="{470 + d * 160:.0f}" y="{1250 - i * 70:.0f}" {FONT} font-size="64" fill="#e8463c" opacity="{1 - d:.2f}">#@!</text>')
-    g.append(stamp(t, 2.4) + law('ЗАКОН ОБ ОБРАЗОВАНИИ, СТ. 34 И 48', t))
+    g.append(stamp(t, 2.5) + law('ЗАКОН ОБ ОБРАЗОВАНИИ, СТ. 34 И 48', t))
     return ''.join(g)
 
 
@@ -135,8 +135,8 @@ def sc_clean(t):  # заставлять убирать
             + student(720, 1910, 1.08, mouth='sad', arms=((-60 + sw, -300), (60 + sw, -300)))
             + f'<g transform="rotate({sw:.0f} 720 1560)"><path d="M720,1420 L720,1880" stroke="#8a5a2b" stroke-width="16"/>'
             + rect(640, 1870, 160, 44, '#e2c35c', rx=8) + '</g>'
-            + stamp(t, 2.2)
-            + sticker(t, 3.2, 'ТОЛЬКО ДОБРОВОЛЬНО 🙋', 1110, 50, '#2db85c', '#fff')
+            + stamp(t, 1.9)
+            + sticker(t, 4.0, 'ТОЛЬКО ДОБРОВОЛЬНО 🙋', 1110, 50, '#2db85c', '#fff')
             + law('ЗАКОН ОБ ОБРАЗОВАНИИ, СТ. 34 Ч. 4', t))
 
 
@@ -148,7 +148,7 @@ def sc_break(t):  # задерживать на перемене
     if ring:
         g.append('<g stroke="#a87a00" stroke-width="8" fill="none"><path d="M390,1020 q-30,60 0,120"/><path d="M690,1020 q30,60 0,120"/></g>')
     g.append(teacher(320, 1910, 1.08, mouth='open', arms=(10, (200, -480))) + student(760, 1910, 1.08, mouth='sad', look=(14, -4)))
-    g.append(stamp(t, 2.3, 'НЕЛЬЗЯ', 760) + sticker(t, 3.3, 'ПЕРЕМЕНА — ВРЕМЯ ОТДЫХА ☕', 1240, 46, '#2db85c', '#fff')
+    g.append(stamp(t, 1.5, 'НЕЛЬЗЯ', 760) + sticker(t, 2.4, 'ПЕРЕМЕНА — ВРЕМЯ ОТДЫХА ☕', 1240, 46, '#2db85c', '#fff')
              + law('САНИТАРНЫЕ НОРМЫ (САНПИН)', t))
     return ''.join(g)
 
@@ -161,7 +161,7 @@ def sc_grade(t):  # снижать оценку за поведение
          + f'<text x="150" y="60" {FONT} font-size="260" fill="#e8463c" opacity="{k:.2f}" text-anchor="middle">2</text>'
          + f'<text x="-120" y="140" {FAM} font-weight="700" font-size="40" fill="#555">за болтовню</text></g>',
          teacher(260, 1910, 0.97, angry=True), student(820, 1910, 0.97, mouth='sad')]
-    g.append(stamp(t, 2.2, 'НЕЛЬЗЯ', 1110) + sticker(t, 3.2, 'ОЦЕНКА — ТОЛЬКО ЗА ЗНАНИЯ 📚', 1250, 44, '#2db85c', '#fff')
+    g.append(stamp(t, 1.8, 'НЕЛЬЗЯ', 1110) + sticker(t, 2.9, 'ОЦЕНКА — ТОЛЬКО ЗА ЗНАНИЯ 📚', 1250, 44, '#2db85c', '#fff')
              + law('ОЦЕНИВАЮТ ЗНАНИЯ, А НЕ ПОВЕДЕНИЕ', t))
     return ''.join(g)
 
@@ -174,7 +174,7 @@ def sc_money(t):  # требовать деньги
         g.append(f'<g transform="translate({-100 + i * 50} {-300 + d * 300:.0f})" opacity="{1 - d * 0.6:.2f}">' + rect(-30, -16, 60, 32, '#7cc96b', rx=4)
                  + f'<text y="10" {FONT} font-size="22" fill="#2d6b2d" text-anchor="middle">₽</text></g>')
     g.append('</g>' + teacher(300, 1910, 1.08, mouth='smirk', arms=(10, (230, -300))) + student(780, 1910, 1.08, mouth='o'))
-    g.append(stamp(t, 2.2, 'НЕЛЬЗЯ', 1110) + sticker(t, 3.2, 'ТОЛЬКО ДОБРОВОЛЬНО, БЕЗ ДАВЛЕНИЯ', 1250, 42, '#2db85c', '#fff')
+    g.append(stamp(t, 1.4, 'НЕЛЬЗЯ', 1110) + sticker(t, 2.15, 'ТОЛЬКО ДОБРОВОЛЬНО, БЕЗ ДАВЛЕНИЯ', 1250, 42, '#2db85c', '#fff')
              + law('ПОБОРЫ ЗАПРЕЩЕНЫ', t))
     return ''.join(g)
 
@@ -189,18 +189,21 @@ def sc_outro(t):
     return ''.join(g)
 
 
-BEATS = [(sc_hook, 2.6), (sc_kick, 6.0), (sc_phone, 6.2), (sc_insult, 5.8), (sc_clean, 6.2), (sc_break, 6.2), (sc_grade, 6.2),
-         (sc_money, 6.2), (sc_outro, 5.0)]
+BEATS = [(sc_hook, 4.95), (sc_kick, 5.88), (sc_phone, 7.64), (sc_insult, 5.35), (sc_clean, 5.30), (sc_break, 4.51), (sc_grade, 4.93),
+         (sc_money, 4.53), (sc_outro, 7.7)]
+STAMPS = [None, 2.2, 4.6, 2.5, 1.9, 1.5, 1.8, 1.4, None]
 
 
 def build_audio(path, total, cuts):
     m = P.happy_music(total) * 0.5
-    for c in cuts[1:]:
+    for c, sd in list(zip(cuts, STAMPS))[1:]:
         w = sfx.whoosh(0.4) * 0.35
         a = max(0, int((c - 0.2) * sfx.SR))
         m[a:a + len(w)] += w[:len(m) - a]
+        if sd is None:
+            continue
         st = sfx.boom(0.6) * 0.45  # «штамп» НЕЛЬЗЯ
-        a = int((c + 2.2) * sfx.SR)
+        a = int((c + sd) * sfx.SR)
         m[a:a + len(st)] += st[:max(0, len(m) - a)]
     hb = sfx.boom(1.2) * 0.9
     m[:len(hb)] += hb
