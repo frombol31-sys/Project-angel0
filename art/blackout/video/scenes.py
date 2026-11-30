@@ -523,12 +523,12 @@ def s_hygiene_card():
 def s_shop():
     g = [rect(0, 0, W, H, '#7f8a96'), building(-40, 700, 1000, 560, '#b8b2a2', lit=0), rect(0, 700, W, 380, '#6e6e70'),
          rect(900, 620, 600, 40, '#6b4a30'), rect(920, 660, 24, 280, '#5a3c26'), rect(1460, 660, 24, 280, '#5a3c26')]
-    for k in range(5):
-        g.append(rect(940 + k * 105, 470, 80, 150, '#9fd3ff', rx=18, extra='opacity="0.9"') + rect(960 + k * 105, 450, 40, 30, '#3d7cc0', rx=6))
+    for k in range(3):
+        g.append(rect(930 + k * 100, 470, 80, 150, '#9fd3ff', rx=18, extra='opacity="0.9"') + rect(950 + k * 100, 450, 40, 30, '#3d7cc0', rx=6))
     g.append(f'<g transform="translate(1500 300) rotate(4)" filter="url(#shadow)"><rect x="-230" y="-120" width="460" height="230" rx="16" fill="#f2ead8"/>'
              f'<text x="0" y="-30" {FONT} font-size="56" fill="#c0392b" text-anchor="middle">5 Л — 3000 ₽</text>'
              f'<text x="0" y="60" {FONT} font-size="48" fill="#222" text-anchor="middle">ЗАРЯДКА — 500 ₽</text></g>')
-    g.append(semyon(1250, 1000, 0.85, mouth='smirk', brows='sly', look=(-12, 0), arms=(30, -10)))
+    g.append(semyon(1340, 1000, 0.85, mouth='smirk', brows='sly', look=(-12, 0), arms=(60, -10)))
     for i, x in enumerate((250, 450, 640)):
         g.append(neighbor(x, 1000 - i * 10, 0.78 - i * 0.04, 10 + i, mouth='sad'))
     g.append(finish(0.15))
