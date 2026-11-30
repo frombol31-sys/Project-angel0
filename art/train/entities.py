@@ -94,20 +94,58 @@ def seeker_hand(x, y, s=1.0):
     return ''.join(g)
 
 
+def clown(x, y, s=1.0, peek=False):
+    """Клоун-проверяющий: белый грим, красный нос, рыжие кудри, нарисованная улыбка, полосатый костюм, клаксон."""
+    hx, hy = head_at(x, y, s)
+    g = []
+    if not peek:
+        g.append(person(x, y, s, top='#e8463c', pants='#2f6db0', skin='#f6f3ee', hair='none', hair_c='#ff7a1a', eyes='none', mouth='none',
+                        arms=(8, -14), shoes='#c0392b'))
+        # полоски и помпоны
+        g.append(''.join(rect(x - 80 * s, y - (420 - k * 46) * s, 160 * s, 20 * s, '#f2c94c', extra='opacity="0.85"') for k in range(5)))
+        g.append(''.join(f'<circle cx="{x}" cy="{y - (390 - k * 70) * s}" r="{12 * s}" fill="#fff"/>' for k in range(3)))
+        # огромные ботинки
+        g.append(f'<ellipse cx="{x - 50 * s}" cy="{y - 8 * s}" rx="{60 * s}" ry="{22 * s}" fill="#c0392b"/>'
+                 f'<ellipse cx="{x + 50 * s}" cy="{y - 8 * s}" rx="{60 * s}" ry="{22 * s}" fill="#c0392b"/>')
+        # клаксон в правой руке
+        g.append(f'<g transform="translate({x + 110 * s} {y - 230 * s}) scale({s})">'
+                 '<circle cx="0" cy="0" r="26" fill="#2b2b2b"/><polygon points="20,-10 90,-40 90,40 20,10" fill="#f2c94c"/></g>')
+        # воротник-жабо
+        g.append(''.join(f'<circle cx="{x + (k - 3) * 26 * s}" cy="{y - 440 * s}" r="{20 * s}" fill="#fff"/>' for k in range(7)))
+    else:
+        g.append(rect(hx - 90 * s, hy + 60 * s, 180 * s, 200 * s, '#e8463c', rx=30))
+    # голова: белый грим
+    g.append(f'<circle cx="{hx - 70 * s}" cy="{hy - 10 * s}" r="{38 * s}" fill="#ff7a1a"/><circle cx="{hx + 70 * s}" cy="{hy - 10 * s}" r="{38 * s}" fill="#ff7a1a"/>'
+             f'<circle cx="{hx - 50 * s}" cy="{hy - 55 * s}" r="{30 * s}" fill="#ff7a1a"/><circle cx="{hx + 50 * s}" cy="{hy - 55 * s}" r="{30 * s}" fill="#ff7a1a"/>'
+             f'<ellipse cx="{hx}" cy="{hy}" rx="{62 * s}" ry="{70 * s}" fill="#f6f3ee"/>'
+             f'<path d="M{hx - 40 * s},{hy - 70 * s} Q{hx},{hy - 120 * s} {hx + 40 * s},{hy - 70 * s} L{hx + 30 * s},{hy - 60 * s} L{hx - 30 * s},{hy - 60 * s} Z" fill="#f6f3ee"/>')
+    # глаза с ромбами-гримом
+    for sx in (-24, 24):
+        cx = hx + sx * s
+        g.append(f'<polygon points="{cx},{hy - 26 * s} {cx + 12 * s},{hy + 5 * s} {cx},{hy + 36 * s} {cx - 12 * s},{hy + 5 * s}" fill="#2f6db0" opacity="0.8"/>'
+                 f'<circle cx="{cx}" cy="{hy + 5 * s}" r="{11 * s}" fill="#fff"/><circle cx="{cx + 3 * s}" cy="{hy + 6 * s}" r="{5 * s}" fill="#111"/>')
+    # нарисованная улыбка до ушей (под ней настоящий рот — тонкая линия)
+    g.append(f'<path d="M{hx - 56 * s},{hy + 26 * s} Q{hx},{hy + 80 * s} {hx + 56 * s},{hy + 26 * s} Q{hx},{hy + 58 * s} {hx - 56 * s},{hy + 26 * s} Z" fill="#d42a2a"/>'
+             f'<path d="M{hx - 14 * s},{hy + 44 * s} L{hx + 14 * s},{hy + 44 * s}" stroke="#3a0a0a" stroke-width="{4 * s}" stroke-linecap="round"/>'
+             f'<circle cx="{hx}" cy="{hy + 22 * s}" r="{14 * s}" fill="#e8191a"/><circle cx="{hx - 4 * s}" cy="{hy + 18 * s}" r="{4 * s}" fill="#fff" opacity="0.7"/>')
+    return ''.join(g)
+
+
 def sheet():
     g = [rect(0, 0, W, H, '#1b1c24'), rect(0, 700, W, 380, '#24252e'),
          ''.join(rect(x, 140, 200, 220, '#0b0f1c', rx=24) for x in range(80, W, 300))]
-    slots = [(200, 'ПРОВОДНИК', 'билет не отдавай'), (560, 'НАБЛЮДАТЕЛИ', 'не смотри в окно'),
-             (960, 'ПАССАЖИР С МЕСТА 13', 'не садись на его место'), (1360, 'МИМИК', 'проверяй отражение'),
-             (1720, 'ТОТ, КТО ИЩЕТ', 'в темноте молчи')]
-    g.append(conductor(200, 840, 0.95))
-    g.append(watcher(480, 840, 0.75) + watcher(640, 860, 0.85))
-    g.append(passenger13(960, 860, 0.95))
-    g.append(mimic(1360, 840, 0.95))
-    g.append(rect(1560, 420, 320, 420, '#050507', rx=20) + seeker_hand(1720, 600, 0.9))
+    slots = [(170, 'ПРОВОДНИК', 'билет не отдавай'), (480, 'НАБЛЮДАТЕЛИ', 'не смотри в окно'),
+             (800, 'МЕСТО 13', 'не садись туда'), (1110, 'МИМИК', 'проверяй отражение'),
+             (1430, 'КЛОУН', 'спрячься и не смейся'), (1750, 'ТОТ, КТО ИЩЕТ', 'в темноте молчи')]
+    g.append(conductor(170, 840, 0.85))
+    g.append(watcher(420, 840, 0.65) + watcher(560, 860, 0.75))
+    g.append(passenger13(800, 860, 0.85))
+    g.append(mimic(1110, 840, 0.85))
+    g.append(clown(1430, 840, 0.85))
+    g.append(rect(1600, 420, 300, 420, '#050507', rx=20) + seeker_hand(1750, 600, 0.85))
     for x, name, rule in slots:
-        g.append(f'<text x="{x}" y="930" {FONT} font-size="30" fill="#fff" text-anchor="middle">{name}</text>'
-                 f'<text x="{x}" y="972" {FAM} font-weight="700" font-size="24" fill="#e9a23b" text-anchor="middle">{rule}</text>')
+        g.append(f'<text x="{x}" y="930" {FONT} font-size="27" fill="#fff" text-anchor="middle">{name}</text>'
+                 f'<text x="{x}" y="970" {FAM} font-weight="700" font-size="22" fill="#e9a23b" text-anchor="middle">{rule}</text>')
     g.append(f'<text x="70" y="100" {FONT} font-size="54" fill="#fff">СУЩНОСТИ НОЧНОГО ПОЕЗДА</text>')
     g.append(rect(0, 0, W, H, 'url(#vig)', extra='opacity="0.5"'))
     return ''.join(g)
