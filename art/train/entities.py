@@ -30,15 +30,31 @@ def conductor(x, y, s=1.0, smile=False):
     return g
 
 
-def watcher(x, y, s=1.0):
-    """Наблюдатель: серое длинное пальто, шляпа, лицо в тени."""
-    g = person(x, y, s, top='#5b5f66', pants='#4a4e55', skin='#8a8f96', hair='short', hair_c='#3a3d42', eyes='shadow', mouth='none',
-               arms=(4, -4))
-    g += rect(x - 82 * s, y - 220 * s, 164 * s, 150 * s, '#5b5f66', rx=12)  # полы пальто
+def real_conductor(x, y, s=1.0, smile=False):
+    """Настоящий проводник: пожилой, седые усы, добрые усталые глаза, синяя форма и фуражка."""
+    g = person(x, y, s, top='#22314f', pants='#1a2236', skin='#e3b393', hair='bald', hair_c='#d5d5d0', eyes='see', look=(0, 2),
+               mouth='smile' if smile else 'line', brows=None, arms=(6, -6), extras=('buttons', 'mustache'), role='real')
     hx, hy = head_at(x, y, s)
-    g += (f'<ellipse cx="{hx}" cy="{hy}" rx="{62 * s}" ry="{70 * s}" fill="#1d1f23" opacity="0.85"/>'
-          f'<path d="M{hx - 58 * s},{hy - 46 * s} Q{hx},{hy - 130 * s} {hx + 58 * s},{hy - 46 * s} Z" fill="#2b2d31"/>'
-          f'<ellipse cx="{hx}" cy="{hy - 46 * s}" rx="{92 * s}" ry="{14 * s}" fill="#222428"/>')
+    g += (f'<path d="M{hx - 40 * s},{hy - 70 * s} Q{hx},{hy - 120 * s} {hx + 40 * s},{hy - 70 * s} L{hx + 62 * s},{hy - 52 * s} L{hx - 62 * s},{hy - 52 * s} Z" fill="#1a2236"/>'
+          f'<ellipse cx="{hx}" cy="{hy - 52 * s}" rx="{78 * s}" ry="{12 * s}" fill="#0f1524"/>'
+          f'<circle cx="{hx}" cy="{hy - 80 * s}" r="{9 * s}" fill="#c9a43a"/>'
+          f'<path d="M{hx - 34 * s},{hy + 14 * s} q6,4 12,0 M{hx + 22 * s},{hy + 14 * s} q6,4 12,0" stroke="#b07a5a" stroke-width="{3 * s}" fill="none"/>')
+    g += rect(x - 30 * s, y - 470 * s, 60 * s, 20 * s, '#c9a43a', rx=4)
+    return g
+
+
+def watcher(x, y, s=1.0, eyes=True):
+    """Наблюдатель: полностью чёрный силуэт в длинном пальто и шляпе. Только едва заметные бледные глаза."""
+    k = '#050507'
+    g = person(x, y, s, top=k, pants=k, skin=k, hair='short', hair_c=k, eyes='none', mouth='none', arms=(4, -4), shoes=k)
+    g += rect(x - 84 * s, y - 230 * s, 168 * s, 170 * s, k, rx=12)
+    hx, hy = head_at(x, y, s)
+    g += (f'<ellipse cx="{hx}" cy="{hy}" rx="{63 * s}" ry="{71 * s}" fill="{k}"/>'
+          f'<path d="M{hx - 58 * s},{hy - 46 * s} Q{hx},{hy - 130 * s} {hx + 58 * s},{hy - 46 * s} Z" fill="{k}"/>'
+          f'<ellipse cx="{hx}" cy="{hy - 46 * s}" rx="{92 * s}" ry="{14 * s}" fill="{k}"/>')
+    if eyes:
+        g += (f'<circle cx="{hx - 20 * s}" cy="{hy + 4 * s}" r="{5 * s}" fill="#d8dde6" opacity="0.8"/>'
+              f'<circle cx="{hx + 20 * s}" cy="{hy + 4 * s}" r="{5 * s}" fill="#d8dde6" opacity="0.8"/>')
     return g
 
 
@@ -133,19 +149,20 @@ def clown(x, y, s=1.0, peek=False):
 
 def sheet():
     g = [rect(0, 0, W, H, '#1b1c24'), rect(0, 700, W, 380, '#24252e'),
-         ''.join(rect(x, 140, 200, 220, '#0b0f1c', rx=24) for x in range(80, W, 300))]
-    slots = [(170, 'ПРОВОДНИК', 'билет не отдавай'), (480, 'НАБЛЮДАТЕЛИ', 'не смотри в окно'),
-             (800, 'МЕСТО 13', 'не садись туда'), (1110, 'МИМИК', 'проверяй отражение'),
-             (1430, 'КЛОУН', 'спрячься и не смейся'), (1750, 'ТОТ, КТО ИЩЕТ', 'в темноте молчи')]
-    g.append(conductor(170, 840, 0.85))
-    g.append(watcher(420, 840, 0.65) + watcher(560, 860, 0.75))
-    g.append(passenger13(800, 860, 0.85))
-    g.append(mimic(1110, 840, 0.85))
-    g.append(clown(1430, 840, 0.85))
-    g.append(rect(1600, 420, 300, 420, '#050507', rx=20) + seeker_hand(1750, 600, 0.85))
+         ''.join(rect(x, 140, 200, 220, '#2b3552', rx=24) for x in range(80, W, 300))]
+    slots = [(140, 'ПРОВОДНИК', 'настоящий'), (410, 'ЛОЖНЫЙ ПРОВОДНИК', 'просит отдать билет'),
+             (680, 'НАБЛЮДАТЕЛИ', 'не смотри в окно'), (950, 'МЕСТО 13', 'не садись туда'),
+             (1220, 'МИМИК', 'проверяй отражение'), (1490, 'КЛОУН', 'спрячься и не смейся'), (1770, 'ТОТ, КТО ИЩЕТ', 'в темноте молчи')]
+    g.append(real_conductor(140, 840, 0.75, smile=True))
+    g.append(conductor(410, 840, 0.75, smile=True))
+    g.append(watcher(620, 840, 0.6) + watcher(740, 860, 0.68))
+    g.append(passenger13(950, 860, 0.72))
+    g.append(mimic(1220, 840, 0.75))
+    g.append(clown(1490, 840, 0.75))
+    g.append(rect(1645, 420, 250, 420, '#050507', rx=20) + seeker_hand(1770, 600, 0.75))
     for x, name, rule in slots:
-        g.append(f'<text x="{x}" y="930" {FONT} font-size="27" fill="#fff" text-anchor="middle">{name}</text>'
-                 f'<text x="{x}" y="970" {FAM} font-weight="700" font-size="22" fill="#e9a23b" text-anchor="middle">{rule}</text>')
+        g.append(f'<text x="{x}" y="930" {FONT} font-size="23" fill="#fff" text-anchor="middle">{name}</text>'
+                 f'<text x="{x}" y="966" {FAM} font-weight="700" font-size="20" fill="#e9a23b" text-anchor="middle">{rule}</text>')
     g.append(f'<text x="70" y="100" {FONT} font-size="54" fill="#fff">СУЩНОСТИ НОЧНОГО ПОЕЗДА</text>')
     g.append(rect(0, 0, W, H, 'url(#vig)', extra='opacity="0.5"'))
     return ''.join(g)
