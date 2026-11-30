@@ -376,7 +376,7 @@ body.mouse #fireBtn,body.mouse #jumpBtn,body.mouse #downBtn,body.mouse #reloadBt
       <button class="mi" id="bHelp"><span>КАК ИГРАТЬ</span><em>управление и советы</em></button>
       <button class="mi danger hidden" id="bQuit"><span>ВЫЙТИ</span><em>закрыть игру</em></button>
     </nav>
-    <div class="foot"><span id="tip"></span><span id="verLbl">v1.0.2</span></div>
+    <div class="foot"><span id="tip"></span><span id="verLbl">v1.0.3</span></div>
   </div>
 </div>
 
@@ -2896,7 +2896,7 @@ function damage(h, dmg, dir, at, o) {
   if (!isP && DEVS.oneHit && o.owner === game.player) dmg *= 100;
   if (!isP && pt !== undefined && !o.explosive) dmg *= pt >= 9 ? .5 : pt >= 2 && pt <= 7 ? .6 : 1; // arms and legs aren't vital
   h.hp -= dmg; h.hurt = .25;
-  if (o.owner && o.owner !== h) h.lastAttacker = o.owner;
+  if (o.owner && o.owner !== h) { h.lastAttacker = o.owner; if (o.w) h.lastW = o.w; } // remembered for a later bleed-out
   h.bleed = Math.min(8, h.bleed + dmg / 25 + ((w && w.bleed) || 0));
   blood(at.x, at.y, at.z, dir.x, dir.y, dir.z, 8 + dmg * .35, 3 + dmg * .04, .6);
   blood(at.x, at.y, at.z, -dir.x, -dir.y, -dir.z, 3 + dmg * .1, 2, .8);
@@ -2984,7 +2984,8 @@ function kill(h, ix, iy, iz, at, o, dmg) {
   if (killer === game.player) {
     game.kills++; updateHud(); buzz(12);
     if (h.female && FEM[tag]) tag = FEM[tag];
-    feed(`<b class="fn">${esc(pname())}</b> ${icon(w ? w.id : o.src || (o.explosive ? 'grenade' : 'knife'), 'fic')}${h.team === 'hostile' ? L('бандит ') : h.team === 'zombie' ? L('зомби ') : ''}${h.name}${tag ? ' · ' + tag : ''}`);
+    const fw = w || (o.bleedOut && h.lastW); // bled out: show what caused the wound
+    feed(`<b class="fn">${esc(pname())}</b> ${icon(fw ? fw.id : o.src || (o.explosive ? 'grenade' : 'knife'), 'fic')}${h.team === 'hostile' ? L('бандит ') : h.team === 'zombie' ? L('зомби ') : ''}${h.name}${tag ? ' · ' + tag : ''}`);
   }
   if (DEVS.gore && killer === game.player && h.ragdoll) { const ls = ['lArm', 'rArm', 'lLeg', 'rLeg'].sort(() => Math.random() - .5); for (let i = 0; i < 1 + (Math.random() * 3 | 0); i++) dismember(h, ls[i]); if (Math.random() < .5) gibHead(h); else dismember(h, 'head'); if (Math.random() < .4) burstBelly(h); }
   witnessDeath(h, killer, tag);
@@ -3599,14 +3600,25 @@ function carMesh(c) {
   const U = c.mesh.userData; c.roll = (c.roll || 0) + c.v * DT / .36;
   U.wheels.forEach((w, i) => { w.rotation.x = c.roll; w.rotation.y = i < 2 ? c.steer * .45 : 0; });
 }
-function carHits(c, x, z) { // would the car overlap a wall/box at x,z?
-  const A = carAxes({ yaw: c.yaw });
-  for (const [f, r] of [[2.05, .9], [2.05, -.9], [-2.05, .9], [-2.05, -.9], [0, .95], [0, -.95], [1, .95], [1, -.95], [-1, .95], [-1, -.95]]) {
-    const px = x + A.f.x * f + A.r.x * r, pz = z + A.f.z * f + A.r.z * r;
-    for (const b of game.boxes) if (px > b.x0 && px < b.x1 && pz > b.z0 && pz < b.z1 && b.y1 > c.y + .3 && b.y0 < c.y + 1.2) return b;
+// the car body is a rotated rectangle; walls are boxes: separating-axis test, returns the shortest push out of the deepest wall
+function carOverlap(c, x = c.x, z = c.z) {
+  const A = carAxes(c), hl = CAR.L / 2, hw = CAR.W / 2, cy = c.y || 0; let best = null;
+  for (const b of game.boxes) {
+    if (b.prop || b.y1 <= cy + .3 || b.y0 >= cy + 1.2) continue; // crates and barrels get shoved instead
+    if (x + 2.4 < b.x0 || x - 2.4 > b.x1 || z + 2.4 < b.z0 || z - 2.4 > b.z1) continue;
+    const bx = (b.x0 + b.x1) / 2, bz = (b.z0 + b.z1) / 2, ex = (b.x1 - b.x0) / 2, ez = (b.z1 - b.z0) / 2;
+    let min = Infinity, nx = 0, nz = 0;
+    for (const n of [{ x: 1, z: 0 }, { x: 0, z: 1 }, A.f, A.r]) {
+      const rc = hl * Math.abs(A.f.x * n.x + A.f.z * n.z) + hw * Math.abs(A.r.x * n.x + A.r.z * n.z), rb = ex * Math.abs(n.x) + ez * Math.abs(n.z);
+      const d = (x - bx) * n.x + (z - bz) * n.z, o = rc + rb - Math.abs(d);
+      if (o <= 0) { min = 0; break; }
+      if (o < min) { min = o; const sg = d < 0 ? -1 : 1; nx = n.x * sg; nz = n.z * sg; }
+    }
+    if (min > 0 && (!best || min > best.d)) best = { d: min, n: { x: nx, z: nz }, box: b };
   }
-  return null;
+  return best;
 }
+function carHits(c, x, z) { const m = carOverlap(c, x, z); return m && m.d > .02 ? m.box : null; } // would the car overlap a wall/box at x,z?
 function carDamage(c, dmg, by) {
   if (c.dead) return; c.hp -= dmg; if (by) c.lastBy = by;
   if (c.hp <= 0) {
@@ -3634,9 +3646,21 @@ function updateCars(dt) {
     // extra velocity from pushes / explosions
     c.ex *= Math.pow(.25, dt); c.ez *= Math.pow(.25, dt);
     const A = carAxes(c), vx = A.f.x * c.v + c.ex, vz = A.f.z * c.v + c.ez;
-    const nx = c.x + vx * dt, nz = c.z + vz * dt, hit = carHits(c, nx, nz) && !carHits(c, c.x, c.z); // already overlapping: let it drive out
-    if (hit) { const sp = Math.hypot(vx, vz); if (sp > 6) { sfx('carhit', c); game.shake = drv ? Math.max(game.shake, Math.min(.6, sp / 30)) : game.shake; carDamage(c, (sp - 5) * 3); if (drv && sp > 14) damage(p, (sp - 14) * 4, { x: -vx, y: 0, z: -vz }, { x: p.x, y: p.y + 1, z: p.z }, { knock: 0 }); } c.v *= -.25; c.ex *= -.3; c.ez *= -.3; }
-    else { c.x = nx; c.z = nz; }
+    // move in small steps so a fast car can't skip into a wall, and push the body back out of anything it touches (turning in place too)
+    const steps = Math.max(1, Math.ceil(Math.hypot(vx, vz) * dt / .2)); let wallN = null;
+    for (let s = 0; s < steps; s++) {
+      c.x += vx * dt / steps; c.z += vz * dt / steps;
+      for (let k = 0; k < 4; k++) { const m = carOverlap(c); if (!m) break; c.x += m.n.x * (m.d + .001); c.z += m.n.z * (m.d + .001); wallN = m.n; }
+    }
+    if (wallN) {
+      const vn = vx * wallN.x + vz * wallN.z; // speed into the wall (negative = towards it)
+      if (vn < -.3) {
+        const imp = -vn;
+        if (imp > 6) { sfx('carhit', c); game.shake = drv ? Math.max(game.shake, Math.min(.6, imp / 30)) : game.shake; carDamage(c, (imp - 5) * 3); if (drv && imp > 14) damage(p, (imp - 14) * 4, { x: -vx, y: 0, z: -vz }, { x: p.x, y: p.y + 1, z: p.z }, { knock: 0 }); }
+        const head = Math.abs(A.f.x * wallN.x + A.f.z * wallN.z); c.v *= head > .6 ? -.25 : .75; // head-on bounces back, a glancing hit scrapes along
+        const en = c.ex * wallN.x + c.ez * wallN.z; if (en < 0) { c.ex -= en * wallN.x * 1.3; c.ez -= en * wallN.z * 1.3; }
+      }
+    }
     // other cars
     for (const o of game.cars) { if (o === c) continue; const Ao = carAxes(o); let done = false;
       for (const a of [-1.1, 1.1]) for (const b of [-1.1, 1.1]) { if (done) break; // each car = two circles (front and back)
@@ -5342,7 +5366,7 @@ function toggleFly(on = !game.flyOn) {
 tap('flyBtn', () => toggleFly());
 tap('carBtn', () => toggleCar());
 tap('devBtn', () => toggleDevPanel());
-if (DEV) { $('verLbl').textContent = 'v1.0.2 DEV'; $('buildTag').style.display = ''; $('buildTag').textContent = 'DEV BUILD 1.0.2'; $('buildTag').classList.add('dev'); document.title += ' DEV'; }
+if (DEV) { $('verLbl').textContent = 'v1.0.3 DEV'; $('buildTag').style.display = ''; $('buildTag').textContent = 'DEV BUILD 1.0.3'; $('buildTag').classList.add('dev'); document.title += ' DEV'; }
 tap('slowBtn', () => toggleSlow());
 tap('pauseBtn', pauseGame);
 // a tap that opened a menu must not also press whatever button appears under the finger
