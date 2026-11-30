@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080"><defs>
+<radialGradient id="vig" cx="50%" cy="50%" r="75%">
+ <stop offset="45%" stop-color="#000" stop-opacity="0"/>
+ <stop offset="100%" stop-color="#000" stop-opacity="0.8"/></radialGradient>
+<radialGradient id="glow" cx="50%" cy="50%" r="50%">
+ <stop offset="0" stop-color="#ffd27a" stop-opacity="0.55"/>
+ <stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+<radialGradient id="greenglow" cx="50%" cy="50%" r="50%">
+ <stop offset="0" stop-color="#7dffb0" stop-opacity="0.75"/>
+ <stop offset="1" stop-color="#7dffb0" stop-opacity="0"/></radialGradient>
+<linearGradient id="greensky" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#062014"/><stop offset="0.6" stop-color="#1f7a4a"/><stop offset="1" stop-color="#9dffc6"/></linearGradient>
+<linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#0b1630"/><stop offset="1" stop-color="#1d2f52"/></linearGradient>
+<linearGradient id="grey" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#8f979c"/><stop offset="1" stop-color="#c7c3b6"/></linearGradient>
+<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#1c2340"/><stop offset="1" stop-color="#b0604a"/></linearGradient>
+<linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#2b3a66"/><stop offset="0.55" stop-color="#c97a6a"/><stop offset="1" stop-color="#f2c27e"/></linearGradient>
+<filter id="blur"><feGaussianBlur stdDeviation="16"/></filter>
+<filter id="blur2"><feGaussianBlur stdDeviation="5"/></filter>
+<filter id="shadow" x="-20%" y="-20%" width="140%" height="170%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-opacity="0.4"/></filter>
+</defs>
+<g filter="url(#blur)"><rect x="0" y="0" width="1920" height="1080" rx="0" fill="#0b1226" /><rect x="0" y="820" width="1920" height="260" rx="0" fill="#1a1d24" /><rect x="500" y="60" width="920" height="30" rx="0" fill="#3a3f48" /><circle cx="960" cy="90" r="380" fill="url(#glow)" opacity="0.55"/><rect x="480" y="160" width="960" height="780" rx="10" fill="#5a4636" /><rect x="500" y="180" width="920" height="740" rx="6" fill="#7a5f46" /><g transform="translate(960 560) rotate(-2)" filter="url(#shadow)"><rect x="-280" y="-350" width="560" height="700" rx="6" fill="#f2ead8" /><circle cx="0" cy="-320.0" r="12" fill="#c0392b"/><text x="0" y="-240" font-family="Montserrat, Inter, 'Arial Black', Arial, sans-serif" font-weight="900" font-size="64" fill="#c0392b" text-anchor="middle">ТРЕБУЕТСЯ</text><text x="0" y="-147" font-family="Montserrat, Inter, 'Arial Black', Arial, sans-serif" font-weight="900" font-size="48" fill="#111" text-anchor="middle">ОБХОДЧИК ОФИСА</text><text x="0" y="-78" font-family="Montserrat, Inter, 'Arial Black', Arial, sans-serif" font-weight="900" font-size="20" fill="#111" text-anchor="middle"></text><text x="0" y="-49" font-family="Montserrat, Inter, 'Arial Black', Arial, sans-serif" font-weight="900" font-size="36" fill="#333" text-anchor="middle">СЕКТОР A-01 → Z-50</text><text x="0" y="4" font-family="Montserrat, Inter, 'Arial Black', Arial, sans-serif" font-weight="900" font-size="36" fill="#333" text-anchor="middle">ОДНА НОЧЬ</text><text x="0" y="56" font-family="Montserrat, Inter, 'Arial Black', Arial, sans-serif" font-weight="900" font-size="20" fill="#111" text-anchor="middle"></text><text x="0" y="85" font-family="Montserrat, Inter, 'Arial Black', Arial, sans-serif" font-weight="900" font-size="76" fill="#1f7a3c" text-anchor="middle">300 000 ₽</text><text x="0" y="195" font-family="Montserrat, Inter, 'Arial Black', Arial, sans-serif" font-weight="900" font-size="32" fill="#333" text-anchor="middle">НАЛИЧНЫМИ</text><text x="0" y="241" font-family="Montserrat, Inter, 'Arial Black', Arial, sans-serif" font-weight="900" font-size="20" fill="#111" text-anchor="middle"></text><text x="0" y="270" font-family="Montserrat, Inter, 'Arial Black', Arial, sans-serif" font-weight="900" font-size="30" fill="#777" text-anchor="middle">ОПЫТ НЕ НУЖЕН</text></g><rect x="0" y="0" width="1920" height="1080" rx="0" fill="url(#vig)" /></g><rect x="0" y="0" width="1920" height="1080" rx="0" fill="#0b0710" opacity="0.3"/><rect x="0" y="0" width="1920" height="1080" rx="0" fill="url(#vig)" />
+</svg>

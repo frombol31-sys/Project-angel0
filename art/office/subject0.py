@@ -32,22 +32,22 @@ def true_face(cx=0, cy=-735, w=184, h=190):
             '</g>')
 
 
-def mask_disc(x, y, rot=0, r=86):
+def mask_disc(x, y, rot=0, r=86, smile=0.55):
     """Маска: круглый белый диск с глазами-точками и улыбкой."""
     return (f'<g transform="translate({x} {y}) rotate({rot})">'
             f'<circle r="{r + 4}" fill="#c9c9c2"/><circle r="{r}" fill="#f6f6f2"/>'
             f'<circle cx="{r * 0.22}" cy="{-r * 0.05}" r="{r * 0.9}" fill="#ffffff" opacity="0.35"/>'
             f'<circle cx="{-r * 0.3:.0f}" cy="{-r * 0.2:.0f}" r="{r * 0.09:.0f}" fill="#111"/>'
             f'<circle cx="{r * 0.3:.0f}" cy="{-r * 0.2:.0f}" r="{r * 0.09:.0f}" fill="#111"/>'
-            f'<path d="M{-r * 0.42:.0f},{r * 0.18:.0f} Q0,{r * 0.55:.0f} {r * 0.42:.0f},{r * 0.18:.0f}" stroke="#111" stroke-width="{r * 0.07:.0f}" '
+            f'<path d="M{-r * 0.42:.0f},{r * 0.18:.0f} Q0,{r * smile:.0f} {r * 0.42:.0f},{r * 0.18:.0f}" stroke="#111" stroke-width="{r * 0.07:.0f}" '
             'fill="none" stroke-linecap="round"/></g>')
 
 
-def subject0(x, y, s=1.0, mask='on', hat=True, arms=(-12, 12), knife=False):
+def subject0(x, y, s=1.0, mask='on', hat=True, arms=(-12, 12), knife=False, mrot=0, smile=0.55, lift=1.0):
     """Ноги стоят в (x, y). mask: 'on' — диск на лице, 'lift' — приподнят рукой, 'hand' — снят и в руке."""
     la, ra = arms
     if mask == 'lift':
-        la = 168
+        la = -12 + 180 * lift
     if mask == 'hand':
         la = 60
     g = [f'<g transform="translate({x} {y}) scale({s})">',
@@ -61,7 +61,7 @@ def subject0(x, y, s=1.0, mask='on', hat=True, arms=(-12, 12), knife=False):
     g += [rect(-40, -650, 80, 40, SIDE, rx=6),
           rect(-92, -830, 184, 190, BODY, rx=46), rect(52, -830, 40, 190, SIDE, rx=20)]
     if mask == 'on':
-        g.append(mask_disc(0, -735, 0))
+        g.append(mask_disc(0, -735, mrot, smile=smile))
     else:
         g.append(true_face())
     if hat:
@@ -71,7 +71,7 @@ def subject0(x, y, s=1.0, mask='on', hat=True, arms=(-12, 12), knife=False):
     # левая рука рисуется поверх головы, чтобы держать маску
     g.append(f'<g transform="rotate({la} -125 -610)">' + rect(-205, -615, 82, 300, SIDE, rx=8) + '</g>')
     if mask == 'lift':
-        g.append(mask_disc(-66, -812, -26))
+        g.append(mask_disc(-66 * lift, -735 - 77 * lift, -26 * lift, smile=smile))
     if mask == 'hand':
         g.append(mask_disc(-415, -450, -20, r=70))
     g.append('</g>')
