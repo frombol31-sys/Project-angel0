@@ -47,7 +47,7 @@ def subject0(x, y, s=1.0, mask='on', hat=True, arms=(-12, 12), knife=False):
     """Ноги стоят в (x, y). mask: 'on' — диск на лице, 'lift' — приподнят рукой, 'hand' — снят и в руке."""
     la, ra = arms
     if mask == 'lift':
-        la = 150
+        la = 168
     if mask == 'hand':
         la = 60
     g = [f'<g transform="translate({x} {y}) scale({s})">',
@@ -71,7 +71,7 @@ def subject0(x, y, s=1.0, mask='on', hat=True, arms=(-12, 12), knife=False):
     # левая рука рисуется поверх головы, чтобы держать маску
     g.append(f'<g transform="rotate({la} -125 -610)">' + rect(-205, -615, 82, 300, SIDE, rx=8) + '</g>')
     if mask == 'lift':
-        g.append(mask_disc(-70, -830, -28))
+        g.append(mask_disc(-66, -812, -26))
     if mask == 'hand':
         g.append(mask_disc(-415, -450, -20, r=70))
     g.append('</g>')
