@@ -139,7 +139,7 @@ def sc_hook(t):
          f'<text x="540" y="250" font-size="108" fill="#fff">ТЫ ПРОЖИЛ</text>'
          f'<text x="540" y="380" font-size="108" fill="#fff">С РОДИТЕЛЯМИ</text>'
          f'<text x="540" y="560" font-size="190" fill="#ffd633">60 ЛЕТ</text></g>', '</g>']
-    if t > 0.9:
+    if t > 2.86:
         g.append(f'<g transform="translate(540 1760) rotate(-2)" filter="url(#shadow)"><rect x="-330" y="-70" width="660" height="110" rx="24" fill="#ffd633"/>'
                  f'<text y="12" {FONT} font-size="66" fill="#1d3b2a" text-anchor="middle">ВОТ ЧТО БУДЕТ 👇</text></g>')
     return ''.join(g)
@@ -155,7 +155,7 @@ def sc_18(t):
     g.append(mom(380, 1660, 0.7, age=45, arms=(10, (140, -300))) + me(540, 1680, 0.72, age=18) + dad(700, 1660, 0.74, age=48, arms=((-140, -300), -10)))
     g.append(age_badge(18))
     g.append(title(t, 0.1, ['ДРУЗЬЯ', 'РАЗЪЕЗЖАЮТСЯ…'], 420, 84))
-    g.append(sticker(t, 2.6, '…А ТЕБЯ ЗОВУТ УЖИНАТЬ 🍲', 1820, 52))
+    g.append(sticker(t, 3.75, '…А ТЕБЯ ЗОВУТ УЖИНАТЬ 🍲', 1820, 52))
     return ''.join(g)
 
 
@@ -174,7 +174,7 @@ def sc_25(t):
     g.append(age_badge(25))
     g.append(title(t, 0.1, ['НЕ ПЛАТИШЬ', 'ЗА АРЕНДУ'], 400, 92))
     g.append(f'<text x="540" y="1360" {FONT} {STROKE} font-size="96" fill="#ffd633" text-anchor="middle">+{money:,} ₽</text>'.replace(',', ' '))
-    g.append(sticker(t, 2.8, 'И ЛЕТИШЬ В ПУТЕШЕСТВИЕ МЕЧТЫ ✈️', 1820, 46))
+    g.append(sticker(t, 2.95, 'И ЛЕТИШЬ В ПУТЕШЕСТВИЕ МЕЧТЫ ✈️', 1820, 46))
     return ''.join(g)
 
 
@@ -187,7 +187,7 @@ def sc_35(t):
     g.append(dad(300, 1720, 0.78, age=62, arms=(10, (140 + sw, -320))) + me(760, 1720, 0.8, age=35, arms=((-150, -330), -10), mouth='open'))
     g.append(age_badge(35))
     g.append(title(t, 0.1, ['ПАПА УЧИТ', 'ЧИНИТЬ ВСЁ НА СВЕТЕ'], 400, 80))
-    g.append(sticker(t, 2.8, 'А МАМА — СЕМЕЙНЫМ РЕЦЕПТАМ 🥧', 1820, 46))
+    g.append(sticker(t, 4.3, 'А МАМА — СЕМЕЙНЫМ РЕЦЕПТАМ 🥧', 1820, 46))
     return ''.join(g)
 
 
@@ -212,7 +212,7 @@ def sc_60(t):
     g.insert(3, mom(220, 1760, 0.66, age=88, arms=(10, (100, -300))) + me(540, 1760, 0.7, age=60, mouth='smile') + dad(860, 1760, 0.68, age=90, arms=((-100, -300), -10)))
     g.append(age_badge(60))
     g.append(title(t, 0.1, ['ТЫ ЗНАЕШЬ', 'ВСЕ ИХ ИСТОРИИ'], 380, 88))
-    g.append(sticker(t, 2.8, 'БОЛЬШЕ ВРЕМЕНИ ВМЕСТЕ ❤️', 1820, 52, '#fff', '#1d3b2a'))
+    g.append(sticker(t, 3.45, 'БОЛЬШЕ ВРЕМЕНИ ВМЕСТЕ ❤️', 1820, 52, '#fff', '#1d3b2a'))
     return ''.join(g)
 
 
@@ -226,7 +226,7 @@ def sc_outro(t):
     return ''.join(g)
 
 
-BEATS = [(sc_hook, 2.0), (sc_18, 6.4), (sc_25, 6.4), (sc_35, 6.4), (sc_45, 6.6), (sc_60, 6.6), (sc_outro, 4.5)]
+BEATS = [(sc_hook, 4.15), (sc_18, 5.6), (sc_25, 5.45), (sc_35, 6.66), (sc_45, 4.44), (sc_60, 6.0), (sc_outro, 5.2)]
 
 
 # ---------------------------------------------------------------- музыка
@@ -273,6 +273,9 @@ def happy_music(sec):
     return x / (np.abs(x).max() + 1e-9)
 
 
+VOICE = os.path.join(HERE, 'voice', 'voice.mp3')
+
+
 def build_audio(path, total, cuts):
     m = happy_music(total) * 0.55
     for c in cuts:
@@ -291,6 +294,14 @@ def build_audio(path, total, cuts):
     m[a:a + len(hb2)] += hb2
     m[:int(0.9 * sfx.SR)] *= 0.35  # музыка тише под удар
     m = sfx.fade(m, 0.0, 1.5)
+    if os.path.exists(VOICE):
+        raw = subprocess.run(f'ffmpeg -v error -i "{VOICE}" -ac 1 -ar {sfx.SR} -f f32le -', shell=True, check=True, capture_output=True).stdout
+        v = np.frombuffer(raw, dtype=np.float32).astype(np.float64)
+        voice = np.zeros(len(m))
+        voice[:min(len(v), len(m))] = v[:len(m)]
+        voice /= np.abs(voice).max() + 1e-9
+        env = np.clip(sfx.lp(np.abs(voice), 4, order=2) * 6, 0, 1)
+        m = m * 0.35 * (1 - 0.55 * env) + voice
     m /= np.abs(m).max() * 1.1
     pcm = (m * 32767).astype('<i2').tobytes()
     subprocess.run(f'ffmpeg -v error -y -f s16le -ar {sfx.SR} -ac 1 -i - "{path}"', shell=True, input=pcm, check=True)
