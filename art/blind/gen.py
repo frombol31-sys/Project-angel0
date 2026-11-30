@@ -117,6 +117,8 @@ def head(skin, hair, hair_c, eyes, look, mouth, brows, extras, top):
     g = []
     if hair == 'hood':
         g.append(rect(-84, -98, 168, 170, top, rx=74))
+    if hair == 'pony':
+        g.append(f'<ellipse cx="-70" cy="30" rx="20" ry="52" fill="{hair_c}"/>')
     if hair in ('bob', 'long'):
         g.append(rect(-74, -40, 148, 120 if hair == 'bob' else 170, hair_c, rx=30))
     g.append(f'<circle cx="-62" cy="5" r="12" fill="{shade(skin, .9)}"/><circle cx="62" cy="5" r="12" fill="{shade(skin, .9)}"/>')
@@ -126,6 +128,15 @@ def head(skin, hair, hair_c, eyes, look, mouth, brows, extras, top):
     elif hair == 'side':
         g.append(f'<path d="M-66,5 Q-74,-86 0,-87 Q74,-86 66,5 L62,-22 Q35,-52 -22,-40 Q-50,-32 -62,-10 Z" fill="{hair_c}"/>'
                  f'<path d="M-22,-40 Q-14,-62 -6,-84" stroke="{shade(hair_c, 1.8)}" stroke-width="3" fill="none"/>')
+    elif hair == 'pony':
+        g.append(f'<path d="M-66,5 Q-74,-83 0,-83 Q74,-83 66,5 L62,-13 Q50,-43 0,-40 Q-50,-43 -62,-13 Z" fill="{hair_c}"/>'
+                 f'<circle cx="-58" cy="-30" r="10" fill="#e8463c"/>')
+    elif hair == 'bun':
+        g.append(f'<circle cx="0" cy="-92" r="28" fill="{hair_c}"/>'
+                 f'<path d="M-66,0 Q-74,-82 0,-82 Q74,-82 66,0 L60,-20 Q40,-52 0,-50 Q-40,-52 -60,-20 Z" fill="{hair_c}"/>')
+    elif hair == 'cap':
+        g.append(f'<path d="M-68,-14 Q-70,-98 0,-98 Q70,-98 70,-14 Z" fill="{hair_c}"/>'
+                 f'<ellipse cx="0" cy="-16" rx="84" ry="14" fill="{shade(hair_c, .75)}"/>')
     elif hair == 'bald':
         g.append(rect(-71, -28, 20, 40, hair_c, rx=9) + rect(51, -28, 20, 40, hair_c, rx=9))
         g.append(f'<path d="M-18,-48 Q0,-52 18,-48 M-14,-38 Q0,-41 14,-38" stroke="{shade(skin, .82)}" stroke-width="3" fill="none"/>')

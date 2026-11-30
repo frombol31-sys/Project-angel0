@@ -316,3 +316,27 @@ def music(sec, chord_len=6.0):
     pulse = np.sin(2 * np.pi * 48 * t_all) * np.exp(-((t_all % 1.5) / 0.09))
     x = rms_norm(x) + 0.5 * pulse
     return rms_norm(x)
+
+
+def water(sec):
+    """Журчание/капли воды."""
+    x = bp(white(sec), 400, 3500)
+    t = t_(sec)
+    x *= 0.5 + 0.5 * np.abs(np.sin(2 * np.pi * 3.1 * t + 2 * np.sin(2 * np.pi * 0.7 * t)))
+    return rms_norm(x)
+
+
+def fire(sec):
+    """Треск огня."""
+    x = 0.6 * lp(brown(sec), 300)
+    k = rng.integers(0, _n(sec), int(sec * 40))
+    for i in k:
+        L = int(rng.integers(60, 400))
+        x[i:i + L] += bp(white(L / SR + 0.001), 1500, 7000)[:len(x[i:i + L])] * rng.uniform(.5, 2)
+    return rms_norm(x)
+
+
+def vibrate(sec=1.2):
+    t = t_(sec)
+    x = np.sin(2 * np.pi * 150 * t) * (np.sign(np.sin(2 * np.pi * 2.5 * t)) > 0)
+    return peak_norm(lp(x, 600))
