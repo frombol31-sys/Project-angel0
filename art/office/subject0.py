@@ -32,33 +32,48 @@ def true_face(cx=0, cy=-735, w=184, h=190):
             '</g>')
 
 
-def subject0(x, y, s=1.0, mask=True, hat=True, arms=(-12, 12)):
-    """Ноги стоят в (x, y). mask=False — маска снята (лицо не показываем: только тень)."""
+def mask_disc(x, y, rot=0, r=86):
+    """Маска: круглый белый диск с глазами-точками и улыбкой."""
+    return (f'<g transform="translate({x} {y}) rotate({rot})">'
+            f'<circle r="{r + 4}" fill="#c9c9c2"/><circle r="{r}" fill="#f6f6f2"/>'
+            f'<circle cx="{r * 0.22}" cy="{-r * 0.05}" r="{r * 0.9}" fill="#ffffff" opacity="0.35"/>'
+            f'<circle cx="{-r * 0.3:.0f}" cy="{-r * 0.2:.0f}" r="{r * 0.09:.0f}" fill="#111"/>'
+            f'<circle cx="{r * 0.3:.0f}" cy="{-r * 0.2:.0f}" r="{r * 0.09:.0f}" fill="#111"/>'
+            f'<path d="M{-r * 0.42:.0f},{r * 0.18:.0f} Q0,{r * 0.55:.0f} {r * 0.42:.0f},{r * 0.18:.0f}" stroke="#111" stroke-width="{r * 0.07:.0f}" '
+            'fill="none" stroke-linecap="round"/></g>')
+
+
+def subject0(x, y, s=1.0, mask='on', hat=True, arms=(-12, 12), knife=False):
+    """Ноги стоят в (x, y). mask: 'on' — диск на лице, 'lift' — приподнят рукой, 'hand' — снят и в руке."""
     la, ra = arms
+    if mask == 'lift':
+        la = 150
+    if mask == 'hand':
+        la = 60
     g = [f'<g transform="translate({x} {y}) scale({s})">',
-         # ноги — два блока с щелью
          rect(-78, -300, 74, 300, BODY, rx=6), rect(4, -300, 74, 300, SIDE, rx=6),
-         # туловище — широкий блок, плечи чуть шире ног
          rect(-120, -620, 240, 330, BODY, rx=8), rect(60, -620, 60, 330, SIDE, rx=8),
          rect(-120, -320, 240, 26, SHADOW, rx=4),
-         # руки — блоки, слегка разведены
-         f'<g transform="rotate({la} -125 -610)">' + rect(-205, -615, 82, 300, SIDE, rx=8) + '</g>',
-         f'<g transform="rotate({ra} 125 -610)">' + rect(123, -615, 82, 300, BODY, rx=8) + '</g>',
-         # шея и голова — скруглённый куб
-         rect(-40, -650, 80, 40, SIDE, rx=6),
-         rect(-92, -830, 184, 190, BODY, rx=46), rect(52, -830, 40, 190, SIDE, rx=20)]
-    if mask:
-        g += ['<circle cx="-30" cy="-752" r="10" fill="#111"/><circle cx="30" cy="-752" r="10" fill="#111"/>',
-              '<path d="M-44,-712 Q0,-682 44,-712" stroke="#111" stroke-width="8" fill="none" stroke-linecap="round"/>',
-              # край маски — тонкая линия по контуру лица и ремешок
-              '<rect x="-80" y="-818" width="150" height="165" rx="38" fill="none" stroke="#bdbdb6" stroke-width="4"/>',
-              '<path d="M70,-760 L92,-760" stroke="#8a8a84" stroke-width="6"/>']
+         f'<g transform="rotate({ra} 125 -610)">' + rect(123, -615, 82, 300, BODY, rx=8) + '</g>']
+    if knife:
+        g.append(f'<g transform="rotate({ra} 125 -610)"><path d="M164,-318 L164,-180 L150,-318 Z" fill="#b9bdc2"/>'
+                 + rect(152, -340, 26, 34, '#5a3c26', rx=4) + '</g>')
+    g += [rect(-40, -650, 80, 40, SIDE, rx=6),
+          rect(-92, -830, 184, 190, BODY, rx=46), rect(52, -830, 40, 190, SIDE, rx=20)]
+    if mask == 'on':
+        g.append(mask_disc(0, -735, 0))
     else:
         g.append(true_face())
     if hat:
         g += ['<polygon points="-50,-822 50,-822 0,-960" fill="#e8463c"/>',
               '<polygon points="-34,-860 34,-860 22,-890 -22,-890" fill="#f2c94c"/>',
               '<circle cx="0" cy="-962" r="16" fill="#f2c94c"/>']
+    # левая рука рисуется поверх головы, чтобы держать маску
+    g.append(f'<g transform="rotate({la} -125 -610)">' + rect(-205, -615, 82, 300, SIDE, rx=8) + '</g>')
+    if mask == 'lift':
+        g.append(mask_disc(-70, -830, -28))
+    if mask == 'hand':
+        g.append(mask_disc(-415, -450, -20, r=70))
     g.append('</g>')
     return ''.join(g)
 
@@ -66,10 +81,12 @@ def subject0(x, y, s=1.0, mask=True, hat=True, arms=(-12, 12)):
 def sheet():
     g = [rect(0, 0, W, H, '#2a2530'), ''.join(rect(i, 0, 26, H, '#262130') for i in range(0, W, 90)),
          '<circle cx="960" cy="560" r="620" fill="url(#glow)" opacity="0.35"/>',
-         subject0(560, 960, 0.95, mask=True),
-         subject0(1360, 960, 0.95, mask=False, arms=(35, -8)),
-         f'<text x="560" y="1040" {FONT} font-size="40" fill="#fff" text-anchor="middle">SUBJECT_0 — В МАСКЕ</text>',
-         f'<text x="1360" y="1040" {FONT} font-size="40" fill="#e8463c" text-anchor="middle">БЕЗ МАСКИ — НЕ СМОТРИ</text>',
+         subject0(380, 960, 0.85, mask='on'),
+         subject0(980, 960, 0.85, mask='lift', knife=True, arms=(0, -4)),
+         subject0(1600, 960, 0.85, mask='hand', arms=(0, -6)),
+         f'<text x="380" y="1040" {FONT} font-size="36" fill="#fff" text-anchor="middle">В МАСКЕ</text>',
+         f'<text x="980" y="1040" {FONT} font-size="36" fill="#e9a23b" text-anchor="middle">ПРИПОДНИМАЕТ МАСКУ</text>',
+         f'<text x="1600" y="1040" {FONT} font-size="36" fill="#e8463c" text-anchor="middle">БЕЗ МАСКИ — НЕ СМОТРИ</text>',
          f'<text x="80" y="110" {FONT} font-size="56" fill="#fff">ИМЕННИНИК</text>',
          rect(0, 0, W, H, 'url(#vig)', extra='opacity="0.6"')]
     return ''.join(g)
