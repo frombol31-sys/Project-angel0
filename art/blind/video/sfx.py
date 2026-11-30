@@ -340,3 +340,35 @@ def vibrate(sec=1.2):
     t = t_(sec)
     x = np.sin(2 * np.pi * 150 * t) * (np.sign(np.sin(2 * np.pi * 2.5 * t)) > 0)
     return peak_norm(lp(x, 600))
+
+
+def rails(sec, period=1.15):
+    """Стук колёс: низкий гул + «та-так» на стыках рельсов."""
+    x = 0.8 * lp(brown(sec), 160)
+    k1 = lp(white(0.06), 900) * decay(0.06, 0.012)
+    for st in np.arange(0.2, sec - 0.5, period):
+        for off, g in ((0, 1.0), (0.16, 0.8)):
+            i = _n(st + off)
+            x[i:i + len(k1)] += 4.0 * g * k1
+    return rms_norm(x)
+
+
+def horn(sec=0.7):
+    """Клаксон клоуна: «пип-пип»."""
+    x = np.zeros(_n(sec))
+    for st, f in ((0.0, 520), (0.32, 600)):
+        tt = t_(0.24)
+        seg = np.sign(np.sin(2 * np.pi * f * tt)) * 0.6 + np.sin(2 * np.pi * f * 2 * tt) * 0.3
+        seg = lp(seg, 3000) * np.sin(np.pi * tt / 0.24)
+        i = _n(st)
+        x[i:i + len(seg)] += seg
+    return peak_norm(x)
+
+
+def knock(n=3, period=0.35):
+    x = np.zeros(_n(n * period + 0.3))
+    k = lp(white(0.08), 700) * decay(0.08, 0.02) + 0.4 * bp(white(0.08), 1500, 3500) * decay(0.08, 0.01)
+    for i in range(n):
+        j = _n(i * period)
+        x[j:j + len(k)] += k
+    return peak_norm(echo(x, ((0.07, .25),)))
