@@ -10,31 +10,26 @@ BODY, SIDE, SHADOW = '#eeeeea', '#d9d9d3', '#c4c4bd'
 
 
 def true_face(cx=0, cy=-735, w=184, h=190):
-    """Лицо под маской: чёрная пустота, белые круглые глаза, широкая светящаяся ухмылка с зубами."""
+    """Лицо под маской: белая голова, глаза-точки, огромный рот с дёснами и двумя рядами зубов."""
     sx, sy = w / 184, h / 190
-    mouth = 'M-82,-4 Q0,26 82,-4 Q0,118 -82,-4 Z'
-
-    def top(x):  # верхний край рта
-        t = (x + 82) / 164
-        return (1 - t) ** 2 * -4 + 2 * (1 - t) * t * 26 + t * t * -4
-
-    def bot(x):  # нижний край рта
-        t = (x + 82) / 164
-        return (1 - t) ** 2 * -4 + 2 * (1 - t) * t * 118 + t * t * -4
-
+    mouth = 'M-74,8 Q-74,-2 -60,-2 L60,-2 Q74,-2 74,8 Q70,62 0,66 Q-70,62 -74,8 Z'
     teeth = []
-    for i in range(11):
-        x = -60 + i * 12
-        ty, by = top(x), bot(x)
-        teeth.append(f'<rect x="{x - 5:.1f}" y="{ty - 2:.1f}" width="10" height="{(by - ty) * 0.42:.1f}" rx="3" fill="#ffe7a3"/>')
-        teeth.append(f'<rect x="{x - 4:.1f}" y="{by - (by - ty) * 0.38:.1f}" width="9" height="{(by - ty) * 0.4:.1f}" rx="3" fill="#ffc874"/>')
+    for i in range(10):
+        x = -63 + i * 14
+        dy = abs(i - 4.5) * 2.2
+        teeth.append(f'<rect x="{x:.0f}" y="{4 + dy:.0f}" width="12" height="{22 - dy:.0f}" rx="3" fill="#f3e6c8"/>')
+        teeth.append(f'<rect x="{x + 1:.0f}" y="{36 + dy * 0.2:.0f}" width="11" height="{20 - dy * 1.4:.0f}" rx="3" fill="#e9d6ae"/>')
     return (f'<g transform="translate({cx} {cy}) scale({sx:.3f} {sy:.3f})">'
-            '<rect x="-92" y="-95" width="184" height="190" rx="46" fill="#050505"/>'
-            '<circle cx="-36" cy="-36" r="18" fill="#fff"/><circle cx="36" cy="-36" r="18" fill="#fff"/>'
-            f'<path d="{mouth}" fill="#ff3a1a" filter="url(#blur2)" opacity="0.95" transform="scale(1.08)"/>'
-            f'<clipPath id="mclip"><path d="{mouth}"/></clipPath>'
-            f'<path d="{mouth}" fill="#c8240e"/>'
-            '<g clip-path="url(#mclip)"><ellipse cx="0" cy="34" rx="70" ry="22" fill="#ff7a2a"/>' + ''.join(teeth) + '</g></g>')
+            '<circle cx="-34" cy="-40" r="11" fill="#111"/><circle cx="34" cy="-40" r="11" fill="#111"/>'
+            f'<clipPath id="mclip0"><path d="{mouth}"/></clipPath>'
+            f'<path d="{mouth}" fill="#4a0b0b"/>'
+            '<g clip-path="url(#mclip0)">'
+            '<rect x="-80" y="-6" width="160" height="16" fill="#b8323a"/>'   # верхняя десна
+            '<rect x="-80" y="50" width="160" height="20" fill="#a52830"/>'   # нижняя десна
+            + ''.join(teeth) +
+            '<rect x="-80" y="28" width="160" height="6" fill="#2a0505"/></g>'
+            f'<path d="{mouth}" fill="none" stroke="#7a1418" stroke-width="5"/>'
+            '</g>')
 
 
 def subject0(x, y, s=1.0, mask=True, hat=True, arms=(-12, 12)):
