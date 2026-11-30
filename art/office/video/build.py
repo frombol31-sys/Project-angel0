@@ -147,7 +147,8 @@ def frame_svg(sh, t, Tt):
     if img.startswith('card_'):
         return svg(card(int(img.split('_')[1]), t))
     if img == 'outro':
-        return svg(f'<g opacity="{S.ease(t / 0.5):.2f}">{gen.s13_outro()}</g>')
+        body = gen.s13_outro().replace('КАКОЕ ПРАВИЛО ТЫ БЫ', 'НА КАКОМ СЕКТОРЕ ТЫ БЫ').replace('НАРУШИЛ ПЕРВЫМ', 'СЛОМАЛСЯ ПЕРВЫМ')
+        return svg(f'<g opacity="{S.ease(t / 0.5):.2f}">{body}</g>')
     if img in BUSTS:
         key, who, kw = BUSTS[img]
         body = bgimg(key) + WHO[who](960, 1330, 1.5, **kw) + rect(0, 0, W, H, 'url(#vig)', extra='opacity="0.7"')
