@@ -7,6 +7,7 @@
 - `main.py` — таймлайн, субтитры, звук, рендер
 - `align.py` — синхронизация озвучки с текстом (DTW по MFCC + паузы)
 - `teaser.py` — резкий хук в начале (нарезка лучших моментов)
+- `youtube.txt` — название и описание для YouTube
 
 Сборка (нужны `pip install pycairo numpy librosa`, ffmpeg, шрифты Montserrat; для чернового голоса — RHVoice):
 
