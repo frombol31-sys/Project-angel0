@@ -515,6 +515,7 @@ function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; wh
 // ---------------- settings ----------------
 const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (window.matchMedia && matchMedia('(pointer:coarse)').matches);
 const DEV = !!window.GZ_DEV || /[?&]dev=1/.test(location.search); // developer build: extra panel with cheats and stats
+const GZ_VER = '1.0.3'; // the one place the version number lives
 const DEVS = { ts: 1 };
 const ignoreP = () => !!DEVS.invis || (!!settings.ignore && game.mode === 'sandbox'); // the AI pretends you are not there
 // on-screen touch buttons are hidden as soon as a mouse is in use (PCs with touchscreens included), and come back on touch
@@ -5366,7 +5367,8 @@ function toggleFly(on = !game.flyOn) {
 tap('flyBtn', () => toggleFly());
 tap('carBtn', () => toggleCar());
 tap('devBtn', () => toggleDevPanel());
-if (DEV) { $('verLbl').textContent = 'v1.0.3 DEV'; $('buildTag').style.display = ''; $('buildTag').textContent = 'DEV BUILD 1.0.3'; $('buildTag').classList.add('dev'); document.title += ' DEV'; }
+$('verLbl').textContent = 'v' + GZ_VER;
+if (DEV) { $('verLbl').textContent = 'v' + GZ_VER + ' DEV'; $('buildTag').style.display = ''; $('buildTag').textContent = 'DEV BUILD ' + GZ_VER; $('buildTag').classList.add('dev'); document.title += ' DEV'; }
 tap('slowBtn', () => toggleSlow());
 tap('pauseBtn', pauseGame);
 // a tap that opened a menu must not also press whatever button appears under the finger
@@ -5479,7 +5481,7 @@ function devAction(k) {
 function buildDevPanel() {
   const P = $('devPanel'); if (!P || P.classList.contains('hidden')) return; const keep = P.scrollTop;
   const tg = (key, label) => `<button data-t="${key}" class="${DEVS[key] ? 'on' : ''}">${label}</button>`, act = (key, label) => `<button data-a="${key}">${label}</button>`;
-  P.innerHTML = `<h4>DEV · GORE ZONE 1.0</h4><pre id="devInfo"></pre>
+  P.innerHTML = `<h4>DEV · GORE ZONE ${GZ_VER}</h4><pre id="devInfo"></pre>
     <h4>${L('Читы')}</h4><div class="dv">${tg('god', L('Бессмертие'))}${tg('ammo', L('Бесконечные патроны'))}${tg('oneHit', L('Убийство с 1 удара'))}${tg('freeze', L('Заморозить ИИ'))}${tg('fly', L('Полёт везде'))}${tg('allw', L('Всё оружие везде'))}${tg('noclip', L('Сквозь стены'))}${tg('invis', L('Невидимка'))}${tg('speed', L('Супер-скорость'))}${tg('jump', L('Супер-прыжок'))}${tg('gore', L('Максимум гора'))}${tg('lowg', L('Низкая гравитация'))}</div>
     <h4>${L('Отладка')}</h4><div class="dv">${tg('hit', L('Хитбоксы'))}${tg('ailine', L('Цели ИИ'))}${tg('wire', L('Каркас'))}</div>
     <h4>${L('Скорость времени')}: <span id="devTsV">${DEVS.ts.toFixed(2)}</span>×</h4><input id="devTs" type="range" min="0.1" max="2" step="0.05" value="${DEVS.ts}">
