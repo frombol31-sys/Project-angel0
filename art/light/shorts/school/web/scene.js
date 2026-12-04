@@ -98,7 +98,11 @@ function room(sc, wall = '#f3e3c8', floor = '#c9935e') {
 function schoolBuilding(sc, x = 0, z = -6) {
   const g = new THREE.Group(); g.position.set(x, 0, z);
   const b = box(9, 5, 4, '#c96a4a'); b.position.y = 2.5; g.add(b);
-  const roof = mesh(new THREE.ConeGeometry(6.6, 2, 4), '#8a3a2a'); roof.rotation.y = Math.PI / 4; roof.scale.set(1, 1, 0.6); roof.position.y = 6; g.add(roof);
+  // двускатная крыша: треугольник, вытянутый в глубину
+  const tri = new THREE.Shape(); tri.moveTo(-5, 0); tri.lineTo(5, 0); tri.lineTo(0, 2.2); tri.lineTo(-5, 0);
+  const roof = mesh(new THREE.ExtrudeGeometry(tri, { depth: 4.6, bevelEnabled: false }), '#8a3a2a'); roof.position.set(0, 5, -2.3); g.add(roof);
+  const eave = box(10.2, 0.25, 4.8, '#6e2a1e'); eave.position.y = 5.05; g.add(eave);
+  const chim = box(0.7, 1.4, 0.7, '#a0522d'); chim.position.set(2.8, 6.3, -0.6); g.add(chim);
   for (let r = 0; r < 2; r++) for (let c = 0; c < 5; c++) { const w = box(1, 1.1, 0.1, '#bfe3ff', { r: 0.1, m: 0.2 }); w.position.set(-3.6 + c * 1.8, 1.6 + r * 2, 2.03); g.add(w); }
   const door = box(1.4, 2.2, 0.12, '#6b4321'); door.position.set(0, 1.1, 2.04); g.add(door);
   sc.add(g); return g;
@@ -211,14 +215,15 @@ const SCENES = {
   reveal() {
     const sc = world();
     const sb = schoolBuilding(sc, 0, -6);
-    const sg = sign('ШКОЛА', 4, 1, '#ffffff', '#1d3b2a'); sg.position.set(0, 5.6, -3.9); sc.add(sg);
+    const sg = sign('ШКОЛА', 3.6, 0.9, '#ffffff', '#1d3b2a'); sg.position.set(0, 3.0, -3.88); sc.add(sg);
     const conf = []; for (let i = 0; i < 70; i++) { const c = box(0.12, 0.02, 0.2, ['#e8463c', '#f2c94c', '#3d7cc0', '#2db85c'][i % 4], { cast: false }); sc.add(c); conf.push([c, Math.random() * 10 - 5, Math.random() * 4, Math.random()]); }
     const crowd = []; for (let i = 0; i < 6; i++) { const p = person({ size: 0.8, top: ['#e8463c', '#3d7cc0', '#2db85c'][i % 3], hair: '#5a3a22' }); p.position.set(-3 + i * 1.2, 0, 1); p.rotation.y = Math.PI; sc.add(p); crowd.push(p); }
     return { sc, update(t) {
-      const k = Math.min(1, t / 0.8); sb.scale.set(1, 0.2 + 0.8 * (1 - Math.pow(1 - k, 3)), 1); sg.visible = t > 0.6;
+      const k = Math.min(1, t / 0.8); sb.scale.set(1, 0.2 + 0.8 * (1 - Math.pow(1 - k, 3)), 1); sg.visible = t > 0.8;
+      sg.scale.setScalar(t < 0.8 ? 0.001 : Math.min(1, (t - 0.8) * 4));
       conf.forEach(([c, x, z, p]) => { const y = 9 - ((t * 2.5 + p * 9) % 9); c.position.set(x + Math.sin(t + p * 10) * 0.3, y, z - 2); c.rotation.set(t * 3 + p * 5, t * 2, p); });
       crowd.forEach((p, i) => pose(p, t + i, { jump: true, armL: 2.6, armR: 2.6 }));
-      camera.position.set(0, 2.8, 12 - t * 0.5); camera.lookAt(0, 3, -4);
+      camera.position.set(0, 3.2, 19 - t * 0.4); camera.lookAt(0, 4.2, -5);
     } };
   },
   outro() {
