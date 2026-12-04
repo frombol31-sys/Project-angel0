@@ -261,7 +261,7 @@
 ---
 
 ## Шортс: правила ночного лифта (AI Protocol)
-Файл: будет `short_Pravila_nochnogo_lifta.mp4` (озвучка готова: `art/shorts_dark/lift/voice/voice.mp3`, текст — `art/shorts_dark/lift/voiceover.txt`)
+Файл: `short_Pravila_nochnogo_lifta.mp4` (стиль 2.5D, исходники `art/shorts_dark/lift/`)
 
 **Название:**
 Если лифт привёз тебя на этаж, которого нет — НЕ ВЫХОДИ 😨 #shorts
