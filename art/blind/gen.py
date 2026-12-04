@@ -150,6 +150,10 @@ def head(skin, hair, hair_c, eyes, look, mouth, brows, extras, top):
         g.append(f'<ellipse cx="0" cy="-5" rx="62" ry="45" fill="#000" opacity="0.55"/>')
     elif eyes != 'none':
         lx, ly = look
+        # зрачок не выходит за белок глаза (белок r=15, зрачок r=6..8): смещение не больше 7
+        _d = (lx * lx + ly * ly) ** 0.5
+        if _d > 7:
+            lx, ly = lx * 7 / _d, ly * 7 / _d
         for sx in (-24, 24):
             g.append(f'<circle cx="{sx}" cy="5" r="15" fill="#fff"/>')
             if eyes == 'see':
