@@ -86,11 +86,11 @@ function world(sky = '#9fd8ff', ground = '#8fd17a') {
   sun.position.set(6, 12, 8); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.left = -14; sun.shadow.camera.right = 14; sun.shadow.camera.top = 14; sun.shadow.camera.bottom = -14;
   sun.shadow.radius = 6; sun.shadow.bias = -0.0005; sc.add(sun);
-  const gr = mesh(new THREE.PlaneGeometry(200, 200), ground, { cast: false }); gr.rotation.x = -Math.PI / 2; sc.add(gr);
+  const gr = mesh(new THREE.PlaneGeometry(200, 200), ground, { cast: false }); gr.rotation.x = -Math.PI / 2; gr.position.y = -0.005; sc.add(gr);
   return sc;
 }
 function room(sc, wall = '#f3e3c8', floor = '#c9935e') {
-  const f = box(12, 0.1, 10, floor, { cast: false }); f.position.y = -0.05; sc.add(f);
+  const f = box(12, 0.1, 10, floor, { cast: false }); f.position.y = -0.03; sc.add(f);  // верх пола на 2 см выше земли — без мерцания
   const back = box(12, 6, 0.2, wall, { cast: false }); back.position.set(0, 3, -4); sc.add(back);
   const side = box(0.2, 6, 10, wall, { cast: false }); side.position.set(-6, 3, 1); sc.add(side);
   return sc;
