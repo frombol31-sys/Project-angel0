@@ -515,7 +515,7 @@ function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; wh
 // ---------------- settings ----------------
 const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (window.matchMedia && matchMedia('(pointer:coarse)').matches);
 const DEV = !!window.GZ_DEV || /[?&]dev=1/.test(location.search); // developer build: extra panel with cheats and stats
-const GZ_VER = '1.0.5'; // the one place the version number lives
+const GZ_VER = '1.0.4'; // the one place the version number lives
 const DEVS = { ts: 1 };
 const ignoreP = () => !!DEVS.invis || (!!settings.ignore && game.mode === 'sandbox'); // the AI pretends you are not there
 // on-screen touch buttons are hidden as soon as a mouse is in use (PCs with touchscreens included), and come back on touch
