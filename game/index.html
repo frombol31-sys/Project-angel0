@@ -3445,11 +3445,25 @@ CORR_TEX.wrapS = CORR_TEX.wrapT = THREE.RepeatWrapping;
 const CORR_WALL = new THREE.MeshLambertMaterial({ map: CORR_TEX, emissive: '#3a0006', emissiveIntensity: .35 });
 const LIFE_SCREEN = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#04140a'; g.fillRect(0, 0, w, h); g.fillStyle = '#4dff7a'; for (let x = 0; x < 8; x++) for (let y = 0; y < 8; y++) if (Math.random() < .35) g.fillRect(x * 8 + 1, y * 8 + 1, 6, 6); });
 const VOID_MAT = new THREE.MeshBasicMaterial({ color: '#000000', side: THREE.DoubleSide });
+// the void: a ragged black blob that eats through floor and walls; drawn after the world without writing depth, so the orb inside still shows
+const VOID_BLOB = new THREE.MeshBasicMaterial({ color: '#000000', side: THREE.DoubleSide, depthWrite: false });
+const VOID_ORB = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+const VOID_GLOW = new THREE.SpriteMaterial({ map: TEX.soft, color: '#fff6e0', transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending });
+function voidGeo() { // an icosphere with torn, uneven edges (deterministic per position, so no cracks between faces)
+  const g = new THREE.IcosahedronGeometry(1, 5), pa = g.attributes.position, ph = Array.from({ length: 6 }, () => rnd(0, 6.28)), v = new THREE.Vector3();
+  for (let i = 0; i < pa.count; i++) {
+    v.fromBufferAttribute(pa, i).normalize();
+    const lump = Math.sin(v.x * 2.3 + ph[0]) * Math.sin(v.y * 2.9 + ph[1]) * .16 + Math.sin(v.z * 3.7 + v.x * 1.7 + ph[2]) * .1;
+    const tear = Math.pow(Math.abs(Math.sin(v.x * 9.1 + v.z * 7.3 + ph[3]) * Math.sin(v.y * 8.2 - v.x * 5.1 + ph[4])), 3) * .22 + Math.pow(Math.abs(Math.sin(v.z * 15 + v.y * 13 + ph[5])), 8) * .12;
+    v.multiplyScalar(1 + lump + tear); pa.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+}
 const VOID_FLOOR = new THREE.MeshBasicMaterial({ color: '#000000', polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
 const VOID_EDGE = new THREE.MeshBasicMaterial({ color: '#4a1a70', transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 });
 function raggedDisc(seg = 72) { const geo = new THREE.CircleGeometry(1, seg), pa = geo.attributes.position; for (let i = 1; i < pa.count; i++) { const k = rnd(.86, 1.06); pa.setXY(i, pa.getX(i) * k, pa.getY(i) * k); } return geo; }
 const DEV_PROPS = {
-  vacuum: { w: .5, h: .5, d: .5, name: L('Вакуум'), mass: 40, dev: 'vacuum', mk: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(.25, 20, 14), VOID_MAT)); const r = new THREE.Mesh(new THREE.TorusGeometry(.33, .02, 8, 40), new THREE.MeshBasicMaterial({ color: '#7a2ad0' })); r.rotation.x = Math.PI / 2; g.add(r); return g; } },
+  vacuum: { w: .3, h: .3, d: .3, name: L('Вакуум'), mass: 40, dev: 'vacuum', mk: () => { const g = new THREE.Group(), o = new THREE.Mesh(new THREE.SphereGeometry(.09, 16, 12), VOID_ORB); o.position.y = .75; o.renderOrder = 6; g.add(o); const gl = new THREE.Sprite(VOID_GLOW); gl.scale.setScalar(.6); gl.position.y = .75; gl.renderOrder = 7; g.add(gl); g.userData.orb = [o, gl]; return g; } },
   ccube: { w: .6, h: .6, d: .6, name: L('Куб порчи'), mass: 4, dev: 'corrupt', mk: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(.6, .6, .6), CORR_WALL)); for (let i = 0; i < 4; i++) { const c = crystal(rnd(.08, .13), [rnd(-1, 1), 1, rnd(-1, 1)]); c.position.set(rnd(-.2, .2), .3, rnd(-.2, .2)); g.add(c); } const e = new THREE.Mesh(new THREE.BoxGeometry(.62, .03, .62), CORR.glow); e.position.y = -.1; g.add(e); return g; } },
   life: { w: .7, h: .3, d: .7, name: L('Игра «Жизнь»'), mass: 2, dev: 'life', mk: () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(.7, .3, .7), colMat('#1c2420'))); const s = new THREE.Mesh(new THREE.PlaneGeometry(.6, .6), new THREE.MeshBasicMaterial({ map: LIFE_SCREEN })); s.rotation.x = -Math.PI / 2; s.position.y = .152; g.add(s); return g; } }
 };
@@ -3458,8 +3472,7 @@ const devMax = () => Math.hypot(game.map.bx, game.map.bz) + 12;
 function devInit(pr) {
   const D = pr.dev = { type: PROP_DEF[pr.type].dev, R: .4, t: 0, tick: 0 };
   if (D.type === 'vacuum') {
-    D.floor = new THREE.Mesh(raggedDisc(), VOID_FLOOR); D.floor.rotation.x = -Math.PI / 2; actors.add(D.floor);
-    D.edge = new THREE.Mesh(new THREE.RingGeometry(.97, 1.04, 72), VOID_EDGE); D.edge.rotation.x = -Math.PI / 2; actors.add(D.edge); D.ate = [];
+    D.blob = new THREE.Mesh(voidGeo(), VOID_BLOB); D.blob.renderOrder = 5; D.blob.frustumCulled = false; actors.add(D.blob); D.ate = [];
     toast(L('Вакуум растёт и поглощает карту. Удалить — крашером (режим «Удалить», целься в центр) или /clear'), 3200);
   } else if (D.type === 'corrupt') {
     const geo = raggedDisc();
@@ -3474,7 +3487,7 @@ function devInit(pr) {
 }
 function devRemove(pr) {
   const D = pr.dev; if (!D) return; pr.dev = null;
-  if (D.type === 'vacuum') { actors.remove(D.floor, D.edge); D.floor.geometry.dispose(); D.edge.geometry.dispose(); for (const m of D.ate) { m.visible = true; const b = m.userData.box; if (b && !game.boxes.includes(b)) game.boxes.push(b); } }
+  if (D.type === 'vacuum') { actors.remove(D.blob); D.blob.geometry.dispose(); for (const m of D.ate) { m.visible = true; const b = m.userData.box; if (b && !game.boxes.includes(b)) game.boxes.push(b); } }
   if (D.type === 'corrupt') { actors.remove(D.floor); D.floor.geometry.dispose(); D.tex.dispose(); for (const [m, mat] of D.painted) { m.material = mat; m.userData.corr = false; } }
   if (D.mesh) { actors.remove(D.mesh); D.mesh.geometry.dispose(); }
 }
@@ -3484,37 +3497,38 @@ function worldBS(m) { // cached bounding sphere of a world mesh
 }
 function swallowFx(x, y, z) { for (let i = 0; i < 12; i++) PS.voidp.add({ x: x + rnd(-.4, .4), y: y + rnd(-.3, .6), z: z + rnd(-.4, .4), vx: rnd(-1, 1), vy: rnd(0, 1.5), vz: rnd(-1, 1), life: rnd(.4, .9) }); }
 function vacuumUpdate(pr, D, dt) {
-  const cx = pr.x, cz = pr.z, gy = pr.y;
+  const cx = pr.x, cz = pr.z, gy = pr.y, cy = gy + .9;
   D.R = Math.min(D.R + dt * (.16 + D.R * .005), devMax()); // slower than the corruption
-  const R = D.R; D.floor.position.set(cx, gy + .02, cz); D.floor.scale.setScalar(R); D.edge.position.set(cx, gy + .022, cz); D.edge.scale.setScalar(R);
+  const R = D.R; D.blob.position.set(cx, cy, cz); D.blob.scale.setScalar(R); D.blob.rotation.y += dt * .05;
+  const orb = pr.mesh.userData.orb; if (orb) { const b = Math.sin(game.time * 2) * .05; orb[0].position.y = orb[1].position.y = .75 + b; orb[1].scale.setScalar(.55 + Math.sin(game.time * 7) * .06); }
   for (let k = 0; k < 10; k++) { // wind: streaks swirl around and into the hole
     const a = rnd(0, 6.28), rr = R + rnd(.3, 9), x = cx + Math.cos(a) * rr, z = cz + Math.sin(a) * rr, sp = rnd(4, 8);
     PS.wind.add({ x, y: gy + rnd(.05, 2.4), z, vx: -Math.sin(a) * sp - Math.cos(a) * sp * .6, vy: rnd(-.3, .1), vz: Math.cos(a) * sp - Math.sin(a) * sp * .6, life: rnd(.4, .9) });
   }
-  if (Math.random() < .6) { const a = rnd(0, 6.28), rr = R * rnd(.85, 1); PS.voidp.add({ x: cx + Math.cos(a) * rr, y: gy + .1, z: cz + Math.sin(a) * rr, vx: -Math.cos(a) * 1.5, vy: rnd(.1, .6), vz: -Math.sin(a) * 1.5, life: rnd(.6, 1.2) }); }
+  if (Math.random() < .6) { const a = rnd(0, 6.28), e = rnd(-.3, 1), rr = R * rnd(.95, 1.15), x = cx + Math.cos(a) * Math.cos(e) * rr, y = cy + Math.sin(e) * rr, z = cz + Math.sin(a) * Math.cos(e) * rr; if (y > gy) PS.voidp.add({ x, y, z, vx: (cx - x) * .5, vy: (cy - y) * .5, vz: (cz - z) * .5, life: rnd(.6, 1.2) }); }
   const pullR = R + 6;
   for (const h of game.humans) { // the wind drags people toward the edge
-    if (!h.alive || h.held || h.y > gy + 3) continue;
-    const dx = cx - h.x, dz = cz - h.z, dd = Math.hypot(dx, dz);
+    if (!h.alive || h.held) continue;
+    const dx = cx - h.x, dz = cz - h.z, dd = Math.hypot(dx, h.y + 1 - cy, dz);
     if (dd < pullR && dd > .01) { const f = (1 - (dd - R) / 6) * 9 * dt; h.vx += dx / dd * f; h.vz += dz / dd * f; }
   }
   for (const o of game.props) { if (o === pr || o.held) continue; const dx = cx - o.x, dz = cz - o.z, dd = Math.hypot(dx, dz); if (dd < pullR && dd > .01) { const f = (1 - (dd - R) / 6) * 3 * dt / (o.mass || 1); o.vx += dx / dd * f; o.vz += dz / dd * f; } }
   if ((D.tick -= dt) > 0) return; D.tick = .1;
-  const inside = (x, z, pad = 0) => Math.hypot(x - cx, z - cz) < R - pad;
+  const RI = R * .9, inside = (x, z, pad = 0, y = gy + .5) => Math.hypot(x - cx, y - cy, z - cz) < RI - pad; // the torn edge reaches a bit further than this
   for (const h of game.humans.slice()) {
     if (h.alive) {
-      if (!inside(h.x, h.z) || h.y > gy + 3) continue;
+      if (!inside(h.x, h.z, 0, h.y + 1)) continue;
       if (h === game.player) { if (!(h.inv > 0) && !game.car) { damage(h, 99999, { x: 0, y: -1, z: 0 }, { x: h.x, y: h.y + 1, z: h.z }, { knock: 0 }); if (!h.alive) toast(L('Тебя поглотил вакуум'), 2200); } continue; }
       swallowFx(h.x, h.y + 1, h.z); removeHuman(h);
-    } else if (h.ragdoll && h !== game.player) { const q = h.ragdoll.p[8]; if (inside(q.x, q.z)) { swallowFx(q.x, q.y, q.z); removeHuman(h); } }
+    } else if (h.ragdoll && h !== game.player) { const q = h.ragdoll.p[8]; if (inside(q.x, q.z, 0, q.y)) { swallowFx(q.x, q.y, q.z); removeHuman(h); } }
   }
   for (const dg of (game.dogs || []).slice()) if (inside(dg.x, dg.z)) { swallowFx(dg.x, dg.y, dg.z); removeDog(dg); }
   for (const c of (game.cars || []).slice()) if (inside(c.x, c.z, 1) && game.car !== c) { swallowFx(c.x, 1, c.z); removeCar(c); }
-  for (const o of game.props.slice()) if (o !== pr && inside(o.x, o.z)) { swallowFx(o.x, o.y, o.z); removeProp(o); }
+  for (const o of game.props.slice()) if (o !== pr && inside(o.x, o.z, 0, o.y + o.h / 2)) { swallowFx(o.x, o.y, o.z); removeProp(o); }
   for (const gb of game.gibs.slice()) if (gb.p[0] && inside(gb.p[0].x, gb.p[0].z)) { actors.remove(gb.group); game.gibs.splice(game.gibs.indexOf(gb), 1); }
   for (const m of world.children) { // buildings and walls the void has covered are gone, with their collision
     if (!m.visible || m.userData.ground || !m.isMesh || m.isInstancedMesh) continue;
-    const s = worldBS(m); if (Math.hypot(s.x - cx, s.z - cz) + s.r * .35 > R) continue;
+    const s = worldBS(m); if (Math.hypot(s.x - cx, s.y - cy, s.z - cz) + s.r * .35 > R) continue;
     m.visible = false; D.ate.push(m); const b = m.userData.box; if (b) { const i = game.boxes.indexOf(b); if (i >= 0) game.boxes.splice(i, 1); }
     swallowFx(s.x, s.y, s.z);
   }
@@ -3688,6 +3702,7 @@ function crusherUpdate(p, dt) {
   }
   if (!edge) return;
   p.attackT = p.attackDur = .2;
+  if (!r.kind && crushMode === 'delete') { const v = game.props.find(q => q.dev && q.dev.type === 'vacuum' && raySphere(o, d, { x: q.x, y: q.y + .9, z: q.z }, q.dev.R * .95) !== null); if (v) { setBeam(mz, { x: v.x, y: v.y + .9, z: v.z }); sfx('poof', v); magic(v.x, v.y + .9, v.z, 40, 3); removeProp(v); return; } } // aiming at the black void against the sky
   if (!r.kind) { toast(L('Наведи прицел на землю или объект'), 1400); return; }
   setBeam(mz, r.at); magic(r.at.x, r.at.y, r.at.z, 14); sfx('zap', r.at);
   if (r.kind) sfx(crushMode === 'spawn' ? 'spawn' : crushMode === 'delete' ? 'poof' : crushMode === 'push' ? 'push' : crushMode === 'revive' ? 'spawn' : 'zap', r.at);
@@ -3734,7 +3749,7 @@ function crusherUpdate(p, dt) {
     else if (r.kind === 'body' || r.kind === 'corpse') { const c = r.h.alive ? { x: r.h.x, y: r.h.y + 1, z: r.h.z } : r.h.ragdoll.p[8]; magic(c.x, c.y, c.z, 40, 3); removeHuman(r.h); }
     else if (r.kind === 'gib') { magic(r.at.x, r.at.y, r.at.z, 20); actors.remove(r.g.group); game.gibs.splice(game.gibs.indexOf(r.g), 1); }
     else if (r.kind === 'wall' && r.box && r.box.prop) { magic(r.box.prop.x, r.box.prop.y + .45, r.box.prop.z, 30, 2.5); removeProp(r.box.prop); }
-    else { const o0 = o, v = game.props.find(o => o.dev && o.dev.type === 'vacuum' && r.at && Math.hypot(r.at.x - o.x, r.at.z - o.z) < o.dev.R + .3); // aimed into the black sphere: that removes the vacuum
+    else { const o0 = o, v = game.props.find(o => o.dev && o.dev.type === 'vacuum' && raySphere(o0, d, { x: o.x, y: o.y + .9, z: o.z }, o.dev.R * .95) !== null); // aimed into the black sphere: that removes the vacuum
       if (v) { magic(v.x, v.y + .3, v.z, 40, 3); removeProp(v); } else toast(L('Это нельзя удалить'), 1200); }
   }
 }
