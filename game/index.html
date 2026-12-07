@@ -331,10 +331,18 @@ body.mouse #fireBtn,body.mouse #jumpBtn,body.mouse #downBtn,body.mouse #reloadBt
 #hud.chatting #chatLog{left:50%!important}
 .buildTag{align-self:flex-start;margin:2px 0 4px;padding:3px 10px;border-radius:6px;font:12px 'Russo One',sans-serif;letter-spacing:3px;color:#7dffa8;border:1px solid rgba(125,255,168,.55);background:rgba(30,120,60,.25)} .buildTag.dev{color:#d9b8ff;border-color:rgba(201,160,255,.6);background:rgba(110,40,200,.3)}
 #devBtn{height:40px;padding:0 12px;border-radius:20px;background:rgba(120,40,200,.6);border:1.5px solid #c9a0ff;color:#fff;font:14px 'Russo One',sans-serif;pointer-events:auto}
-#devPanel{position:absolute;right:10px;top:64px;bottom:10px;width:min(300px,46vw);overflow-y:auto;background:rgba(14,10,22,.9);border:1px solid #6a4aa0;border-radius:12px;padding:8px;pointer-events:auto;z-index:20;font:12px var(--f-text);color:#eee}
-#devPanel h4{margin:6px 0 4px;font:13px 'Russo One',sans-serif;color:#c9a0ff;letter-spacing:1px}
-#devPanel .dv{display:flex;flex-wrap:wrap;gap:6px} #devPanel button{flex:1 1 45%;min-height:40px;border-radius:9px;border:1px solid #4a3a6a;background:#241a36;color:#fff;font:13px var(--f-text);padding:6px 4px;touch-action:pan-y;-webkit-tap-highlight-color:transparent;user-select:none} #devPanel button:active{background:#3c2a5c}
-#devPanel button.on{background:#6a2ad0;border-color:#c9a0ff} #devPanel pre{margin:0;font:11px monospace;white-space:pre;overflow:hidden;height:68px;color:#bfe} #devPanel input{width:100%;height:32px;touch-action:none} #devPanel{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#devPanel{position:absolute;right:10px;top:64px;width:min(320px,46vw);max-height:calc(100% - 74px);display:flex;flex-direction:column;overflow:hidden;background:rgba(6,6,6,.95);border:1px solid #cfcfcf;border-radius:2px;pointer-events:auto;z-index:20;font:12px/1.35 ui-monospace,Menlo,Consolas,'Courier New',monospace;color:#e6e6e6;box-shadow:0 8px 28px rgba(0,0,0,.65)}
+#devPanel .dvh{display:flex;align-items:center;gap:8px;padding:5px 6px 5px 10px;background:#e6e6e6;color:#050505;cursor:move;touch-action:none;user-select:none;-webkit-user-select:none;font-weight:700;letter-spacing:1px;flex:none}
+#devPanel .dvh span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #devPanel .dvh .grip{opacity:.5;letter-spacing:-1px}
+#devPanel .dvh button.dvx{flex:none;min-height:0;width:26px;height:22px;padding:0;border:1px solid #050505;background:transparent;color:#050505;font:700 13px ui-monospace,monospace;border-radius:0}
+#devPanel .dvb{overflow-y:auto;padding:4px 8px 10px;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#888 transparent;min-height:0}
+#devPanel .dvb::-webkit-scrollbar{width:6px} #devPanel .dvb::-webkit-scrollbar-thumb{background:#888}
+#devPanel h4{margin:10px 0 5px;font:11px ui-monospace,monospace;color:#8c8c8c;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid #2c2c2c;padding-bottom:2px}
+#devPanel .dv{display:flex;flex-wrap:wrap;gap:4px} #devPanel button{flex:1 1 45%;min-height:32px;border-radius:0;border:1px solid #4a4a4a;background:#0e0e0e;color:#e6e6e6;font:12px ui-monospace,Menlo,Consolas,monospace;padding:5px 4px;text-align:left;touch-action:pan-y;-webkit-tap-highlight-color:transparent;user-select:none}
+#devPanel button:active{background:#262626} #devPanel button[data-t]::before{content:'[ ] ';color:#777} #devPanel button.on{background:#e6e6e6;color:#050505;border-color:#e6e6e6} #devPanel button.on::before{content:'[x] ';color:#050505}
+#devPanel pre{margin:4px 0 0;font:11px ui-monospace,monospace;white-space:pre;overflow:hidden;height:68px;color:#cfcfcf;background:#000;border:1px solid #2c2c2c;padding:4px} #devPanel input{width:100%;height:28px;touch-action:none;accent-color:#e6e6e6}
+#devBtn{background:#0a0a0a!important;border:1.5px solid #e6e6e6!important;color:#e6e6e6!important;font:600 13px ui-monospace,Menlo,monospace!important;letter-spacing:1px}
+#root.rot #devPanel .dvb{touch-action:pan-x}
 @media (max-width:760px){ #chatLog{width:38%!important} #feed{max-width:44%} #feed .fi{font-size:11px} }
 @media (max-width:760px){ #slowBtn,#flyBtn,#carBtn{height:34px;padding:0 9px;font-size:12px;letter-spacing:.5px} #topBtns{gap:5px;top:18px} }
 #emoteMenu,#chatBar{z-index:6} #feed{z-index:2}
@@ -519,7 +527,7 @@ body.mouse #fireBtn,body.mouse #jumpBtn,body.mouse #downBtn,body.mouse #reloadBt
   <button class="hb" id="emoteBtn" aria-label="Эмоции"><i data-icon="e_wave"></i></button>
   <button class="hb" id="chatBtn" aria-label="Чат"><i data-icon="e_chat"></i></button>
   <div id="topBtns"><button class="hidden" id="slowBtn">SLOW-MO</button><button class="hidden" id="flyBtn">ВЗЛЕТЕТЬ</button><button class="hidden" id="carBtn">СЕСТЬ</button><button class="hidden" id="devBtn">DEV</button></div>
-  <div id="devPanel" class="hidden scrolly"></div>
+  <div id="devPanel" class="hidden"></div>
   <div id="emoteMenu" class="hidden"></div>
   <div id="chatLog"></div>
   <div id="chatBar" class="hidden"><div class="row"><input id="chatIn" maxlength="80" autocomplete="off" enterkeyhint="send" placeholder="Сообщение… (/help — команды)"><button id="chatSend">ОТПР.</button><button id="chatX">✕</button></div>
@@ -4149,7 +4157,11 @@ function updateDevices(dt) {
     if (!PROP_DEF[pr.type] || !PROP_DEF[pr.type].dev) continue;
     if (!pr.dev) devInit(pr);
     const D = pr.dev;
-    if (D.static && game.player && Math.abs(pr.x - game.player.x) > 120) { if (D.blob) { D.blob.position.set(pr.x, pr.y + .9, pr.z); D.blob.scale.setScalar(D.R); } continue; } // the lab is far away: nothing to animate
+    if (D.static && game.player && Math.abs(pr.x - game.player.x) > 120) { // the lab is far away: nothing to animate, but its things stay where they belong
+      if (D.blob) { D.blob.position.set(pr.x, pr.y + .9, pr.z); D.blob.scale.setScalar(D.R); }
+      if (D.floor) { D.floor.position.set(pr.x, pr.y + .012, pr.z); D.floor.scale.setScalar(D.R); }
+      continue;
+    }
     if (D.type === 'vacuum') vacuumUpdate(pr, D, dt); else if (D.type === 'corrupt') corruptUpdate(pr, D, dt); else lifeUpdate(pr, D, dt);
     if (D.type !== 'life' && pr.dev) devScare(pr, D, dt);
   }
@@ -5810,6 +5822,10 @@ function drawOverlay() {
   if (game.slow && game.state === 'play') { const g = c.createRadialGradient(GW / 2, GH / 2, GH * .35, GW / 2, GH / 2, GW * .75); g.addColorStop(0, 'rgba(40,90,200,0)'); g.addColorStop(1, 'rgba(40,90,200,.35)'); c.fillStyle = g; c.fillRect(0, 0, GW, GH); }
   if (game.player && game.player.alive && game.player.infected && game.state === 'play') { const g = c.createRadialGradient(GW / 2, GH / 2, GH * .25, GW / 2, GH / 2, GW * .7); g.addColorStop(0, 'rgba(60,170,40,0)'); g.addColorStop(1, `rgba(60,170,40,${.32 + .1 * Math.sin(game.time * 3)})`); c.fillStyle = g; c.fillRect(0, 0, GW, GH); }
   if (game.pDeath && game.state === 'play') { c.setTransform(dpr, 0, 0, dpr, 0, 0); drawDeathFx(c); }
+  if (game.player && (game.state === 'play' || game.state === 'pause')) { // the camera inside the black: nothing but the orb
+    const cp = camera.position, v = game.props.find(o => o.dev && o.dev.type === 'vacuum' && o.dev.blob && inVoid(o, cp.x, cp.y, cp.z));
+    if (v) { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = '#000'; c.fillRect(0, 0, GW, GH); const s2 = project(v.x, v.y + .75, v.z); if (s2) { const g = c.createRadialGradient(s2.x, s2.y, 0, s2.x, s2.y, 26); g.addColorStop(0, 'rgba(255,250,235,1)'); g.addColorStop(.25, 'rgba(255,248,230,.9)'); g.addColorStop(1, 'rgba(255,248,230,0)'); c.fillStyle = g; c.beginPath(); c.arc(s2.x, s2.y, 26, 0, 6.3); c.fill(); } }
+  }
 }
 
 // ---------------- 3D icons (rendered once from the game's own models) ----------------
@@ -6367,20 +6383,22 @@ function devAction(k) {
   devInfo();
 }
 function buildDevPanel() {
-  const P = $('devPanel'); if (!P || P.classList.contains('hidden')) return; const keep = P.scrollTop;
+  const P = $('devPanel'); if (!P || P.classList.contains('hidden')) return; const keep = P.querySelector('.dvb') ? P.querySelector('.dvb').scrollTop : 0;
   const tg = (key, label) => `<button data-t="${key}" class="${DEVS[key] ? 'on' : ''}">${label}</button>`, act = (key, label) => `<button data-a="${key}">${label}</button>`;
-  P.innerHTML = `<h4>DEV · GORE ZONE ${GZ_VER}</h4><pre id="devInfo"></pre>
-    <h4>${L('Читы')}</h4><div class="dv">${tg('god', L('Бессмертие'))}${tg('ammo', L('Бесконечные патроны'))}${tg('oneHit', L('Убийство с 1 удара'))}${tg('freeze', L('Заморозить ИИ'))}${tg('fly', L('Полёт везде'))}${tg('allw', L('Всё оружие везде'))}${tg('noclip', L('Сквозь стены'))}${tg('invis', L('Невидимка'))}${tg('speed', L('Супер-скорость'))}${tg('jump', L('Супер-прыжок'))}${tg('gore', L('Максимум гора'))}${tg('lowg', L('Низкая гравитация'))}</div>
+  P.innerHTML = `<div class="dvh"><span class="grip">⠿</span><span>DEV CONSOLE · GORE ZONE ${GZ_VER}</span><button class="dvx" aria-label="close">×</button></div><div class="dvb"><pre id="devInfo"></pre>
+    <h4>${L('Игрок')}</h4><div class="dv">${tg('god', L('Бессмертие'))}${tg('ammo', L('Бесконечные патроны'))}${tg('oneHit', L('Убийство с 1 удара'))}${tg('freeze', L('Заморозить ИИ'))}${tg('fly', L('Полёт везде'))}${tg('allw', L('Всё оружие везде'))}${tg('noclip', L('Сквозь стены'))}${tg('invis', L('Невидимка'))}${tg('speed', L('Супер-скорость'))}${tg('jump', L('Супер-прыжок'))}${tg('gore', L('Максимум гора'))}${tg('lowg', L('Низкая гравитация'))}</div>
     <h4>${L('Отладка')}</h4><div class="dv">${tg('hit', L('Хитбоксы'))}${tg('ailine', L('Цели ИИ'))}${tg('wire', L('Каркас'))}</div>
     <h4>${L('Скорость времени')}: <span id="devTsV">${DEVS.ts.toFixed(2)}</span>×</h4><input id="devTs" type="range" min="0.1" max="2" step="0.05" value="${DEVS.ts}">
     <h4>${L('Создать рядом')}</h4><div class="dv">${act('civ', L('10 мирных'))}${act('thug', L('10 бандитов'))}${act('zomb', L('5 зомби'))}${act('cop', L('3 полицейских'))}${act('dog', L('2 собаки'))}${act('car', L('Машину'))}</div>
-    <h4>${L('Действия')}</h4><div class="dv">${act('kill', L('Убить всех'))}${act('clear', L('Очистить карту'))}${act('tp', L('Телепорт к прицелу'))}${act('heal', L('Вылечить'))}${act('wave', L('Пропустить волну'))}${act('respawn', L('Возродиться'))}${act('boom', L('Взрыв у прицела'))}${act('burnall', L('Поджечь всех'))}${act('zall', L('Всех в зомби'))}${act('revall', L('Оживить всех'))}${act('arm', L('Раздать оружие'))}${act('night', L('День / ночь'))}${act('map', L('Следующая карта'))}${act('wave5', L('Волна +5'))}</div>`;
+    <h4>${L('Действия')}</h4><div class="dv">${act('kill', L('Убить всех'))}${act('clear', L('Очистить карту'))}${act('tp', L('Телепорт к прицелу'))}${act('heal', L('Вылечить'))}${act('wave', L('Пропустить волну'))}${act('respawn', L('Возродиться'))}${act('boom', L('Взрыв у прицела'))}${act('burnall', L('Поджечь всех'))}${act('zall', L('Всех в зомби'))}${act('revall', L('Оживить всех'))}${act('arm', L('Раздать оружие'))}${act('night', L('День / ночь'))}${act('map', L('Следующая карта'))}${act('wave5', L('Волна +5'))}</div></div>`;
   P.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => { const k = b.dataset.t; DEVS[k] = !DEVS[k]; b.classList.toggle('on', !!DEVS[k]);
     if (k === 'lowg') G = DEVS.lowg ? 7 : 22;
     if (k === 'wire') { devWire = devWire || new THREE.MeshBasicMaterial({ color: '#9fffa0', wireframe: true }); scene.overrideMaterial = DEVS.wire ? devWire : null; }
     devInfo(); }));
   P.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => devAction(b.dataset.a)));
-  P.scrollTop = keep;
+  const body = P.querySelector('.dvb'); body.scrollTop = keep;
+  P.querySelector('.dvx').addEventListener('click', () => toggleDevPanel());
+  devDrag(P);
   const ts = $('devTs'); ts.addEventListener('input', () => { DEVS.ts = +ts.value; $('devTsV').textContent = DEVS.ts.toFixed(2); if (!game.slow) setTimeScale(DEVS.ts); });
   devInfo();
 }
@@ -6409,6 +6427,16 @@ function devOverlay(c) {
   c.restore();
 }
 let devWire = null;
+function devDrag(P) { // drag the console by its title bar; the position is remembered
+  const H = P.querySelector('.dvh'); let st = null;
+  H.addEventListener('pointerdown', e => { if (e.target.closest('.dvx')) return; e.preventDefault(); e.stopPropagation(); const g = toGame(e.clientX, e.clientY); st = { id: e.pointerId, gx: g.x, gy: g.y, x: P.offsetLeft, y: P.offsetTop }; try { H.setPointerCapture(e.pointerId); } catch (_) {} });
+  H.addEventListener('pointermove', e => { if (!st || e.pointerId !== st.id) return; const g = toGame(e.clientX, e.clientY); const x = clamp(st.x + g.x - st.gx, 0, GW - 80), y = clamp(st.y + g.y - st.gy, 0, GH - 30); P.style.left = x + 'px'; P.style.top = y + 'px'; P.style.right = 'auto'; });
+  const up = () => { if (!st) return; st = null; try { localStorage.setItem('gz_devpos', JSON.stringify({ x: P.offsetLeft, y: P.offsetTop })); } catch (_) {} };
+  H.addEventListener('pointerup', up); H.addEventListener('pointercancel', up);
+}
+{ const P = document.getElementById('devPanel'); // the game's touch and mouse handlers must not swallow scrolling and taps inside the console
+  if (P) { for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'wheel']) P.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    try { const sp = JSON.parse(localStorage.getItem('gz_devpos') || 'null'); if (sp) { P.style.left = Math.max(0, sp.x) + 'px'; P.style.top = Math.max(0, sp.y) + 'px'; P.style.right = 'auto'; } } catch (_) {} } }
 function toggleDevPanel() {
   if (!DEV) return; const P = $('devPanel'), open = P.classList.contains('hidden');
   P.classList.toggle('hidden', !open); $('devBtn').classList.toggle('on', open);
