@@ -5,13 +5,9 @@ name: Android (Google Play)
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 # Without them the build is signed with a debug key (fine for testing, rejected by Google Play).
 
+# Runs only when started by hand (Actions -> Android (Google Play) -> Run workflow), not on every push:
+# fewer failure e-mails and no hitting Maven Central's rate limit with dozens of builds a day.
 on:
-  push:
-    paths:
-      - 'game/**'
-      - 'android/**'
-      - 'build/make-app-assets.py'
-      - '.github/workflows/android.yml'
   workflow_dispatch:
 
 permissions:
