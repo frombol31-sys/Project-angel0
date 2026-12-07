@@ -165,7 +165,7 @@ h2{font-weight:400;font-size:24px;margin:0;letter-spacing:1px}
 #storyEnd{position:fixed;inset:0;z-index:60;background:#050505;display:flex;align-items:center;justify-content:center;padding:24px;color:#ddd;text-align:center;animation:lf2 1.2s ease}@keyframes lf2{from{opacity:0}}
 #storyEnd .se-in{max-width:640px}#storyEnd h2{font:400 clamp(20px,4vw,30px)/1.15 'Russo One',sans-serif;color:#f2f2f2;margin:0 0 22px;letter-spacing:1px}#storyEnd.red h2{color:#e8242e}
 #storyEnd .se-lines p{margin:0 0 12px;font:400 clamp(14px,2.4vw,17px)/1.45 Oswald,sans-serif;animation:lf2 .9s ease}#storyEnd .se-foot,#storyEnd .se-unlock,#storyEnd .se-kills,#storyEnd .se-btn{opacity:0;transition:opacity .8s}
-#storyEnd.done .se-foot,#storyEnd.done .se-unlock,#storyEnd.done .se-kills,#storyEnd.done .se-btn{opacity:1}#storyEnd .se-foot{margin-top:22px;font:600 14px monospace;letter-spacing:2px;color:#e8242e}#storyEnd .se-unlock{color:#58e07a;font:500 14px Oswald,sans-serif}#storyEnd .se-kills{color:#777;font:13px Oswald,sans-serif}
+#storyEnd .se-btn{pointer-events:none}#storyEnd.done .se-btn{pointer-events:auto}#storyEnd.done .se-foot,#storyEnd.done .se-unlock,#storyEnd.done .se-kills,#storyEnd.done .se-btn{opacity:1}#storyEnd .se-foot{margin-top:22px;font:600 14px monospace;letter-spacing:2px;color:#e8242e}#storyEnd .se-unlock{color:#58e07a;font:500 14px Oswald,sans-serif}#storyEnd .se-kills{color:#777;font:13px Oswald,sans-serif}
 #storyEnd .se-btn{margin-top:14px;font:600 16px Oswald,sans-serif;letter-spacing:2px;color:#111;background:#f2f2f2;border:0;border-radius:8px;padding:12px 26px;cursor:pointer}
 #wave{position:absolute;top:62px;left:50%;transform:translateX(-50%);font-size:13px;letter-spacing:1px;background:rgba(0,0,0,.55);padding:4px 12px;border-radius:8px;pointer-events:none;white-space:nowrap}
 #ammo{position:absolute;right:36px;bottom:140px;font-size:13px;color:#ddd;text-shadow:0 2px 3px #000;pointer-events:none}
@@ -2268,7 +2268,7 @@ function respawn(h) {
   Object.assign(h, { burn: 0, tazeT: 0, crawl: false, kneel: false, surr: false, broken: false, gest: null, legShot: false, belly: false, throat: 0 });
   Object.assign(h, { thrownBy: null, infected: 0, coughed: false, reanim: false, alive: true, hp: h.maxHp, bleed: 0, hurt: 0, fear: 0, angry: 0, angryAt: null, tgt: null, cd: .5, attackT: 0, inv: 1.5, panic: false, stumpT: 0, wounds: [], pool: null, lastAttacker: null });
   limbHpInit(h);
-  if (h === game.player) { game.pDeath = null; if (h.mesh) h.mesh.visible = true; h.respT = settings.realDeath ? game.time : undefined; const s = game.map.pstart; h.x = s[0]; h.z = s[1]; h.y = 0; h.vx = h.vy = h.vz = 0; game.yaw = s[2]; game.pitch = 0; if (game.story && game.story.cp === 'lab') { h.x = LAB_IN.x; h.z = LAB_IN.z; game.yaw = LAB_IN.yaw; if (game.lab) game.lab.cd = 1.5; } hideMsg(); updateHud(); }
+  if (h === game.player) { game.pDeath = null; h.corrPaint = false; if (h.mesh) h.mesh.visible = true; h.respT = settings.realDeath ? game.time : undefined; const s = game.map.pstart; h.x = s[0]; h.z = s[1]; h.y = 0; h.vx = h.vy = h.vz = 0; game.yaw = s[2]; game.pitch = 0; if (game.story && game.story.cp === 'lab') { h.x = LAB_IN.x; h.z = LAB_IN.z; game.yaw = LAB_IN.yaw; if (game.lab) game.lab.cd = 1.5; } hideMsg(); updateHud(); }
   else {
     if (h.team === 'civil') h.weapon = h.fixedWeapon ? h.baseWeapon : 0;
     if (h.team === 'hostile') h.weapon = h.fixedWeapon ? h.baseWeapon : widx(pick(HOSTILE_POOL));
@@ -3031,7 +3031,8 @@ function damage(h, dmg, dir, at, o) {
 function kill(h, ix, iy, iz, at, o, dmg) {
   h.alive = false; h.hp = 0; h.deadAt = game.time; h.stumpT = 0;
   const killer = o.owner && o.owner !== h ? o.owner : h.lastAttacker;
-  if (game.story && killer === game.player && h !== game.player && h.team !== 'zombie') game.story.kills++;
+  if (game.story && killer === game.player && h !== game.player && h.team !== 'zombie' && h.team !== 'dummy') { game.story.kills++; game.story.mercy = false; }
+  if (h.storyBoss) h.beatenByPlayer = killer === game.player;
   sfx('splat', at);
   if (!o.noBlood) blood(at.x, at.y, at.z, ix / 10, .3, iz / 10, 30, 5, 1);
   if (h === game.player) { h.deathRoll = rnd(-.9, .9); game.killedBy = killer && killer !== h ? npcLabel(killer) + (killer.weapon !== undefined && WEAPONS[killer.weapon] ? ' · ' + WEAPONS[killer.weapon].name : '') : (o.bleedOut ? L('заражение или кровопотеря') : ''); feed(L('Ты погиб') + (killer ? ' · ' + killer.name : '')); onPlayerDeath(); return; }
@@ -3599,7 +3600,7 @@ const devMax = () => Math.hypot(game.map.bx, game.map.bz) + 12;
 function devInit(pr) {
   const D = pr.dev = { type: PROP_DEF[pr.type].dev, R: pr.staticR || .4, static: !!pr.staticR, t: 0, tick: 0 };
   if (D.type === 'vacuum') {
-    D.ph = Array.from({ length: 6 }, () => rnd(0, 6.28)); D.blob = new THREE.Mesh(voidGeo(D.ph), VOID_BLOB); D.blob.renderOrder = 5; D.blob.frustumCulled = false; actors.add(D.blob); D.ate = [];
+    D.ph = Array.from({ length: 6 }, () => rnd(0, 6.28)); D.blob = new THREE.Mesh(voidGeo(D.ph), VOID_BLOB); D.blob.renderOrder = 5; D.blob.geometry.computeBoundingSphere(); actors.add(D.blob); D.ate = [];
     if (!D.static) toast(L('Вакуум растёт и поглощает карту. Удалить — крашером (режим «Удалить», целься в центр) или /clear'), 3200);
   } else if (D.type === 'corrupt') {
     const geo = raggedDisc();
@@ -3641,7 +3642,7 @@ function vacuumUpdate(pr, D, dt) {
   }
   const pullR = R + (D.static ? 1.5 : 6);
   for (const h of game.humans) { // the wind drags people toward the edge
-    if (!h.alive || h.held) continue;
+    if (!h.alive || h.held || h.storyBoss) continue;
     const dx = cx - h.x, dz = cz - h.z, dd = Math.hypot(dx, h.y + 1 - cy, dz);
     if (dd < pullR && dd > .01) { const f = (1 - (dd - R) / 6) * 9 * dt; h.vx += dx / dd * f; h.vz += dz / dd * f; }
   }
@@ -3651,6 +3652,7 @@ function vacuumUpdate(pr, D, dt) {
     if (h.alive) {
       if (!humanInVoid(pr, h)) continue;
       if (h === game.player) { startPlayerDeath('void', pr); continue; }
+      if (h.storyBoss) continue; // the lamps don't take him: you have to face him
       voidGrab(h, pr);
     } else if (h.ragdoll && h !== game.player && !h.voidPull && humanInVoid(pr, h)) h.voidPull = { pr, t: 0 };
   }
@@ -3798,10 +3800,11 @@ function labSetup() {
   const L2 = game.lab = { lamps: [], leds: [], mons: [], wlamp: null, k: 0, flick: 1, flickT: 0, cd: 0, lit: false, dim: 1, items: [], power: false };
   game.doors = [];
   for (const m of world.children) { const t = m.userData.tag; if (t === 'llamp') L2.lamps.push(m); else if (t === 'led') L2.leds.push(m); else if (t === 'mon') L2.mons.push(m); else if (t === 'lock') L2.lock = m; else if (t === 'wlamp') L2.wlamp = m; }
+  L2.signs = [];
   const s1 = signMesh([['AI PROTOCOL', '#f2f2f2', 64], [L('ВХОД ВОСПРЕЩЁН'), '#e8242e', 44]], 1.5, .55); s1.position.set(24.78, 2.95, -8); s1.rotation.y = -Math.PI / 2; world.add(s1);
   const s2 = signMesh([[L('СКЛАД'), '#f2f2f2', 70]], 1, .35); s2.position.set(LAB_X - 19.7, 2.55, 0); s2.rotation.y = Math.PI / 2; world.add(s2);
   const s3 = signMesh([[L('ПОДВАЛ'), '#e8242e', 70]], 1.2, .4); s3.position.set(LAB_X + 7.86, 2.6, 0); s3.rotation.y = -Math.PI / 2; world.add(s3);
-  const s4 = signMesh([['AI PROTOCOL', '#f2f2f2', 60], [L('ЛАБОРАТОРИЯ №4'), '#9a9a9a', 40]], 1.6, .6); s4.position.set(LAB_X - 19.83, 2.2, 3.5); s4.rotation.y = Math.PI / 2; world.add(s4);
+  const s4 = signMesh([['AI PROTOCOL', '#f2f2f2', 60], [L('ЛАБОРАТОРИЯ №4'), '#9a9a9a', 40]], 1.6, .6); s4.position.set(LAB_X - 19.83, 2.2, 3.5); s4.rotation.y = Math.PI / 2; world.add(s4); L2.signs.push(s1, s2, s3, s4);
   // the void has already come through the walls: four lamps that can be put out, and the last one in the basement
   for (const [x, z] of [[-11, 12.05], [1.5, 12.05], [-11, -12.05], [3, -12.05]]) staticDev('vacuum', LAB_X + x, z, 1.35, { labOrb: true });
   staticDev('vacuum', LAB_X + 19.05, 3, 1.5, { labOrb: true, labMain: true });
@@ -3882,7 +3885,7 @@ function storyUpdate(dt, left) {
     const b = s.boss;
     storyObj(b && b.alive ? L('Заражённый: ') + Math.max(0, Math.round(b.hp / b.maxHp * 100)) + '%' : '');
     if (s.mercy && b && b.alive && p.alive && Math.hypot(b.x - p.x, b.z - p.z) < 2.8) { s.mercyT += dt; if (s.mercyT > 5) return storyEnd('secret'); }
-    if (b && !b.alive) return storyEnd(s.kills <= STORY_KILLS ? 'true' : 'bad2');
+    if (b && !b.alive) return storyEnd(b.beatenByPlayer && s.kills <= STORY_KILLS ? 'true' : 'bad2');
     if (!p.alive) { if ((s.deadT += dt) > 1.6) return storyEnd('bad'); }
   }
 }
@@ -3901,9 +3904,10 @@ function storyEnd(type) {
   ov.innerHTML = `<div class="se-in"><h2>${esc(title)}</h2><div class="se-lines"></div><p class="se-foot">${esc(foot)}</p>${first ? `<p class="se-unlock">${esc(L('Открыто в Реалити-крашере: куб порчи, вакуум, заражённый я'))}</p>` : ''}<p class="se-kills">${esc(L('Убито людей за сюжет: ') + s.kills + ' · ' + L('Записки: ') + s.notes.size + '/4')}</p><button class="se-btn">${esc(L('В меню'))}</button></div>`;
   ov.classList.remove('hidden'); ov.classList.toggle('red', type === 'bad' || type === 'bad2');
   const box = ov.querySelector('.se-lines');
-  lines.forEach((t, i) => setTimeout(() => { const d = document.createElement('p'); d.textContent = t; box.appendChild(d); }, 900 + i * 1700));
-  setTimeout(() => ov.classList.add('done'), 900 + lines.length * 1700);
-  ov.querySelector('.se-btn').onclick = () => { ov.classList.add('hidden'); ov.classList.remove('done'); goMenu(); };
+  const tm = lines.map((t, i) => setTimeout(() => { const d = document.createElement('p'); d.textContent = t; box.appendChild(d); }, 900 + i * 1700));
+  tm.push(setTimeout(() => ov.classList.add('done'), 900 + lines.length * 1700));
+  game._endTm = tm;
+  ov.querySelector('.se-btn').onclick = () => { tm.forEach(clearTimeout); ov.classList.add('hidden'); ov.classList.remove('done'); goMenu(); };
 }
 // ---- the player's death in the void (dragged in, clawing at the floor) and in the corruption (taken over) ----
 const deathVM = new THREE.Group(); vmScene.add(deathVM); deathVM.visible = false;
@@ -4020,7 +4024,7 @@ function makeDoor(x, z, alongX, w, kind, h = 2.4) {
 }
 function doorNear(o, dir) {
   let best = null, bd = 2.4;
-  for (const d of game.doors || []) { const dx = d.x - o.x, dz = d.z - o.z, dist = Math.hypot(dx, dz); if (dist < bd && (dx * dir.x + dz * dir.z) / (dist || 1) > .15) { bd = dist; best = d; } }
+  for (const d of game.doors || []) { const dx = d.x - o.x, dz = d.z - o.z, dist = Math.hypot(dx, dz); if (dist < bd && (dx * dir.x + dz * dir.z) / (dist || 1) > .55) { bd = dist; best = d; } }
   return best;
 }
 function toggleDoor(d) {
@@ -4090,7 +4094,11 @@ function fistGrab(p, dt) {
   const held = !!(game._rmb || game._grabTouch), edge = held && !game._grabPrev; game._grabPrev = held;
   if (!edge && !game.grab) return;
   const { o, d, r } = crusherRay();
-  if (edge) { game._fistT = game.time; const dr = doorNear(o, d); if (dr) toggleDoor(dr); else handGrab(r, o, d); }
+  if (edge) {
+    game._fistT = game.time;
+    const dr = doorNear(o, d), thing = r.kind && r.t < 2.6 && (r.kind !== 'wall' || (r.box && r.box.prop)); // a body, a prop, a lamp: grab it
+    if (dr && r.box === dr.box) toggleDoor(dr); else if (thing || !dr) handGrab(r, o, d); else toggleDoor(dr);
+  }
   if (held && game.grab) { game._fistT = game.time; holdGrab(o, d, dt, muzzleOf(o, d)); } else if (!held && game.grab) releaseGrab();
 }
 function updateDevices(dt) {
@@ -4099,6 +4107,7 @@ function updateDevices(dt) {
     if (!PROP_DEF[pr.type] || !PROP_DEF[pr.type].dev) continue;
     if (!pr.dev) devInit(pr);
     const D = pr.dev;
+    if (D.static && game.player && Math.abs(pr.x - game.player.x) > 120) { if (D.blob) { D.blob.position.set(pr.x, pr.y + .9, pr.z); D.blob.scale.setScalar(D.R); } continue; } // the lab is far away: nothing to animate
     if (D.type === 'vacuum') vacuumUpdate(pr, D, dt); else if (D.type === 'corrupt') corruptUpdate(pr, D, dt); else lifeUpdate(pr, D, dt);
     if (D.type !== 'life' && pr.dev) devScare(pr, D, dt);
   }
@@ -4405,7 +4414,8 @@ function spawnCar(x, z, yaw = 0, col, y = 0) {
   const c = { car: true, x, z, y, yaw, v: 0, steer: 0, ex: 0, ez: 0, hp: 220, maxHp: 220, dead: false, mesh, smokeT: 0 };
   actors.add(mesh); (game.cars = game.cars || []).push(c); carMesh(c); return c;
 }
-function removeCar(c) { if (game.car === c) toggleCar(); actors.remove(c.mesh); game.cars = game.cars.filter(o => o !== c); }
+const disposeCarMesh = m => m && m.traverse(o => { if (o.geometry) o.geometry.dispose(); }); // free the GPU buffers (re-created if ever drawn again)
+function removeCar(c) { if (game.car === c) toggleCar(); actors.remove(c.mesh); disposeCarMesh(c.mesh); game.cars = game.cars.filter(o => o !== c); }
 const carAxes = c => ({ f: { x: Math.sin(c.yaw), z: Math.cos(c.yaw) }, r: { x: Math.cos(c.yaw), z: -Math.sin(c.yaw) } });
 function carLocal(c, x, z) { const A = carAxes(c), dx = x - c.x, dz = z - c.z; return { f: dx * A.f.x + dz * A.f.z, r: dx * A.r.x + dz * A.r.z, A }; }
 function carMesh(c) {
@@ -5578,7 +5588,7 @@ function chatCommand(t) {
     case 'suicide': case 'самоубийство': case 'kill-me': suicide(); break;
     case 'spawn': { if (!sand || game.story) { sys(L('Только в песочнице')); break; } const n = clamp(parseInt(arg, 10) || 4, 1, 16);
       for (let i = 0; i < n; i++) { const h = makeHuman(i % 2 ? 'hostile' : 'civil'); placeHuman(h); h.P = pose(h); game.humans.push(h); } sys(L('Создано людей: ') + n); break; }
-    case 'kill': { if (!sand) { sys(L('Только в песочнице')); break; } let n = 0; for (const h of game.humans) if (h.alive && h !== game.player) { damage(h, 999, { x: 0, y: 1, z: 0 }, { x: h.x, y: h.y + 1.2, z: h.z }, { owner: game.player, knock: 3, pt: 1 }); n++; } sys(L('Убито: ') + n); break; }
+    case 'kill': { if (!sand || game.story) { sys(L('Только в песочнице')); break; } let n = 0; for (const h of game.humans) if (h.alive && h !== game.player) { damage(h, 999, { x: 0, y: 1, z: 0 }, { x: h.x, y: h.y + 1.2, z: h.z }, { owner: game.player, knock: 3, pt: 1 }); n++; } sys(L('Убито: ') + n); break; }
     default: sys(L('Нет такой команды. /help — список'));
   }
 }
@@ -5926,7 +5936,7 @@ function openInv() {
   if (document.exitPointerLock && locked) document.exitPointerLock();
 }
 function closeInv() { if (game.state !== 'inv') return; hideAll(); game.state = 'play'; $('hud').classList.remove('hidden'); relock(); }
-function releaseTouches() { touch.move = touch.look = touch.fire = touch.jump = touch.down = null; if (game.grab) releaseGrab(); mouseDown = false; game._rmb = false; $('fireBtn').classList.remove('on'); $('jumpBtn').classList.remove('on'); $('downBtn').classList.remove('on'); }
+function releaseTouches() { touch.move = touch.look = touch.fire = touch.jump = touch.down = null; game._grabTouch = false; game._fireTap = false; const gb = document.getElementById('grabBtn'); if (gb) gb.classList.remove('on'); if (game.grab) releaseGrab(); mouseDown = false; game._rmb = false; $('fireBtn').classList.remove('on'); $('jumpBtn').classList.remove('on'); $('downBtn').classList.remove('on'); }
 function selectWeapon(i) {
   const p = game.player; if (!p) return; if (game.car) return;
   if (!available(i)) return;
@@ -6075,7 +6085,9 @@ function goLandscape() {
 }
 function clearMarks() { corrMarks.clear(); bloodPool.clear(); sprayPool.clear(); markerPool.clear(); for (const c of chunks) c.m.visible = false; for (const d of debris) actors.remove(d.m); debris.length = 0; }
 function clearActors() {
-  for (const pr of game.props || []) disposeProp(pr);
+  for (const pr of game.props || []) { if (pr.dev) devRemove(pr); disposeProp(pr); }
+  if (game.lab && game.lab.signs) for (const m of game.lab.signs) { m.material.map.dispose(); m.material.dispose(); m.geometry.dispose(); }
+  for (const c of game.cars || []) disposeCarMesh(c.mesh);
   for (const m of stuckWorld) scene.remove(m); stuckWorld.length = 0; game.dogs = []; game.cars = []; game.car = null;
   while (actors.children.length) actors.remove(actors.children[0]);
   for (const p of game.projectiles) if (p.mesh) scene.remove(p.mesh);
@@ -6088,7 +6100,7 @@ function startGame(mi, demo, mode = 'sandbox') {
   if (DEVS.wire === false || !DEVS.wire) scene.overrideMaterial = null;
   if (TS !== 1) { game.slow = false; setTimeScale(1); } DEVS.ts = 1;
   const zs = mode === 'zombies'; if (zs) mode = 'survival';
-  const story = mode === 'story' && !demo; if (mode === 'story') { mode = 'sandbox'; mi = Math.max(0, MAPS.findIndex(q => q.id === 'ware')); }
+  if (mode === 'story') { mode = 'sandbox'; mi = Math.max(0, MAPS.findIndex(q => q.id === 'ware')); }
   if (demo && MAPS[mi].bhop) mi = 0;
   const m = MAPS[mi];
   clearActors();
@@ -6109,7 +6121,8 @@ function startGame(mi, demo, mode = 'sandbox') {
   }
   for (const pr of (m.props || [])) spawnProp(pr[0], pr[1], pr[2], pr[3] || 0);
   for (const c of game.mapCars || []) spawnCar(c.x, c.z, c.yaw, c.col);
-  game.story = null; game.lab = null; game.pDeath = null; game.doors = []; game._doorHint = false; game._grabTouch = false; if (m.id === 'ware' && !demo) labSetup();
+  if (game._endTm) { game._endTm.forEach(clearTimeout); game._endTm = null; } $('storyEnd').classList.add('hidden'); $('storyEnd').classList.remove('done'); $('noteOv').classList.add('hidden');
+  game.story = null; game.lab = null; game.pDeath = null; game.doors = []; game._doorHint = false; game._grabTouch = false; game._fistT = -9; game._fistUp = 0; game._grabPrev = false; if (m.id === 'ware' && !demo && game.mode === 'sandbox') labSetup();
   hideMsg();
   releaseTouches();
   $('wave').classList.toggle('hidden', (game.mode !== 'survival' && game.mode !== 'bhop') || demo);
@@ -6134,7 +6147,7 @@ function pauseGame() {
   if (document.exitPointerLock && locked) document.exitPointerLock();
 }
 function gameOver(record) {
-  if (game.state === 'over' || game.state === 'menu' || game.mode !== 'survival') return;
+  if (game.state === 'over' || game.state === 'menu' || game.state === 'story' || game.mode !== 'survival') return;
   closeInv(); closeSpawn(); closeChat(); closeEmotes();
   game.state = 'over'; $('hud').classList.add('hidden'); hideMsg();
   const t = Math.floor(game.time), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
@@ -6162,6 +6175,7 @@ window.gzBack = function () {
   if (st === 'play') { if (game.player && game.player.alive) pauseGame(); return 'ok'; }
   if (st === 'inv') { closeInv(); closeSpawn(); return 'ok'; }
   if (st === 'over') { goMenu(); return 'ok'; }
+  if (st === 'story') { if (vis('noteOv')) $('noteOv').querySelector('button').click(); else if ($('storyEnd').classList.contains('done')) $('storyEnd').querySelector('.se-btn').click(); return 'ok'; }
   if (st === 'armory') { show('menu'); return 'ok'; }
   if (st === 'pause') { if (vis('pauseScr')) resume(); else show('pauseScr'); return 'ok'; }
   if (st === 'menu') { if (vis('menu')) return 'exit'; show('menu'); return 'ok'; }
