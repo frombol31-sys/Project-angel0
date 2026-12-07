@@ -4329,12 +4329,11 @@ const SPAWN_DEF = {
 };
 let spawnTab = 'people', spawnWeapon = 'auto';
 // catalogue tabs: which tab each spawnable goes in (anything not listed: people → People, props → Things)
-const SPAWN_TABS = [['people', L('Люди')], ['fighters', L('Бойцы')], ['creatures', L('Существа')], ['furniture', L('Мебель')], ['props', L('Предметы')], ['danger', L('Опасное')], ['electric', L('Электрика')], ['special', L('Специальное')]];
+const SPAWN_TABS = [['people', L('Люди')], ['fighters', L('Бойцы')], ['creatures', L('Существа')], ['furniture', L('Мебель')], ['props', L('Предметы')], ['special', L('Специальное')]];
 const SPAWN_TAB_OF = { hostile: 'fighters', h_knife: 'fighters', h_katana: 'fighters', h_pistol: 'fighters', h_rifle: 'fighters', h_shotgun: 'fighters', gang: 'fighters', cop: 'fighters', badcop: 'fighters',
   dog: 'creatures', zdog: 'creatures', zombie: 'creatures', corrupt: 'creatures',
   chair: 'furniture', table: 'furniture', sofa: 'furniture', fridge: 'furniture', tv: 'furniture', wardrobe: 'furniture', bed: 'furniture', vending: 'furniture', piano: 'furniture', toilet: 'furniture', computer: 'furniture',
-  xbarrel: 'danger', gas: 'danger', extinguisher: 'danger',
-  water: 'electric', battery: 'electric', bulb: 'electric', wire: 'electric',
+  water: 'special', battery: 'special', bulb: 'special', wire: 'special',
   vacuum: 'special', ccube: 'special', life: 'special' };
 const spawnTabOf = id => SPAWN_TAB_OF[id] || SPAWN_DEF[id].cat;
 const SPAWN_WEAPONS = ['auto', 'random', 'none', 'knife', 'machete', 'bat', 'baton', 'shovel', 'axe', 'sledge', 'katana', 'tknife', 'pistol', 'shotgun', 'dbarrel', 'autoshot', 'rifle', 'ak47', 'm4', 'mg', 'sniper', 'bow', 'crossbow', 'flamer', 'taser'];
