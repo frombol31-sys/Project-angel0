@@ -342,6 +342,10 @@ body.mouse #fireBtn,body.mouse #jumpBtn,body.mouse #downBtn,body.mouse #reloadBt
 .wslot small{white-space:normal;line-height:1.05;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;max-width:64px}
 #tip{white-space:normal!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .map{height:auto!important}
+/* new game: modes and maps scroll together under a fixed header (cards are never squeezed or clipped) */
+#mapsScr .mscroll{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+#mapsScr .mscroll > .modes,#mapsScr .mscroll > .maps{flex:none;min-height:auto;overflow:visible}
+#mapsScr .maps{grid-auto-rows:max-content;align-content:start}
 #hud.driving #crushCol,#hud.driving #wbox,#hud.driving #wheelBtn,#hud.driving #palette,#hud.driving #aimBtn,#hud.driving #reloadBtn,#hud.driving #flyBtn{display:none!important}
 #emoteBtn .ic,#chatBtn .ic{width:30px;height:30px}
 #emoteMenu{position:absolute;left:256px;top:64px;display:flex;flex-wrap:wrap;width:346px;gap:6px;padding:6px;border-radius:14px;background:var(--hudbg);border:1px solid var(--hudline);pointer-events:auto}
@@ -450,8 +454,8 @@ body.mouse #fireBtn,body.mouse #jumpBtn,body.mouse #downBtn,body.mouse #reloadBt
 
 <div id="mapsScr" class="screen full hidden">
   <header class="bar"><button class="back" data-back aria-label="Назад">‹</button><h2>Новая игра</h2><small>выбери режим, затем карту</small></header>
-  <div class="modes" id="modeList"></div>
-  <div class="maps" id="mapList"></div>
+  <div class="mscroll"><div class="modes" id="modeList"></div>
+  <div class="maps" id="mapList"></div></div>
 </div>
 
 <div id="setScr" class="screen full hidden">
@@ -583,7 +587,7 @@ function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; wh
 // ---------------- settings ----------------
 const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (window.matchMedia && matchMedia('(pointer:coarse)').matches);
 const DEV = !!window.GZ_DEV || /[?&]dev=1/.test(location.search); // developer build: extra panel with cheats and stats
-const GZ_VER = '1.0.4'; // the one place the version number lives
+const GZ_VER = '1.0.5'; // the one place the version number lives
 const DEVS = { ts: 1 };
 const ignoreP = () => !!DEVS.invis || (!!settings.ignore && game.mode === 'sandbox' && !game.story); // the AI pretends you are not there
 // on-screen touch buttons are hidden as soon as a mouse is in use (PCs with touchscreens included), and come back on touch
