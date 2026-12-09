@@ -4067,9 +4067,9 @@ function handGrab(r, o, d) {
     for (let i = 0; i < 30; i++) glitchAt(q.x + rnd(-.3, .3), q.y + .75 + rnd(-.3, .3), q.z + rnd(-.3, .3), 2);
     magic(q.x, q.y + .75, q.z, 30, 2.5); sfx('poof', q); removeProp(q); toast(L('Лампа погасла'), 1400); return;
   }
-  if (!r.kind || r.t > 2.6) { toast(L('Слишком далеко — подойди ближе'), 900); return; }
-  if (r.kind === 'wall' && r.box && r.box.prop && (r.box.prop.mass || 1) >= 6) { toast(L('Слишком тяжело'), 1000); return; }
-  startGrab(r); if (game.grab) { game.grab.hands = true; game.grab.dist = clamp(game.grab.dist, .9, 1.35); }
+  if (!r.kind || r.t > 2.6) return; // nothing in reach: nothing happens
+  if (r.kind === 'wall' && r.box && r.box.prop && (r.box.prop.mass || 1) >= 6) { sfx('step', r.box.prop); return; } // too heavy: it just doesn't budge
+  startGrab(r, true); if (game.grab) { game.grab.hands = true; game.grab.dist = clamp(game.grab.dist, .9, 1.35); }
 }
 // ---- doors you open with "Grab" (RMB / the hand button) ----
 const DOOR_BLACK = new THREE.MeshBasicMaterial({ color: '#000000' });
@@ -4130,7 +4130,7 @@ function labPickups(dt) {
   for (let i = L2.items.length - 1; i >= 0; i--) {
     const it = L2.items[i]; it.g.rotation.y += dt * (it.type === 'fuse' ? 2 : 0); if (it.type === 'fuse') it.g.position.y = it.y + Math.sin(game.time * 3 + i) * .04;
     if (Math.hypot(p.x - it.x, p.z - it.z) > 1.1) continue;
-    world.remove(it.g); L2.items.splice(i, 1); sfx('grab', p);
+    world.remove(it.g); L2.items.splice(i, 1); sfx('step', p);
     if (it.type === 'fuse') { s.fuses++; toast(L('Предохранитель: ') + s.fuses + '/3', 1600); if (s.fuses === 2) labGlimpse(); }
     else showNote(it.idx);
   }
@@ -4447,14 +4447,14 @@ function crusherUpdate(p, dt) {
       if (v) { magic(v.x, v.y + .3, v.z, 40, 3); removeProp(v); } else toast(L('Это нельзя удалить'), 1200); }
   }
 }
-function startGrab(r) {
+function startGrab(r, hands) {
   const dist = clamp(r.t || 3, 1.8, 9);
   if (r.kind === 'body' && r.h !== game.player) { r.h.held = true; game.grab = { kind: 'npc', ref: r.h, dist }; }
   else if (r.kind === 'corpse') game.grab = { kind: 'corpse', ref: r.h, pt: r.i, dist };
   else if (r.kind === 'gib') game.grab = { kind: 'gib', ref: r.g, pt: r.i, dist };
   else if (r.kind === 'dog' && !r.dog.gone) { r.dog.held = true; game.grab = { kind: 'dog', ref: r.dog, dist }; }
   else if (r.kind === 'wall' && r.box && r.box.prop && !r.box.prop.labOrb && r.box.prop.type !== 'water') { r.box.prop.held = true; game.grab = { kind: 'prop', ref: r.box.prop, dist }; }
-  if (game.grab) sfx('grab');
+  if (game.grab) sfx(hands ? 'step' : 'grab'); // bare hands: just a soft touch, not the crusher's beam sound
 }
 function holdGrab(o, d, dt, mz) {
   const g = game.grab, T = { x: o.x + d.x * g.dist, y: o.y + d.y * g.dist, z: o.z + d.z * g.dist };
