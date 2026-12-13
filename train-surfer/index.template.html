@@ -61,6 +61,30 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .toast.out{opacity:0;transform:translateY(-8px)}
 #hurt{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(160,0,0,.75) 100%)}
 #flash{position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;background:#dbeaff;mix-blend-mode:screen}
+#touch{position:fixed;inset:0;z-index:11;touch-action:none;-webkit-user-select:none;user-select:none}
+#stickBase{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.18);left:110px;top:calc(100% - 130px);opacity:.55;pointer-events:none}
+#stickBase.on{opacity:1}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,212,0,.85);transform:translate(-50%,-50%)}
+#tbtns{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,64px);gap:10px;justify-items:center}
+#tbtns button{width:64px;height:64px;min-height:0;padding:0;border-radius:50%;background:rgba(15,17,19,.55);color:#fff;border:2px solid rgba(255,255,255,.35);font:600 12px Inter,sans-serif;line-height:1.1;touch-action:none}
+#tbtns #btnF.hidden{display:block!important;visibility:hidden}
+#tbtns button.big{background:rgba(255,212,0,.85);color:#111;border-color:transparent;font:700 13px Oswald,sans-serif}
+#tbtns button.active{background:rgba(255,212,0,.95);color:#111}
+#tbtns button.hint{animation:pulse .7s infinite alternate;background:#ffd400;color:#111}
+#ttop{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px;margin-top:64px}
+#ttop button{min-height:40px;padding:6px 12px;font-size:13px;background:rgba(15,17,19,.6);color:#fff;border:1px solid rgba(255,255,255,.3)}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.12)}}
+.touchonly{display:none}
+body.touch .touchonly{display:block}
+body.touch .keys{display:none}
+body.touch #bl{left:auto;right:14px;bottom:auto;top:120px;padding:6px 10px}
+body.touch #speed{font-size:30px}
+body.touch #prompt{bottom:14px;max-width:38vw;white-space:normal;text-align:center;font-size:13px;border-radius:12px}
+body.touch #wire{bottom:auto;top:190px}
+body.touch #mapWrap{display:none}
+body.touch #tl{width:180px;padding:8px 10px}
+body.touch #money{font-size:20px}
+body.touch #toasts{top:70px}
 @keyframes bl{from{opacity:1}to{opacity:.55}}
 #shop .panel{max-width:820px}
 .shead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
@@ -98,6 +122,16 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div id="warning" class="hidden"></div>
   <div id="wire" class="hidden"></div>
 </div>
+<div id="touch" class="hidden">
+  <div id="stickBase"><div id="knob"></div></div>
+  <div id="ttop">
+    <button data-key="KeyV">Вид</button><button data-key="KeyQ">Энерг.</button><button data-key="KeyH">Аптечка</button><button data-key="Pause">Пауза</button>
+  </div>
+  <div id="tbtns">
+    <button data-hold="ShiftLeft">Бег</button><button id="btnF" data-key="KeyF" class="hidden">Наверх</button><button data-key="KeyC">Присесть</button>
+    <span></span><button id="btnE" data-key="KeyE" class="big">Зацеп</button><button data-key="Space" class="big">Прыжок</button>
+  </div>
+</div>
 <div id="hurt"></div><div id="flash"></div>
 
 <div class="ov hidden" id="menu"><div class="panel">
@@ -111,15 +145,16 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <b>C</b><span>пригнуться — на крыше это обязательно</span>
     <b>Пробел</b><span>прыжок / спрыгнуть с поезда</span>
     <b>Q / H</b><span>энергетик (хват) / аптечка</span>
-    <b>V · M · Esc</b><span>вид от первого лица · звук · пауза</span>
+    <b>V · M · Esc</b><span>вид от первого / третьего лица · звук · пауза</span>
   </div>
+  <div class="touchonly sub" style="font-size:15px">Левая половина экрана — джойстик, правая — поворот камеры. Кнопки: Зацеп, Прыжок, Присесть, Бег, Наверх, Вид. Лучше играть, повернув телефон горизонтально.</div>
   <button id="btnPlay">ИГРАТЬ</button>
   <div class="warnline">Это игра. В жизни зацепинг убивает: контактная сеть бьёт дугой без прикосновения, а падение на скорости смертельно.</div>
 </div></div>
 
 <div class="ov hidden" id="pause"><div class="panel">
   <h2>Пауза</h2>
-  <div class="row"><button id="btnResume">Продолжить</button><button class="ghost" id="btnReset">Сбросить прогресс</button></div>
+  <div class="row"><button id="btnResume">Продолжить</button><button class="ghost" id="btnView">Вид: от третьего лица</button><button class="ghost" id="btnReset">Сбросить прогресс</button></div>
 </div></div>
 
 <div class="ov hidden" id="shop"><div class="panel">

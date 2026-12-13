@@ -332,7 +332,9 @@ export class Game {
       }
     }
     // ввод
-    const fwd = (input.f ? 1 : 0) - (input.b ? 1 : 0), str = (input.r ? 1 : 0) - (input.l ? 1 : 0);
+    let fwd = (input.f ? 1 : 0) - (input.b ? 1 : 0) + (input.jy || 0), str = (input.r ? 1 : 0) - (input.l ? 1 : 0) + (input.jx || 0);
+    const mag = Math.min(1, Math.hypot(fwd, str));
+    if (mag < 0.15) { fwd = 0; str = 0; }
     let mx = 0, mz = 0;
     if (fwd || str) {
       const s = Math.sin(camYaw), c = Math.cos(camYaw);
@@ -342,7 +344,7 @@ export class Game {
     }
     const speed = this.crouch ? 1.7 : input.run ? 6.2 : 3.3;
     const acc = this.onGround ? 28 : 3;
-    const tvx = mx * speed, tvz = mz * speed;
+    const tvx = mx * speed * mag, tvz = mz * speed * mag;
     // при управлении в воздухе меняем только относительную составляющую
     if (this.onGround || fwd || str) {
       const k = Math.min(1, acc * dt / Math.max(0.001, speed));

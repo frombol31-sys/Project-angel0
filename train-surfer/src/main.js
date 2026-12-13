@@ -19,8 +19,11 @@ const step = (t) => { if (loadEl) loadEl.textContent = t; return new Promise((r)
 
 async function boot() {
   await step('Создаём рендерер…');
+  const TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  if (TOUCH) document.body.classList.add('touch');
+  const DPR = Math.min(devicePixelRatio, TOUCH ? 1.25 : 1.5);
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(DPR);
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -35,6 +38,7 @@ async function boot() {
   const T = makeTextures();
   await step('Небо и погода…');
   const weather = new Weather(scene, renderer);
+  if (TOUCH) weather.sun.shadow.mapSize.set(1024, 1024);
   await step('Прокладываем пути…');
   const world = new World(scene, T);
   const trains = new TrainManager(scene);
@@ -54,9 +58,9 @@ async function boot() {
   t2.x += 0; // стоит на втором пути
 
   // --- постобработка ---
-  const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
+  const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: TOUCH ? 2 : 4 });
   const composer = new EffectComposer(renderer, rt);
-  composer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  composer.setPixelRatio(DPR);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.55, 1.0);
   composer.addPass(bloom);
@@ -136,6 +140,67 @@ async function boot() {
       pitch = clamp(pitch - e.movementY * 0.0022, -1.25, 0.75);
     }
   });
+  // --- сенсорное управление ---
+  const stick = { id: null, x0: 0, y0: 0, jx: 0, jy: 0 };
+  const look = { id: null, x: 0, y: 0 };
+  const knob = document.getElementById('knob'), base = document.getElementById('stickBase');
+  const touchLayer = document.getElementById('touch');
+  touchLayer.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    audio.init();
+    for (const t of e.changedTouches) {
+      if (t.clientX < innerWidth * 0.42 && stick.id === null) {
+        stick.id = t.identifier; stick.x0 = t.clientX; stick.y0 = t.clientY; stick.jx = stick.jy = 0;
+        base.style.left = t.clientX + 'px'; base.style.top = t.clientY + 'px'; base.classList.add('on');
+        knob.style.transform = 'translate(-50%,-50%)';
+      } else if (look.id === null) { look.id = t.identifier; look.x = t.clientX; look.y = t.clientY; }
+    }
+  }, { passive: false });
+  touchLayer.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === stick.id) {
+        let dx = t.clientX - stick.x0, dy = t.clientY - stick.y0;
+        const R = 55, l = Math.hypot(dx, dy);
+        if (l > R) { dx *= R / l; dy *= R / l; }
+        stick.jx = dx / R; stick.jy = -dy / R;
+        knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      } else if (t.identifier === look.id) {
+        yaw -= (t.clientX - look.x) * 0.0055;
+        pitch = clamp(pitch - (t.clientY - look.y) * 0.0045, -1.25, 0.75);
+        look.x = t.clientX; look.y = t.clientY;
+      }
+    }
+  }, { passive: false });
+  const endTouch = (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === stick.id) { stick.id = null; stick.jx = stick.jy = 0; base.classList.remove('on'); }
+      if (t.identifier === look.id) look.id = null;
+    }
+  };
+  touchLayer.addEventListener('touchend', endTouch);
+  touchLayer.addEventListener('touchcancel', endTouch);
+  // кнопки: data-key — разовое нажатие, data-hold — удержание
+  for (const b of document.querySelectorAll('#touch button')) {
+    b.addEventListener('touchstart', (e) => {
+      e.preventDefault(); e.stopPropagation(); audio.init();
+      if (b.dataset.key === 'Pause') { setState('pause'); return; }
+      if (b.dataset.hold) { keys[b.dataset.hold] = !keys[b.dataset.hold]; b.classList.toggle('active', keys[b.dataset.hold]); return; }
+      pressed[b.dataset.key] = true; b.classList.add('active');
+    }, { passive: false });
+    b.addEventListener('touchend', (e) => { e.preventDefault(); if (!b.dataset.hold) b.classList.remove('active'); });
+    b.addEventListener('click', () => {
+      if (b.dataset.key === 'Pause') setState('pause');
+      else if (b.dataset.hold) { keys[b.dataset.hold] = !keys[b.dataset.hold]; b.classList.toggle('active', keys[b.dataset.hold]); }
+      else pressed[b.dataset.key] = true;
+    });
+  }
+  document.getElementById('btnView').onclick = () => {
+    firstPerson = !firstPerson;
+    document.getElementById('btnView').textContent = firstPerson ? 'Вид: от первого лица' : 'Вид: от третьего лица';
+  };
+  const btnE = document.getElementById('btnE'), btnF = document.getElementById('btnF');
+
   let hadLock = false;
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement) hadLock = true;
@@ -149,9 +214,10 @@ async function boot() {
     ui.show('shop', s === 'shop');
     ui.show('death', s === 'dead');
     ui.show('hud', s === 'play' || s === 'dead');
+    ui.show('touch', TOUCH && s === 'play');
     if (s !== 'play' && document.pointerLockElement && s !== 'dead') document.exitPointerLock();
   }
-  const lockPointer = () => { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* */ } };
+  const lockPointer = () => { if (TOUCH) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* */ } };
   ui.on('play', () => { audio.init(); setState('play'); lockPointer(); ui.toast('Подойди к поезду и нажми E, чтобы зацепиться'); });
   ui.on('resume', () => { audio.init(); setState('play'); lockPointer(); });
   ui.on('respawn', () => { game.respawn(); setState('play'); lockPointer(); });
@@ -184,14 +250,15 @@ async function boot() {
     const running = state === 'play' || state === 'dead' || state === 'menu';
     const input = {
       f: keys.KeyW || keys.ArrowUp, b: keys.KeyS || keys.ArrowDown, l: keys.KeyA || keys.ArrowLeft, r: keys.KeyD || keys.ArrowRight,
-      run: keys.ShiftLeft || keys.ShiftRight, jump: pressed.Space, climb: pressed.KeyF,
+      jx: stick.jx, jy: stick.jy,
+      run: keys.ShiftLeft || keys.ShiftRight || Math.hypot(stick.jx, stick.jy) > 0.95, jump: pressed.Space, climb: pressed.KeyF,
       crouchToggle: pressed.KeyC || pressed.ControlLeft,
     };
     if (state === 'play') {
       if (pressed.KeyE) game.interact();
       if (pressed.KeyQ) game.useDrink();
       if (pressed.KeyH) game.useMedkit();
-      if (pressed.KeyV) firstPerson = !firstPerson;
+      if (pressed.KeyV) { firstPerson = !firstPerson; ui.toast(firstPerson ? 'Вид от первого лица' : 'Вид от третьего лица'); }
       if (pressed.KeyM) ui.toast(audio.toggleMute() ? 'Звук выключен' : 'Звук включён');
     }
     for (const k in pressed) delete pressed[k];
@@ -224,6 +291,17 @@ async function boot() {
       t.userData_prevS = s;
     }
 
+    // модель игрока
+    let windLean = 0;
+    if (game.carrier && !game.crouch) windLean = Math.min(0.4, game.carrier.v / 120) * 1;
+    const relSpeed = Math.hypot(game.vel.x, game.vel.z);
+    model.update(dt, {
+      pos: game.p, yaw: game.yaw, speed: game.mode === 'walk' ? relSpeed : 0, crouch: game.crouch,
+      mode: game.mode, air: !game.onGround && game.mode === 'walk', side: game.attach ? game.attach.pt.side : 0,
+      climbT: game.climbT || 0, windLean,
+    });
+    if (game.mode === 'dead') { model.hips.rotation.x += (1.45 - model.hips.rotation.x) * Math.min(1, dt * 4); model.hips.position.y += (0.18 - model.hips.position.y) * Math.min(1, dt * 4); }
+
     // камера
     const crouchH = game.mode === 'hang' ? 1.5 : game.crouch ? 1.05 : 1.6;
     const target = new THREE.Vector3(game.p.x, game.p.y + crouchH, game.p.z);
@@ -235,13 +313,18 @@ async function boot() {
       const cx = 10 + Math.sin(menuT) * 30;
       camera.position.set(cx, 3.2 + Math.sin(menuT * 0.7) * 0.6, 9 + Math.cos(menuT) * 2);
       camera.lookAt(cx - 25, 2.2, -4);
-      model.root.visible = true;
+      model.root.visible = true; model.neck.visible = true;
     } else if (firstPerson && game.mode !== 'dead') {
-      camera.position.copy(target).y += 0.05;
+      // глаза — в голове модели: видно свои руки, ноги и покачивание при ходьбе
+      model.root.visible = true; model.neck.visible = false;
+      model.root.updateMatrixWorld(true);
+      model.head.getWorldPosition(camera.position);
+      camera.position.y += 0.04;
+      camera.position.addScaledVector(fwd, 0.14);
+      if (game.mode === 'walk') { game.yaw = yaw + Math.PI; model.body.rotation.y = game.yaw; }
       camera.lookAt(camera.position.clone().add(fwd));
-      model.root.visible = false;
     } else {
-      model.root.visible = true;
+      model.root.visible = true; model.neck.visible = true;
       const want = game.mode === 'dead' ? 7 : 4.2 + Math.min(2, speedKmh / 120);
       camDist += (want - camDist) * Math.min(1, dt * 3);
       camera.position.copy(target).addScaledVector(fwd, -camDist);
@@ -261,17 +344,6 @@ async function boot() {
     camPrev.copy(camera.position);
 
     weather.update(dt, camera.position, camVel);
-
-    // модель игрока
-    let windLean = 0;
-    if (game.carrier && !game.crouch) windLean = Math.min(0.4, game.carrier.v / 120) * 1;
-    const relSpeed = Math.hypot(game.vel.x, game.vel.z);
-    model.update(dt, {
-      pos: game.p, yaw: game.yaw, speed: game.mode === 'walk' ? relSpeed : 0, crouch: game.crouch,
-      mode: game.mode, air: !game.onGround && game.mode === 'walk', side: game.attach ? game.attach.pt.side : 0,
-      climbT: game.climbT || 0, windLean,
-    });
-    if (game.mode === 'dead') { model.hips.rotation.x += (1.45 - model.hips.rotation.x) * Math.min(1, dt * 4); model.hips.position.y += (0.18 - model.hips.position.y) * Math.min(1, dt * 4); }
 
     // дуга
     if (game.arcFx > 0) {
@@ -321,6 +393,10 @@ async function boot() {
     });
 
     // HUD
+    if (TOUCH) {
+      btnE.classList.toggle('hint', !!game.prompt && game.prompt.startsWith('E'));
+      btnF.classList.toggle('hidden', game.mode !== 'hang');
+    }
     if (state === 'play' || state === 'dead') {
       const k = stationIndexAt(game.p.x);
       const dS = Math.round(Math.abs(game.p.x - k * STATION_SPACING));

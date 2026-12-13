@@ -92,15 +92,17 @@ export class UI {
     $('hpBar').style.width = Math.max(0, g.hp) + '%';
     $('gripBar').style.width = g.grip + '%';
     $('gripBar').classList.toggle('low', g.grip < 25);
-    $('inv').textContent = `Энергетик ×${g.drinks} (Q) · Аптечка ×${g.medkits} (H)`;
+    $('inv').textContent = document.body.classList.contains('touch') ? `Энергетик ×${g.drinks} · Аптечка ×${g.medkits}` : `Энергетик ×${g.drinks} (Q) · Аптечка ×${g.medkits} (H)`;
     $('speed').textContent = Math.round(s.speedKmh);
     $('trainInfo').textContent = s.trainLabel || 'Пешком';
     $('weather').textContent = s.weather;
     $('station').textContent = s.station;
-    $('prompt').textContent = g.prompt;
+    const T = this.touch ??= document.body.classList.contains('touch');
+    const tr = (x) => !T || !x ? x : x.replace(/^E — /, 'Зацеп — ').replace('E — магазин', 'Зацеп — магазин').replace('Пробел', 'Прыжок').replace('F —', 'Наверх —').replace('(F)', '(Наверх)').replace('(C)', '(Присесть)').replace('Q —', 'Энерг. —');
+    $('prompt').textContent = tr(g.prompt);
     $('prompt').classList.toggle('hidden', !g.prompt);
     const w = $('warning');
-    w.textContent = g.warning;
+    w.textContent = tr(g.warning);
     w.classList.toggle('hidden', !g.warning);
     const wire = $('wire');
     if (s.wireDist != null) {
