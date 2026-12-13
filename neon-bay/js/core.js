@@ -30,9 +30,10 @@ export const sr = (a, b) => a + srnd() * (b - a);
 export const spick = (a) => a[Math.floor(srnd() * a.length)];
 
 // ---------- рендер ----------
+export const isTouch = matchMedia('(pointer: coarse)').matches;
 export const canvas = $('c');
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.25 : 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -81,7 +82,7 @@ export function skyFollow() { sky.position.copy(camera.position); }
 scene.add(new THREE.HemisphereLight('#ffd2ea', '#5b3f70', 1.15));
 export const sunLight = new THREE.DirectionalLight('#ffc596', 2.7);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.mapSize.setScalar(isTouch ? 1024 : 2048);
 {
   const c = sunLight.shadow.camera;
   c.left = -75; c.right = 75; c.top = 75; c.bottom = -75; c.near = 1; c.far = 500;

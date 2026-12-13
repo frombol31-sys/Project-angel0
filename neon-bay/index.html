@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Neon Bay</title>
 <meta name="claude:search" content="Neon Bay — браузерная 3D-игра с открытым миром в неоновом тропическом городе на закате. Игрок ходит по улицам, угоняет и водит машины, стреляет из шести видов оружия, уходит от полиции по системе звёзд розыска и выполняет задания: гонки, заказы и угоны. Жанр городской экшен-песочницы с видом от третьего лица, пальмами, пляжем, неоновыми вывесками, мини-картой и радио.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -10,7 +10,7 @@
 <style>
 :root{color-scheme:dark;--pink:#ff4fa3;--cyan:#2fe6ff;--gold:#ffd23f;--ink:#fff}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;overflow:hidden;background:#1c1036;color:var(--ink);font:16px/1.4 "Russo One",system-ui,sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:#1c1036;color:var(--ink);font:16px/1.4 "Russo One",system-ui,sans-serif}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .o{text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 3px 6px rgba(0,0,0,.6)}
 .hidden{display:none!important}
@@ -72,6 +72,45 @@ button:disabled{filter:grayscale(1);cursor:wait}
 .note{margin-top:20px;font-size:13px;color:#b9a6e6}
 #bigmap{position:fixed;inset:0;background:rgba(10,4,24,.88);display:grid;place-items:center}
 #bigmap canvas{max-width:96vw;max-height:92vh}
+#touch,#rotate,#tkeys{display:none}
+body.touch #touch{display:block}
+body.touch #kbkeys{display:none}
+body.touch #tkeys{display:grid}
+#touch{position:fixed;inset:0;touch-action:none}
+#tzone{position:absolute;inset:0}
+.tb{position:absolute;display:grid;place-items:center;width:62px;height:62px;border-radius:50%;background:rgba(20,10,40,.45);
+  border:2px solid rgba(255,255,255,.55);color:#fff;font:12px/1.1 "Russo One",system-ui,sans-serif;text-align:center;touch-action:none;-webkit-tap-highlight-color:transparent}
+.tb.on,.tb.lock{background:rgba(255,79,163,.6);border-color:#fff}
+#bFire{right:22px;bottom:26px;width:96px;height:96px;font-size:15px;border:3px solid var(--pink)}
+#bAim{right:132px;bottom:18px}
+#bJump{right:38px;bottom:136px}
+#bCar{right:128px;bottom:94px;border-color:var(--cyan)}
+#bWpn{right:206px;bottom:30px}
+#bRel{right:208px;bottom:112px;width:50px;height:50px;font-size:10px}
+#tbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
+#tbar .tb{position:static;width:auto;height:40px;padding:0 14px;border-radius:10px}
+#joyBase{position:absolute;left:110px;bottom:auto;top:calc(100% - 110px);width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.45);background:rgba(20,10,40,.25);pointer-events:none;opacity:.55}
+#joyBase.act{opacity:1}
+#joyKnob{position:absolute;left:33px;top:33px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.75)}
+body.touch #minimap{top:10px;left:10px;bottom:auto;width:118px;height:118px}
+body.touch #hint{top:138px;left:10px;max-width:240px;font-size:13px}
+body.touch #radio{top:60px}
+body.touch #speedo{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:96px;text-align:center;font-size:28px}
+body.touch #district{bottom:auto;top:200px;font-size:22px}
+body.touch #sub{bottom:auto;top:62%;font-size:16px}
+body.touch #tr{top:8px;right:10px;gap:3px}
+body.touch #clock{font-size:16px}
+body.touch #money{font-size:22px}
+body.touch #stars{font-size:20px}
+body.touch #wicon{width:80px;height:46px}
+body.touch #wammo{font-size:16px}
+body.touch .bar{width:120px;height:9px}
+body.touch #msg b{font-size:30px}
+body.touch #msg span{font-size:16px}
+body.touch #mtimer{top:130px;font-size:22px}
+#rotate{position:fixed;inset:0;place-items:center;padding:24px;text-align:center;background:#1c1036;color:#fff;font-size:22px;z-index:5}
+@media (orientation:portrait){body.touch #rotate{display:grid}}
 @media (prefers-reduced-motion:reduce){#stars.flash b{animation:none}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
@@ -99,6 +138,18 @@ button:disabled{filter:grayscale(1);cursor:wait}
   <div id="radio" class="o"></div>
   <div id="dmg"></div>
 </div>
+<div id="touch">
+  <div id="tzone"></div>
+  <div id="joyBase"><div id="joyKnob"></div></div>
+  <div id="tbar"><div class="tb" id="bPause">Пауза</div><div class="tb" id="bMap">Карта</div><div class="tb hidden" id="bRadio">Радио</div><div class="tb hidden" id="bHorn">Гудок</div></div>
+  <div class="tb" id="bFire">Огонь</div>
+  <div class="tb" id="bAim">Прицел</div>
+  <div class="tb" id="bJump">Прыжок</div>
+  <div class="tb" id="bCar">Машина</div>
+  <div class="tb" id="bWpn">Оружие</div>
+  <div class="tb" id="bRel">Перезар.</div>
+</div>
+<div id="rotate">Поверни телефон горизонтально</div>
 <div id="dead" class="o hidden">ВЫ ПОГИБЛИ</div>
 <div id="bigmap" class="hidden"><canvas id="bigmapc"></canvas></div>
 
@@ -107,7 +158,7 @@ button:disabled{filter:grayscale(1);cursor:wait}
     <h1>NEON BAY</h1>
     <div class="tag" id="tag">Неон-Бэй · город вечного заката</div>
     <button id="play" disabled>Загрузка…</button>
-    <div class="keys">
+    <div class="keys" id="kbkeys">
       <div><kbd>W A S D</kbd>ходьба и езда</div>
       <div><kbd>Мышь</kbd>камера, ЛКМ — огонь, ПКМ — прицел</div>
       <div><kbd>Shift</kbd>бег</div>
@@ -121,7 +172,15 @@ button:disabled{filter:grayscale(1);cursor:wait}
       <div><kbd>B</kbd>свечение неона вкл/выкл</div>
       <div><kbd>Esc</kbd>пауза</div>
     </div>
-    <div class="note">Розовые столбы света — задания. Оружие, аптечки и бронежилеты лежат на улицах. Нужны клавиатура и мышь.</div>
+    <div class="keys" id="tkeys">
+      <div><kbd>Левый палец</kbd>джойстик: ходьба и езда, до упора — бег</div>
+      <div><kbd>Правый палец</kbd>свайп — поворот камеры</div>
+      <div><kbd>Огонь</kbd>стрельба с автоприцелом</div>
+      <div><kbd>Прицел</kbd>точное прицеливание вкл/выкл</div>
+      <div><kbd>Машина</kbd>сесть, угнать или выйти</div>
+      <div><kbd>Оружие</kbd>следующее оружие</div>
+    </div>
+    <div class="note">Розовые столбы света — задания. Оружие, аптечки и бронежилеты лежат на улицах. Играть можно с клавиатурой и мышью или с телефона в горизонтальной ориентации.</div>
   </div>
 </div>
 

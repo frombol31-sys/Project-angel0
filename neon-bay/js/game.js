@@ -2,7 +2,7 @@
 import {
   THREE, scene, camera, renderer, composer, canvas, rand, randi, pick, clamp, lerp, wrapA, lerpA, $,
   emit, tracer, fireball, updateFX, muzzleLight, keys, mouse, AU, audioInit, sfx, sfxAt, engineSound,
-  musicOn, STATIONS, skyFollow, sunFollow,
+  musicOn, STATIONS, skyFollow, sunFollow, isTouch,
 } from './core.js';
 import {
   N, B, HR, SIZE, LAND, BEACH_X0, districtOf, groundH, resolveCircle, insideSolid, rayWorld, rayAABB,
@@ -599,6 +599,7 @@ function playerFire() {
   if (!a) return;
   if (a.mag <= 0) { if (a.res > 0) startReload(); else { sfx('click'); player.fireCd = 0.3; } return; }
   a.mag--; player.fireCd = w.rate; player.lastShot = time;
+  if (touchMode && !player.inCar) aimAssist();
   camera.getWorldDirection(CAMF);
   const o = camera.position.clone();
   const muzzle = player.inCar ? new THREE.Vector3(player.inCar.x, player.inCar.y + 1.6, player.inCar.z) : player.h.gun.getWorldPosition(new THREE.Vector3()).addScaledVector(CAMF, 0.5);
@@ -850,8 +851,8 @@ function policeCtrl(c, dt) {
 
 function playerCarCtrl() {
   return {
-    th: (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0),
-    st: (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0),
+    th: clamp((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y, -1, 1),
+    st: clamp((keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0) - joy.x, -1, 1),
     hb: !!keys.Space,
   };
 }
@@ -1245,13 +1246,14 @@ function updatePlayer(dt) {
     if (keys.KeyH && c.hornT <= 0) { c.hornT = 0.45; sfx('horn'); for (const p of peds) if (!p.dead && Math.hypot(p.x - c.x, p.z - c.z) < 12 && p.type === 'civ') p.flee(c.x, c.z, 3); }
     return;
   }
-  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-  const s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  const f = clamp((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y, -1, 1);
+  const s = clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x, -1, 1);
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -fz, rz = fx;
   let mx = fx * f + rx * s, mz = fz * f + rz * s;
   const ml = Math.hypot(mx, mz);
   const aiming = (mouse.r || time - player.lastShot < 0.6) && !w.melee;
-  const spd = aiming ? 3.4 : keys.ShiftLeft || keys.ShiftRight ? 8.5 : 4.6;
+  const sprint = keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.92;
+  const spd = (aiming ? 3.4 : sprint ? 8.5 : 4.6) * Math.min(1, ml);
   player.moving = ml > 0;
   if (ml > 0) { mx /= ml; mz /= ml; player.x += mx * spd * dt; player.z += mz * spd * dt; }
   if (aiming || player.punchT > 0) player.heading = lerpA(player.heading, camYaw, Math.min(1, dt * 18));
@@ -1402,8 +1404,8 @@ function updateHUD(dt) {
   // подсказки
   let hint = '';
   if (!player.inCar && !player.dead) {
-    for (const c of cars) if (!c.dead && c.upright() && Math.hypot(c.x - player.x, c.z - player.z) < 4.2) { hint = c.driver === 'ai' ? '<kbd>F</kbd> вытащить водителя и угнать' : '<kbd>F</kbd> сесть в машину'; break; }
-  } else if (player.inCar) hint = '<kbd>F</kbd> выйти  <kbd>Q</kbd> радио  <kbd>H</kbd> гудок';
+    for (const c of cars) if (!c.dead && c.upright() && Math.hypot(c.x - player.x, c.z - player.z) < 4.2) { hint = touchMode ? (c.driver === 'ai' ? 'Кнопка «Машина» — вытащить водителя и угнать' : 'Кнопка «Машина» — сесть') : c.driver === 'ai' ? '<kbd>F</kbd> вытащить водителя и угнать' : '<kbd>F</kbd> сесть в машину'; break; }
+  } else if (player.inCar && !touchMode) hint = '<kbd>F</kbd> выйти  <kbd>Q</kbd> радио  <kbd>H</kbd> гудок';
   if (cache.hint !== hint) { cache.hint = hint; el.hint.innerHTML = hint; el.hint.classList.toggle('show', !!hint); }
   el.speedo.classList.toggle('hidden', !player.inCar);
   if (player.inCar) setText('sp', el.speedo, `${Math.round(Math.abs(player.inCar.sp) * 3.6)} км/ч`);
@@ -1413,13 +1415,14 @@ function updateHUD(dt) {
   el.cross.classList.toggle('hitm', hitMarkT > 0);
   dmgFlash = Math.max(0, dmgFlash - dt * 1.5);
   el.dmg.style.opacity = Math.max(dmgFlash, player.hp < 25 && !player.dead ? 0.35 + Math.sin(time * 6) * 0.15 : 0);
+  updateTouchUI();
   drawMinimap();
 }
 
 // =====================================================================
 // Ввод, пауза, запуск
 // =====================================================================
-let state = 'title', paused = false, lockFailed = false, bigMap = false, bloomOn = true;
+let state = 'title', paused = false, lockFailed = false, bigMap = false, bloomOn = !isTouch;
 const overlay = $('overlay'), playBtn = $('play');
 
 function requestLock() {
@@ -1447,13 +1450,18 @@ document.addEventListener('pointerlockerror', () => { lockFailed = true; if (sta
 
 playBtn.addEventListener('click', () => {
   audioInit();
+  if (touchMode) {
+    lockFailed = true;
+    const de = document.documentElement;
+    try { const r = de.requestFullscreen && de.requestFullscreen({ navigationUI: 'hide' }); if (r && r.then) r.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) { /* без полного экрана */ }
+  }
   if (state === 'title') {
     state = 'play';
     $('hud').classList.remove('hidden');
     overlay.classList.add('hidden');
     drawWeaponIcon();
     showMessage('НЕОН-БЭЙ', 'Город твой. Розовые столбы света — задания');
-    sub('Рядом стоит спорткар — подойди и нажми F', 5);
+    sub(touchMode ? 'Рядом стоит спорткар — подойди и нажми «Машина»' : 'Рядом стоит спорткар — подойди и нажми F', 5);
   } else setPaused(false);
   requestLock();
 });
@@ -1463,8 +1471,7 @@ addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   if (state !== 'play' || e.repeat) return;
   if (e.code === 'KeyM') {
-    bigMap = !bigMap; $('bigmap').classList.toggle('hidden', !bigMap);
-    if (bigMap) drawBigMap();
+    toggleMap();
     return;
   }
   if (bigMap && e.code === 'Escape') { bigMap = false; $('bigmap').classList.add('hidden'); return; }
@@ -1497,6 +1504,115 @@ addEventListener('mousemove', (e) => {
 });
 addEventListener('wheel', (e) => { if (state === 'play' && !paused) cycleWeapon(e.deltaY > 0 ? 1 : -1); }, { passive: true });
 addEventListener('contextmenu', (e) => e.preventDefault());
+
+// =====================================================================
+// Сенсорное управление (телефон, планшет)
+// =====================================================================
+const joy = { x: 0, y: 0 };
+let touchMode = false, joyId = null, joyOX = 0, joyOY = 0, lookId = null, lookX = 0, lookY = 0;
+const jb = $('joyBase'), jk = $('joyKnob');
+function enableTouch() { touchMode = true; document.body.classList.add('touch'); }
+if (isTouch) enableTouch();
+addEventListener('touchstart', () => { if (!touchMode) enableTouch(); }, { passive: true });
+
+function toggleMap() {
+  bigMap = !bigMap; $('bigmap').classList.toggle('hidden', !bigMap);
+  if (bigMap) drawBigMap();
+}
+$('bigmap').addEventListener('click', () => { if (bigMap) toggleMap(); });
+
+// Автоприцел для пальцев: ближайшая цель в конусе перед камерой, враги в приоритете.
+function aimAssist() {
+  let best = null, bs = 0.6;
+  for (const p of peds) {
+    if (p.dead) continue;
+    const dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz);
+    if (d > 32 || d < 0.8) continue;
+    const ang = Math.abs(wrapA(Math.atan2(dx, dz) - camYaw));
+    if (ang > 0.6) continue;
+    const score = ang + (p.state === 'attack' ? 0 : 0.2) + d * 0.004;
+    if (score < bs && hasLOS(player.x, player.z, p.x, p.z)) { bs = score; best = p; }
+  }
+  if (!best) return;
+  const dx = best.x - player.x, dz = best.z - player.z;
+  camYaw = Math.atan2(dx, dz);
+  camPitch = clamp(Math.atan2(best.y + 1.15 - (player.y + 1.55), Math.hypot(dx, dz)), -1.1, 0.75);
+  player.heading = camYaw;
+  updateCamera(0);
+  camera.lookAt(best.x, best.y + 1.15, best.z);
+  camera.updateMatrixWorld();
+}
+
+const tzone = $('tzone');
+tzone.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (t.clientX < innerWidth * 0.42 && joyId === null) {
+      joyId = t.identifier; joyOX = t.clientX; joyOY = t.clientY;
+      jb.style.left = joyOX + 'px'; jb.style.top = joyOY + 'px'; jb.classList.add('act');
+    } else if (lookId === null) { lookId = t.identifier; lookX = t.clientX; lookY = t.clientY; }
+  }
+}, { passive: false });
+tzone.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyId) {
+      let dx = t.clientX - joyOX, dy = t.clientY - joyOY;
+      const d = Math.hypot(dx, dy), R = 55;
+      if (d > R) { dx *= R / d; dy *= R / d; }
+      jk.style.transform = `translate(${dx}px,${dy}px)`;
+      if (d / R < 0.12) { joy.x = 0; joy.y = 0; } else { joy.x = dx / R; joy.y = -dy / R; }
+    } else if (t.identifier === lookId) {
+      if (state === 'play' && !paused && !bigMap) {
+        camYaw -= (t.clientX - lookX) * 0.006;
+        camPitch = clamp(camPitch - (t.clientY - lookY) * 0.004, -1.1, 0.75);
+        lookIdle = 0;
+      }
+      lookX = t.clientX; lookY = t.clientY;
+    }
+  }
+}, { passive: false });
+const touchEnd = (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyId) {
+      joyId = null; joy.x = 0; joy.y = 0;
+      jk.style.transform = ''; jb.classList.remove('act'); jb.style.left = ''; jb.style.top = '';
+    }
+    if (t.identifier === lookId) lookId = null;
+  }
+};
+tzone.addEventListener('touchend', touchEnd);
+tzone.addEventListener('touchcancel', touchEnd);
+
+function tbtn(id, down, up) {
+  const b = $(id);
+  b.addEventListener('touchstart', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (state !== 'play' || paused) return;
+    b.classList.add('on'); if (down) down();
+  }, { passive: false });
+  const off = (e) => { e.preventDefault(); b.classList.remove('on'); if (up) up(); };
+  b.addEventListener('touchend', off);
+  b.addEventListener('touchcancel', off);
+}
+tbtn('bFire', () => { mouse.l = true; mouse.lPressed = true; }, () => { mouse.l = false; });
+tbtn('bAim', () => { mouse.r = !mouse.r; $('bAim').classList.toggle('lock', mouse.r); });
+tbtn('bJump', () => { keys.Space = true; }, () => { keys.Space = false; });
+tbtn('bCar', tryEnterExit);
+tbtn('bWpn', () => cycleWeapon(1));
+tbtn('bRel', startReload);
+tbtn('bHorn', () => { keys.KeyH = true; }, () => { keys.KeyH = false; });
+tbtn('bRadio', nextStation);
+tbtn('bMap', toggleMap);
+tbtn('bPause', () => setPaused(true));
+
+function updateTouchUI() {
+  if (!touchMode) return;
+  setText('bj', $('bJump'), player.inCar ? 'Ручник' : 'Прыжок');
+  setText('bc', $('bCar'), player.inCar ? 'Выйти' : 'Машина');
+  const inCar = !!player.inCar;
+  if (cache.tic !== inCar) { cache.tic = inCar; $('bHorn').classList.toggle('hidden', !inCar); $('bRadio').classList.toggle('hidden', !inCar); }
+}
 
 // =====================================================================
 // Старт мира и главный цикл
