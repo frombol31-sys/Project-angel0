@@ -4,6 +4,8 @@ import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '../vendor/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from '../vendor/jsm/postprocessing/ShaderPass.js';
+import { GTAOPass } from '../vendor/jsm/postprocessing/GTAOPass.js';
 
 export { THREE };
 
@@ -32,74 +34,360 @@ export const spick = (a) => a[Math.floor(srnd() * a.length)];
 // ---------- рендер ----------
 export const isTouch = matchMedia('(pointer: coarse)').matches;
 export const canvas = $('c');
-export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.25 : 1.5));
+export const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.0;
 
 export const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(new THREE.Color('#ee9a8e'), 150, 600);
+scene.fog = new THREE.Fog(new THREE.Color('#ee9a8e'), 150, 620);
 export const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.1, 1600);
 
-export const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-export const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.6, 0.5, 0.92);
+const rtMain = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
+export const composer = new EffectComposer(renderer, rtMain);
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+gtao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.5, thickness: 2.5, scale: 1.4, samples: 12 });
+gtao.blendIntensity = 0.85;
+gtao.enabled = false;
+composer.addPass(gtao);
+export const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.55, 0.55, 0.9);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
-// ---------- небо ----------
-export const SUN_DIR = new THREE.Vector3(0.85, 0.14, -0.32).normalize();
-const sky = new THREE.Mesh(
-  new THREE.SphereGeometry(1200, 32, 16),
-  new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: {
-      top: { value: new THREE.Color('#25174f') },
-      mid: { value: new THREE.Color('#e2508e') },
-      hor: { value: new THREE.Color('#ffae66') },
-      sun: { value: SUN_DIR },
-    },
-    vertexShader: `varying vec3 vP; void main(){ vP=normalize(position); vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position=p.xyww; }`,
-    fragmentShader: `uniform vec3 top,mid,hor,sun; varying vec3 vP;
-      void main(){ float h=vP.y;
-        vec3 c = h>0. ? mix(mix(hor,mid,smoothstep(0.,0.2,h)),top,smoothstep(0.16,0.65,h)) : mix(hor,mid*0.5,smoothstep(0.,-0.25,h));
-        float s=max(dot(vP,normalize(sun)),0.);
-        c += vec3(1.,.78,.45)*pow(s,900.)*8. + vec3(1.,.45,.3)*pow(s,10.)*.55;
-        float band = smoothstep(0.02,0.0,abs(h-0.06-0.02*sin(vP.x*9.+vP.z*5.)));
-        c = mix(c, c*vec3(1.1,0.8,0.95), band*0.4);
-        gl_FragColor=vec4(c,1.); }`,
-  })
-);
-sky.frustumCulled = false;
-sky.renderOrder = -1;
+// финальный проход: цветокоррекция, хроматическая аберрация, блик солнца, размытие на скорости, виньетка, зерно
+export const post = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null }, uTime: { value: 0 }, uSpeed: { value: 0 }, uAspect: { value: 1 },
+    uSunPos: { value: new THREE.Vector2(0.5, 0.5) }, uSunVis: { value: 0 }, uSunCol: { value: new THREE.Color(1, 0.8, 0.6) },
+    uSat: { value: 1.12 }, uContrast: { value: 1.06 }, uGrain: { value: 0.035 }, uVig: { value: 0.55 }, uCA: { value: 0.0025 },
+    uFlash: { value: 0 },
+  },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime,uSpeed,uAspect,uSunVis,uSat,uContrast,uGrain,uVig,uCA,uFlash;
+    uniform vec2 uSunPos; uniform vec3 uSunCol; varying vec2 vUv;
+    void main(){
+      vec2 uv=vUv, dc=uv-.5; float r2=dot(dc,dc);
+      float ca=uCA*(r2*3.+.15)+uSpeed*.003;
+      vec3 col=vec3(0.);
+      if(uSpeed>.02){
+        for(int i=0;i<6;i++){ float k=float(i)/6.*uSpeed*.04; vec2 o=uv-dc*k;
+          col.r+=texture2D(tDiffuse,o-dc*ca).r; col.g+=texture2D(tDiffuse,o).g; col.b+=texture2D(tDiffuse,o+dc*ca).b; }
+        col/=6.;
+      } else { col.r=texture2D(tDiffuse,uv-dc*ca).r; col.g=texture2D(tDiffuse,uv).g; col.b=texture2D(tDiffuse,uv+dc*ca).b; }
+      if(uSunVis>.001){
+        vec2 a=vec2(uAspect,1.); vec2 sp=uSunPos; float d=length((uv-sp)*a);
+        col+=uSunCol*uSunVis*(.22*exp(-d*7.)+.05*exp(-d*1.6));
+        col+=uSunCol*uSunVis*.12*exp(-abs(uv.y-sp.y)*140.)*exp(-abs(uv.x-sp.x)*2.5);
+        vec2 ax=vec2(.5)-sp;
+        for(int i=1;i<6;i++){ float fi=float(i); vec2 gp=sp+ax*fi*.48; float gd=length((uv-gp)*a); float rr=.015+.022*mod(fi*1.7,3.);
+          col+=uSunCol*uSunVis*.05*smoothstep(rr,rr*.6,gd)*vec3(.6+.1*fi,.8,1.-.1*fi); }
+      }
+      float l=dot(col,vec3(.299,.587,.114)); col=mix(vec3(l),col,uSat); col=(col-.5)*uContrast+.5;
+      col=mix(col,col*vec3(1.04,1.,.96),.5);
+      float v=smoothstep(.95,.3,length(dc*vec2(uAspect*.75,1.))); col*=mix(1.,v,uVig);
+      col+=uFlash*vec3(.85,.9,1.);
+      float n=fract(sin(dot(uv*vec2(12.9898,78.233)+fract(uTime)*7.,vec2(12.9898,78.233)))*43758.5453);
+      col+=(n-.5)*uGrain;
+      gl_FragColor=vec4(max(col,0.),1.);
+    }`,
+});
+composer.addPass(post);
+
+// ---------- качество графики ----------
+export const QUALITY = {
+  low: { name: 'Низкое', pr: 0.8, shadow: 0, bloom: false, msaa: 0, ao: false, rain: 700, far: 420, peds: 28, cars: 16 },
+  medium: { name: 'Среднее', pr: 1, shadow: 1024, bloom: true, msaa: 0, ao: false, rain: 1500, far: 560, peds: 36, cars: 22 },
+  high: { name: 'Высокое', pr: 1.5, shadow: 2048, bloom: true, msaa: 4, ao: false, rain: 2800, far: 650, peds: 44, cars: 26 },
+  ultra: { name: 'Ультра', pr: 2, shadow: 4096, bloom: true, msaa: 4, ao: true, rain: 4000, far: 720, peds: 52, cars: 30 },
+};
+export let Q = QUALITY.high;
+export function applyQuality(key) {
+  Q = QUALITY[key] || QUALITY.high;
+  Q.key = key;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pr));
+  const hadShadow = renderer.shadowMap.enabled;
+  renderer.shadowMap.enabled = Q.shadow > 0;
+  sunLight.castShadow = Q.shadow > 0;
+  if (Q.shadow) {
+    if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+    sunLight.shadow.mapSize.setScalar(Q.shadow);
+  }
+  if (hadShadow !== renderer.shadowMap.enabled) scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
+  bloom.enabled = Q.bloom;
+  gtao.enabled = Q.ao;
+  for (const rt of [composer.renderTarget1, composer.renderTarget2]) { if (rt.samples !== Q.msaa) { rt.samples = Q.msaa; rt.dispose(); } }
+  setRainCount(Q.rain);
+  onResize();
+}
+
+// ---------- небо, время суток, погода ----------
+export const env = { hour: 18, auto: true, fixed: null, night: 0, day: 1, rain: 0, rainTarget: 0, wet: 0, weather: 'auto', weatherT: 200, flash: 0, sunDir: new THREE.Vector3(), sunUp: 0 };
+export const nightHooks = []; // (night, wet, day) => void, регистрируются мирами
+
+const K = [ // час, верх, середина, горизонт, туман, солнце(цвет), яркость солнца, небесный свет, экспозиция
+  [0, '#03060f', '#0a1330', '#1a2350', '#121833', '#7f9bff', 0.35, 0.38, 1.05],
+  [4.8, '#070c24', '#2a2a64', '#7a4f80', '#2a2448', '#9fb0ff', 0.3, 0.45, 1.05],
+  [6.2, '#2d3f8f', '#e5809e', '#ffbd7a', '#e3a08e', '#ffb27a', 1.6, 0.8, 1.0],
+  [8.5, '#2b78dc', '#7fbdf5', '#d6ecff', '#bcd6ec', '#fff1dc', 3.0, 1.15, 0.95],
+  [15.5, '#2672d8', '#7cb9f2', '#d8eaff', '#bdd6eb', '#fff0d8', 3.0, 1.15, 0.95],
+  [17.6, '#3a2a78', '#e2508e', '#ffae66', '#ee9a8e', '#ffb07a', 2.6, 1.0, 1.0],
+  [19.0, '#160f3c', '#6a2a72', '#e0607a', '#6b3a62', '#ff8060', 0.9, 0.7, 1.05],
+  [20.6, '#050818', '#0c1436', '#1e2754', '#141a36', '#7f9bff', 0.35, 0.4, 1.05],
+  [24, '#03060f', '#0a1330', '#1a2350', '#121833', '#7f9bff', 0.35, 0.38, 1.05],
+].map((k) => [k[0], ...k.slice(1, 6).map((c) => new THREE.Color(c)), k[6], k[7], k[8]]);
+
+const skyUniforms = {
+  top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, hor: { value: new THREE.Color() },
+  sunDir: { value: new THREE.Vector3() }, moonDir: { value: new THREE.Vector3() }, sunCol: { value: new THREE.Color() },
+  night: { value: 0 }, time: { value: 0 }, cloudAmt: { value: 0 }, cloudCol: { value: new THREE.Color() }, flash: { value: 0 },
+};
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
+  vertexShader: `varying vec3 vP; void main(){ vP=position; vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position=p.xyww; }`,
+  fragmentShader: `uniform vec3 top,mid,hor,sunDir,moonDir,sunCol,cloudCol; uniform float night,time,cloudAmt,flash; varying vec3 vP;
+    float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+    float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
+    float fbm(vec2 p){ float v=0.,a=.5; for(int i=0;i<5;i++){ v+=a*n2(p); p=p*2.03+vec2(1.7,9.2); a*=.5; } return v; }
+    float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+    void main(){
+      vec3 d=normalize(vP); float h=d.y;
+      vec3 c = h>0. ? mix(mix(hor,mid,smoothstep(0.,.22,h)),top,smoothstep(.15,.7,h)) : mix(hor,mid*.45,smoothstep(0.,-.25,h));
+      float s=max(dot(d,sunDir),0.);
+      float sunUp=smoothstep(-.08,.02,sunDir.y);
+      c+=sunCol*(pow(s,1400.)*14.+pow(s,14.)*.35+pow(s,3.)*.08)*sunUp*(1.-cloudAmt*.8);
+      if(h>0.){
+        vec3 q=floor(d*320.); float st=step(.9978,h3(q))*(.5+.5*sin(time*3.+h3(q+1.)*40.));
+        c+=vec3(st)*night*1.6*smoothstep(0.,.25,h)*(1.-cloudAmt);
+      }
+      float m=dot(d,moonDir);
+      c+=vec3(1.,1.,1.08)*smoothstep(.99955,.9997,m)*night*3.+vec3(.25,.3,.5)*pow(max(m,0.),80.)*night*.6;
+      if(h>-.02){
+        vec2 uv=d.xz/(h+.1)*.8+vec2(time*.003,time*.0012);
+        float n=fbm(uv*1.3);
+        float cov=mix(.58,.12,cloudAmt);
+        float cl=smoothstep(cov,cov+.28,n)*smoothstep(-.02,.14,h);
+        vec3 cc=mix(cloudCol,cloudCol*.55,smoothstep(cov+.1,cov+.55,n));
+        cc+=sunCol*pow(s,5.)*.7*sunUp*(1.-cloudAmt);
+        c=mix(c,cc,cl*.92);
+      }
+      c+=flash*vec3(.8,.85,1.)*smoothstep(-.1,.3,h);
+      gl_FragColor=vec4(c,1.);
+    }`,
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 48, 24), skyMat);
+sky.frustumCulled = false; sky.renderOrder = -1;
 scene.add(sky);
 export function skyFollow() { sky.position.copy(camera.position); }
 
+// отражения окружения (PMREM из неба)
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envScene = new THREE.Scene();
+envScene.add(new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat));
+let envRT = null, envHour = -99, envRain = -1;
+function refreshEnv() {
+  const old = envRT;
+  envRT = pmrem.fromScene(envScene, 0, 0.1, 1000);
+  scene.environment = envRT.texture;
+  if (old) old.dispose();
+  envHour = env.hour; envRain = env.rain;
+}
+
 // ---------- свет ----------
-scene.add(new THREE.HemisphereLight('#ffd2ea', '#5b3f70', 1.15));
+const hemi = new THREE.HemisphereLight('#ffd2ea', '#5b3f70', 1.1);
+scene.add(hemi);
 export const sunLight = new THREE.DirectionalLight('#ffc596', 2.7);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.setScalar(isTouch ? 1024 : 2048);
+sunLight.shadow.mapSize.set(2048, 2048);
 {
   const c = sunLight.shadow.camera;
-  c.left = -75; c.right = 75; c.top = 75; c.bottom = -75; c.near = 1; c.far = 500;
+  c.left = -80; c.right = 80; c.top = 80; c.bottom = -80; c.near = 1; c.far = 520;
 }
 sunLight.shadow.bias = -0.0004;
 sunLight.shadow.normalBias = 0.06;
 scene.add(sunLight, sunLight.target);
-const LIGHT_DIR = new THREE.Vector3(0.7, 0.62, -0.35).normalize();
+const lightDir = new THREE.Vector3();
 export function sunFollow(x, z) {
   const sx = Math.round(x / 2) * 2, sz = Math.round(z / 2) * 2;
-  sunLight.position.set(sx + LIGHT_DIR.x * 220, LIGHT_DIR.y * 220, sz + LIGHT_DIR.z * 220);
+  sunLight.position.set(sx + lightDir.x * 240, lightDir.y * 240, sz + lightDir.z * 240);
   sunLight.target.position.set(sx, 0, sz);
 }
 
 export const muzzleLight = new THREE.PointLight('#ffcf7a', 0, 14, 2);
 export const boomLight = new THREE.PointLight('#ff8a3a', 0, 60, 1.6);
 scene.add(muzzleLight, boomLight);
+
+// ---------- вода ----------
+const waterU = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+  time: { value: 0 }, sunDir: { value: new THREE.Vector3() }, sunCol: { value: new THREE.Color() },
+  skyCol: { value: new THREE.Color() }, horCol: { value: new THREE.Color() }, night: { value: 0 }, rain: { value: 0 },
+}]);
+export const waterMat = new THREE.ShaderMaterial({
+  uniforms: waterU, fog: true,
+  vertexShader: `varying vec3 vW;
+    #include <fog_pars_vertex>
+    void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vec4 mvPosition=viewMatrix*w; gl_Position=projectionMatrix*mvPosition;
+    #include <fog_vertex>
+    }`,
+  fragmentShader: `uniform float time,night,rain; uniform vec3 sunDir,sunCol,skyCol,horCol; varying vec3 vW;
+    #include <fog_pars_fragment>
+    vec2 wv(vec2 p,vec2 d,float f,float s,float a){ return d*f*a*cos(dot(d,p)*f+time*s); }
+    float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+    float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
+    void main(){
+      vec2 p=vW.xz; vec2 g=vec2(0.);
+      g+=wv(p,normalize(vec2(1.,.35)),.11,1.0,.45);
+      g+=wv(p,normalize(vec2(-.4,1.)),.17,1.3,.3);
+      g+=wv(p,normalize(vec2(.8,-.6)),.31,1.9,.16);
+      g+=wv(p,normalize(vec2(-.9,-.3)),.53,2.6,.09);
+      g+=wv(p,normalize(vec2(.2,.98)),.97,3.4,.05);
+      vec2 q=p*.9+time*.4; g+=(vec2(n2(q),n2(q+5.2))-.5)*.25;
+      g+=(vec2(n2(p*3.+time*2.),n2(p*3.-time*2.))-.5)*rain*.5;
+      vec3 n=normalize(vec3(-g.x,1.,-g.y));
+      vec3 V=normalize(cameraPosition-vW);
+      float fres=.03+.97*pow(1.-max(dot(n,V),0.),5.);
+      vec3 R=reflect(-V,n); R.y=abs(R.y);
+      vec3 skyc=mix(horCol,skyCol,smoothstep(0.,.45,R.y));
+      vec3 deep=mix(vec3(.01,.16,.22),vec3(.005,.02,.05),night);
+      vec3 shallow=mix(vec3(.03,.45,.5),vec3(.01,.05,.09),night);
+      vec3 base=mix(shallow,deep,smoothstep(0.,1.,pow(1.-abs(V.y),2.)));
+      vec3 c=mix(base,skyc,fres);
+      float sp=pow(max(dot(R,sunDir),0.),350.)*9.+pow(max(dot(R,sunDir),0.),40.)*.25;
+      c+=sunCol*sp*smoothstep(-.05,.05,sunDir.y);
+      float foam=smoothstep(.62,.9,n2(p*.35+time*.2)*n2(p*.8-time*.1)*2.2)*.08;
+      c+=foam;
+      gl_FragColor=vec4(c,1.);
+      #include <fog_fragment>
+    }`,
+});
+
+// ---------- дождь ----------
+const RAIN_MAX = 4000;
+const rainPos = new Float32Array(RAIN_MAX * 6), rainSeed = new Float32Array(RAIN_MAX * 3);
+for (let i = 0; i < RAIN_MAX; i++) { rainSeed[i * 3] = Math.random() * 70 - 35; rainSeed[i * 3 + 1] = Math.random() * 40; rainSeed[i * 3 + 2] = Math.random() * 70 - 35; }
+const rainGeo = new THREE.BufferGeometry();
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3).setUsage(THREE.DynamicDrawUsage));
+const rainMat = new THREE.LineBasicMaterial({ color: '#b8c8e8', transparent: true, opacity: 0, depthWrite: false });
+const rainLines = new THREE.LineSegments(rainGeo, rainMat);
+rainLines.frustumCulled = false;
+scene.add(rainLines);
+let rainCount = 2800;
+function setRainCount(n) { rainCount = n; rainGeo.setDrawRange(0, n * 2); }
+function updateRain(dt) {
+  rainLines.visible = env.rain > 0.02;
+  if (!rainLines.visible) return;
+  rainMat.opacity = env.rain * 0.38;
+  const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, t = performance.now() / 1000;
+  for (let i = 0; i < rainCount; i++) {
+    const sx = rainSeed[i * 3], sz = rainSeed[i * 3 + 2];
+    const y = 40 - ((rainSeed[i * 3 + 1] + t * 26) % 40);
+    const x = cx + sx, z = cz + sz;
+    const wx = x + (40 - y) * 0.08;
+    const o = i * 6;
+    rainPos[o] = wx; rainPos[o + 1] = cy - 12 + y; rainPos[o + 2] = z;
+    rainPos[o + 3] = wx - 0.05; rainPos[o + 4] = cy - 12 + y - 0.9; rainPos[o + 5] = z;
+  }
+  rainGeo.attributes.position.needsUpdate = true;
+}
+
+// ---------- обновление окружения ----------
+const tmpC = new THREE.Color();
+function keyAt(h) {
+  let i = 0; while (i < K.length - 2 && K[i + 1][0] <= h) i++;
+  const a = K[i], b = K[i + 1], t = clamp((h - a[0]) / (b[0] - a[0]), 0, 1);
+  return { a, b, t };
+}
+const lc = (i, { a, b, t }, out) => out.copy(a[i]).lerp(b[i], t);
+const ln = (i, { a, b, t }) => lerp(a[i], b[i], t);
+const sunScreen = new THREE.Vector3();
+let lightningT = 5;
+export function setHour(h) { env.hour = ((h % 24) + 24) % 24; }
+export function updateEnvironment(dt, gameDt, occluded) {
+  // часы: сутки за 24 минуты
+  if (env.fixed == null) env.hour = (env.hour + gameDt / 60) % 24; else env.hour = env.fixed;
+  // погода
+  if (env.weather === 'auto') {
+    env.weatherT -= gameDt;
+    if (env.weatherT <= 0) { env.rainTarget = env.rainTarget > 0 ? 0 : 1; env.weatherT = env.rainTarget ? rand(70, 140) : rand(160, 320); }
+  } else env.rainTarget = env.weather === 'rain' ? 1 : 0;
+  env.rain = lerp(env.rain, env.rainTarget, Math.min(1, dt * 0.25));
+  if (Math.abs(env.rain - env.rainTarget) < 0.01) env.rain = env.rainTarget;
+  env.wet = clamp(env.wet + (env.rain > 0.3 ? dt * 0.08 : -dt * 0.02), 0, 1);
+
+  const h = env.hour, k = keyAt(h);
+  const el = Math.sin(((h - 6) / 12) * Math.PI);
+  const az = ((h - 6) / 12) * Math.PI;
+  env.sunDir.set(Math.cos(az) * 0.85, el * 0.75 + 0.02, -0.35 - Math.sin(az) * 0.2).normalize();
+  env.sunUp = clamp((env.sunDir.y + 0.05) / 0.25, 0, 1);
+  const moonDir = new THREE.Vector3(-env.sunDir.x, Math.max(0.25, -env.sunDir.y), -env.sunDir.z * 0.5).normalize();
+  env.night = clamp(1 - (el + 0.12) / 0.32, 0, 1);
+  env.day = 1 - env.night;
+  const rain = env.rain;
+
+  lc(1, k, skyUniforms.top.value); lc(2, k, skyUniforms.mid.value); lc(3, k, skyUniforms.hor.value);
+  const grey = tmpC.set(env.night > 0.5 ? '#151a26' : '#7c8494');
+  for (const u of [skyUniforms.top.value, skyUniforms.mid.value, skyUniforms.hor.value]) u.lerp(grey, rain * 0.75);
+  lc(5, k, skyUniforms.sunCol.value);
+  skyUniforms.sunDir.value.copy(env.sunDir);
+  skyUniforms.moonDir.value.copy(moonDir);
+  skyUniforms.night.value = env.night;
+  skyUniforms.time.value += gameDt;
+  skyUniforms.cloudAmt.value = rain;
+  skyUniforms.cloudCol.value.copy(skyUniforms.hor.value).lerp(tmpC.set('#ffffff'), 0.35 * env.day).multiplyScalar(lerp(1, 0.55, rain));
+  skyUniforms.flash.value = env.flash;
+
+  lc(4, k, scene.fog.color); scene.fog.color.lerp(grey, rain * 0.6);
+  scene.fog.near = lerp(150, 40, rain); scene.fog.far = lerp(Q.far, Q.far * 0.55, rain);
+  const sunI = ln(6, k) * (1 - rain * 0.7);
+  if (env.sunDir.y > -0.02) lightDir.copy(env.sunDir); else lightDir.copy(moonDir);
+  if (lightDir.y < 0.2) lightDir.y = 0.2;
+  lightDir.normalize();
+  lc(5, k, sunLight.color); sunLight.intensity = sunI;
+  hemi.intensity = ln(7, k) * (1 - rain * 0.3) + env.flash * 3;
+  hemi.color.copy(skyUniforms.mid.value).lerp(tmpC.set('#ffffff'), 0.4);
+  hemi.groundColor.copy(skyUniforms.hor.value).multiplyScalar(0.35);
+  renderer.toneMappingExposure = ln(8, k);
+  scene.environmentIntensity = lerp(1, 0.45, env.night) * (1 - rain * 0.2) + env.wet * 0.2;
+  bloom.strength = lerp(0.45, 0.6, env.night) + rain * 0.05;
+  bloom.threshold = lerp(0.95, 0.88, env.night);
+
+  // вода
+  waterU.time.value += gameDt; waterU.sunDir.value.copy(env.sunDir); waterU.sunCol.value.copy(skyUniforms.sunCol.value).multiplyScalar(env.sunUp * (1 - rain));
+  waterU.skyCol.value.copy(skyUniforms.top.value); waterU.horCol.value.copy(skyUniforms.hor.value);
+  waterU.night.value = env.night; waterU.rain.value = rain;
+
+  // молнии
+  if (rain > 0.7) {
+    lightningT -= dt;
+    if (lightningT <= 0) { lightningT = rand(6, 16); env.flash = 1; setTimeout(() => thunder(), rand(400, 1600)); }
+  }
+  env.flash = Math.max(0, env.flash - dt * 4);
+  post.uniforms.uFlash.value = env.flash * 0.25;
+
+  for (const f of nightHooks) f(env.night, env.wet, env.day);
+
+  if (Math.abs(env.hour - envHour) > 0.12 || Math.abs(env.rain - envRain) > 0.08) refreshEnv();
+
+  // блик солнца на экране
+  sunScreen.copy(camera.position).addScaledVector(env.sunDir, 500).project(camera);
+  const onScreen = sunScreen.z < 1 && Math.abs(sunScreen.x) < 1.2 && Math.abs(sunScreen.y) < 1.2;
+  const vis = onScreen && !occluded ? env.sunUp * (1 - rain) * clamp(1.3 - Math.hypot(sunScreen.x, sunScreen.y) * 0.5, 0, 1) : 0;
+  post.uniforms.uSunVis.value = lerp(post.uniforms.uSunVis.value, vis, Math.min(1, dt * 10));
+  post.uniforms.uSunPos.value.set(sunScreen.x * 0.5 + 0.5, sunScreen.y * 0.5 + 0.5);
+  post.uniforms.uSunCol.value.copy(skyUniforms.sunCol.value);
+  post.uniforms.uTime.value += dt;
+
+  updateRain(dt);
+  rainAmbience(rain);
+}
+
+export function renderFrame() {
+  composer.render();
+}
 
 // ---------- частицы ----------
 const PCAP = 3000;
@@ -211,7 +499,9 @@ export function onResize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  composer.setPixelRatio(renderer.getPixelRatio());
   composer.setSize(innerWidth, innerHeight);
+  post.uniforms.uAspect.value = innerWidth / innerHeight;
   pMat.uniforms.uScale.value = (innerHeight * renderer.getPixelRatio()) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
 }
 addEventListener('resize', onResize);
@@ -276,9 +566,38 @@ export const SND = {
   horn: (v) => { tone(415, 0.42, 'square', 0.16 * v); tone(523, 0.42, 'square', 0.12 * v); },
   hurt: () => tone(220, 0.14, 'sawtooth', 0.15, 0, 110),
   reload: () => { tone(500, 0.04, 'square', 0.1); tone(350, 0.05, 'square', 0.1, 0.25); },
+  nitro: (v) => { noiseHit(0.8 * v, 0.6, 1800, 'bandpass', 0.6); tone(90, 0.5, 'sawtooth', 0.15 * v, 0, 220); },
+  stunt: () => [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, 'square', 0.12, i * 0.07)),
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 'triangle', 0.25, i * 0.11)),
   fail: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.3, 'sawtooth', 0.12, i * 0.14)),
 };
+let rainSrc = null, rainGain = null;
+function rainAmbience(v) {
+  if (!AU.ctx) return;
+  if (!rainSrc) {
+    rainSrc = AU.ctx.createBufferSource(); rainSrc.buffer = AU.noise; rainSrc.loop = true;
+    const f = AU.ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 900;
+    rainGain = AU.ctx.createGain(); rainGain.gain.value = 0;
+    rainSrc.connect(f).connect(rainGain).connect(AU.sfx); rainSrc.start();
+  }
+  rainGain.gain.setTargetAtTime(v * 0.13, AU.ctx.currentTime, 0.5);
+}
+function thunder() { if (AU.ctx) { noiseHit(1.4, 2.6, 160); tone(45, 2, 'sine', 0.6, 0.05, 30); } }
+let heliSrc = null, heliGain = null, heliLfo = null;
+export function heliSound(v) {
+  if (!AU.ctx) return;
+  if (!heliSrc) {
+    const C = AU.ctx;
+    heliSrc = C.createBufferSource(); heliSrc.buffer = AU.noise; heliSrc.loop = true;
+    const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380;
+    heliGain = C.createGain(); heliGain.gain.value = 0;
+    const am = C.createGain(); am.gain.value = 0.5;
+    heliLfo = C.createOscillator(); heliLfo.frequency.value = 13; const lg = C.createGain(); lg.gain.value = 0.5;
+    heliLfo.connect(lg).connect(am.gain); heliLfo.start();
+    heliSrc.connect(f).connect(am).connect(heliGain).connect(AU.sfx); heliSrc.start();
+  }
+  heliGain.gain.setTargetAtTime(v * 0.9, AU.ctx.currentTime, 0.2);
+}
 export function sfxAt(name, x, z, mul = 1) {
   if (!AU.ctx) return;
   const d = Math.hypot(x - AU.listener.x, z - AU.listener.z);

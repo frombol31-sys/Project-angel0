@@ -24,6 +24,15 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .bar{width:170px;height:12px;border:2px solid #000;background:rgba(0,0,0,.45);border-radius:3px;overflow:hidden}
 .bar i{display:block;height:100%;background:linear-gradient(#ff7bb8,#e0246f);transition:width .2s}
 #arw i{background:linear-gradient(#8fe9ff,#1a9fd6)}
+#nosw i{background:linear-gradient(#ffe36b,#ff7a1a)}
+#settings{display:grid;gap:10px;margin:22px auto 0;width:min(760px,100%)}
+.srow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:center}
+.srow span{min-width:76px;text-align:right;margin-right:6px;color:#e8dcff;font-size:15px}
+#settings button{font-size:14px;padding:8px 14px;min-height:40px;border-radius:9px;color:#fff;background:rgba(255,255,255,.1);box-shadow:none;border:2px solid rgba(255,255,255,.25)}
+#settings button.sel{background:var(--pink);border-color:#fff}
+#settings .reset{justify-self:center;background:transparent;border-color:rgba(255,255,255,.2);color:#b9a6e6}
+#bNos{right:206px;bottom:112px;border-color:var(--gold)}
+body.touch #tr .bar#nosw{width:120px}
 #money{font-size:34px;color:#7dff9a;letter-spacing:1px}
 #stars{font-size:30px;letter-spacing:2px;color:rgba(255,255,255,.18)}
 #stars b{color:var(--gold);font-weight:400}
@@ -124,6 +133,7 @@ body.touch #mtimer{top:130px;font-size:22px}
     <div id="wbox"><div><div id="wname" class="o">Пистолет</div><div id="wammo" class="o"></div></div><canvas id="wicon" width="110" height="64"></canvas></div>
     <div class="bar" id="hpw"><i id="hpbar" style="width:100%"></i></div>
     <div class="bar" id="arw"><i id="arbar" style="width:0"></i></div>
+    <div class="bar hidden" id="nosw"><i id="nosbar" style="width:100%"></i></div>
     <div id="money" class="o">$00000000</div>
     <div id="stars" class="o"></div>
   </div>
@@ -142,6 +152,7 @@ body.touch #mtimer{top:130px;font-size:22px}
   <div id="tzone"></div>
   <div id="joyBase"><div id="joyKnob"></div></div>
   <div id="tbar"><div class="tb" id="bPause">Пауза</div><div class="tb" id="bMap">Карта</div><div class="tb hidden" id="bRadio">Радио</div><div class="tb hidden" id="bHorn">Гудок</div></div>
+  <div class="tb hidden" id="bNos">Нитро</div>
   <div class="tb" id="bFire">Огонь</div>
   <div class="tb" id="bAim">Прицел</div>
   <div class="tb" id="bJump">Прыжок</div>
@@ -158,6 +169,7 @@ body.touch #mtimer{top:130px;font-size:22px}
     <h1>NEON BAY</h1>
     <div class="tag" id="tag">Неон-Бэй · город вечного заката</div>
     <button id="play" disabled>Загрузка…</button>
+    <div id="settings"></div>
     <div class="keys" id="kbkeys">
       <div><kbd>W A S D</kbd>ходьба и езда</div>
       <div><kbd>Мышь</kbd>камера, ЛКМ — огонь, ПКМ — прицел</div>
@@ -168,6 +180,7 @@ body.touch #mtimer{top:130px;font-size:22px}
       <div><kbd>R</kbd>перезарядка</div>
       <div><kbd>Q</kbd>сменить радиостанцию</div>
       <div><kbd>H</kbd>гудок</div>
+      <div><kbd>N, Shift</kbd>нитро в машине</div>
       <div><kbd>M</kbd>карта города</div>
       <div><kbd>B</kbd>свечение неона вкл/выкл</div>
       <div><kbd>Esc</kbd>пауза</div>
@@ -180,7 +193,7 @@ body.touch #mtimer{top:130px;font-size:22px}
       <div><kbd>Машина</kbd>сесть, угнать или выйти</div>
       <div><kbd>Оружие</kbd>следующее оружие</div>
     </div>
-    <div class="note">Розовые столбы света — задания. Оружие, аптечки и бронежилеты лежат на улицах. Играть можно с клавиатурой и мышью или с телефона в горизонтальной ориентации.</div>
+    <div class="note">Розовые столбы света — задания. Жёлтые трамплины — для трюков. Оружие, аптечки и бронежилеты лежат на улицах. Играть можно с клавиатурой и мышью или с телефона в горизонтальной ориентации.</div>
   </div>
 </div>
 
