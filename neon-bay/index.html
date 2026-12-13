@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neon Bay</title>
+<meta name="claude:search" content="Neon Bay — браузерная 3D-игра с открытым миром в неоновом тропическом городе на закате. Игрок ходит по улицам, угоняет и водит машины, стреляет из шести видов оружия, уходит от полиции по системе звёзд розыска и выполняет задания: гонки, заказы и угоны. Жанр городской экшен-песочницы с видом от третьего лица, пальмами, пляжем, неоновыми вывесками, мини-картой и радио.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--pink:#ff4fa3;--cyan:#2fe6ff;--gold:#ffd23f;--ink:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#1c1036;color:var(--ink);font:16px/1.4 "Russo One",system-ui,sans-serif}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.o{text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 3px 6px rgba(0,0,0,.6)}
+.hidden{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none;user-select:none}
+#tr{position:absolute;top:16px;right:20px;display:grid;justify-items:end;gap:6px}
+#clock{font-size:26px;color:#fff}
+#wbox{display:flex;align-items:center;gap:10px}
+#wicon{width:110px;height:64px;background:rgba(20,10,40,.45);border:2px solid rgba(255,255,255,.6);border-radius:10px}
+#wname{font-size:15px;text-align:right}
+#wammo{font-size:22px;color:#fff;text-align:right}
+.bar{width:170px;height:12px;border:2px solid #000;background:rgba(0,0,0,.45);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(#ff7bb8,#e0246f);transition:width .2s}
+#arw i{background:linear-gradient(#8fe9ff,#1a9fd6)}
+#money{font-size:34px;color:#7dff9a;letter-spacing:1px}
+#stars{font-size:30px;letter-spacing:2px;color:rgba(255,255,255,.18)}
+#stars b{color:var(--gold);font-weight:400}
+#stars.flash b{animation:blink .35s steps(2) infinite}
+@keyframes blink{50%{color:#fff}}
+#minimap{position:absolute;left:18px;bottom:18px;width:210px;height:210px;border-radius:50%}
+#district{position:absolute;right:28px;bottom:90px;font-size:34px;color:var(--cyan);opacity:0;transition:opacity .6s}
+#district.show{opacity:1}
+#msg{position:absolute;top:18%;left:0;right:0;text-align:center;opacity:0;transition:opacity .4s}
+#msg.show{opacity:1}
+#msg b{display:block;font-weight:400;font-size:46px;color:var(--gold)}
+#msg span{display:block;font-size:22px;color:#fff;margin-top:6px}
+#sub{position:absolute;bottom:56px;left:50%;transform:translateX(-50%);width:min(760px,90vw);text-align:center;font-size:20px;color:#fff;opacity:0;transition:opacity .3s}
+#sub.show{opacity:1}
+#mtimer{position:absolute;top:150px;left:50%;transform:translateX(-50%);font-size:30px;color:#fff}
+#hint{position:absolute;top:16px;left:18px;max-width:340px;padding:10px 14px;background:rgba(20,10,40,.72);border-radius:8px;font-size:15px;color:#fff;opacity:0;transition:opacity .2s}
+#hint.show{opacity:1}
+#hint kbd{display:inline-block;min-width:24px;padding:0 6px;margin-right:4px;border:2px solid var(--cyan);border-radius:5px;text-align:center;color:var(--cyan);font:inherit}
+#cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px}
+#cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.7)}
+#cross:before{left:12px;top:2px;width:2px;height:22px}
+#cross:after{top:12px;left:2px;height:2px;width:22px}
+#cross.aim{transform:scale(.7)}
+#cross.hitm:before,#cross.hitm:after{background:#ff3a5a}
+#speedo{position:absolute;right:28px;bottom:26px;font-size:40px;color:#fff;text-align:right}
+#speedo small{font-size:18px;color:var(--cyan)}
+#radio{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:26px;color:var(--pink);opacity:0;transition:opacity .4s}
+#radio.show{opacity:1}
+#dmg{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(220,0,30,.65));opacity:0}
+#dead{position:fixed;inset:0;display:grid;place-items:center;background:rgba(80,0,10,.45);font-size:72px;color:#ff3550;pointer-events:none}
+#overlay{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;padding:24px;
+  background:linear-gradient(180deg,rgba(30,12,60,.15) 0%,rgba(30,12,60,.55) 55%,rgba(20,8,40,.92) 100%)}
+.panel{width:min(880px,100%);text-align:center}
+h1{margin:0;font-weight:400;font-size:clamp(56px,13vw,140px);line-height:.95;letter-spacing:4px;
+  background:linear-gradient(180deg,#fff 0%,#ffd1ec 35%,#ff4fa3 60%,#7a2cff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 18px rgba(255,79,163,.7)) drop-shadow(0 4px 0 #2a0d4e)}
+.tag{margin:6px 0 26px;font-size:clamp(16px,3vw,24px);color:var(--cyan);text-shadow:0 0 12px rgba(47,230,255,.7)}
+button{font:inherit;font-size:26px;color:#1c0b38;background:linear-gradient(#ffe36b,#ff9f3a);border:0;border-radius:14px;
+  padding:14px 54px;min-height:56px;cursor:pointer;box-shadow:0 6px 0 #a3461a,0 0 30px rgba(255,190,80,.5)}
+button:hover{filter:brightness(1.08)}
+button:focus-visible{outline:3px solid var(--cyan);outline-offset:4px}
+button:disabled{filter:grayscale(1);cursor:wait}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:8px 22px;margin:28px auto 0;text-align:left;font-size:15px;color:#e8dcff}
+.keys div{display:flex;gap:10px;align-items:baseline}
+.keys kbd{flex:none;min-width:82px;font:inherit;color:var(--gold)}
+.note{margin-top:20px;font-size:13px;color:#b9a6e6}
+#bigmap{position:fixed;inset:0;background:rgba(10,4,24,.88);display:grid;place-items:center}
+#bigmap canvas{max-width:96vw;max-height:92vh}
+@media (prefers-reduced-motion:reduce){#stars.flash b{animation:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="tr">
+    <div id="clock" class="o">18:30</div>
+    <div id="wbox"><div><div id="wname" class="o">Пистолет</div><div id="wammo" class="o"></div></div><canvas id="wicon" width="110" height="64"></canvas></div>
+    <div class="bar" id="hpw"><i id="hpbar" style="width:100%"></i></div>
+    <div class="bar" id="arw"><i id="arbar" style="width:0"></i></div>
+    <div id="money" class="o">$00000000</div>
+    <div id="stars" class="o"></div>
+  </div>
+  <canvas id="minimap" width="210" height="210"></canvas>
+  <div id="district" class="o"></div>
+  <div id="msg" class="o"></div>
+  <div id="sub" class="o"></div>
+  <div id="mtimer" class="o"></div>
+  <div id="hint"></div>
+  <div id="cross"></div>
+  <div id="speedo" class="o hidden"></div>
+  <div id="radio" class="o"></div>
+  <div id="dmg"></div>
+</div>
+<div id="dead" class="o hidden">ВЫ ПОГИБЛИ</div>
+<div id="bigmap" class="hidden"><canvas id="bigmapc"></canvas></div>
+
+<div id="overlay">
+  <div class="panel">
+    <h1>NEON BAY</h1>
+    <div class="tag" id="tag">Неон-Бэй · город вечного заката</div>
+    <button id="play" disabled>Загрузка…</button>
+    <div class="keys">
+      <div><kbd>W A S D</kbd>ходьба и езда</div>
+      <div><kbd>Мышь</kbd>камера, ЛКМ — огонь, ПКМ — прицел</div>
+      <div><kbd>Shift</kbd>бег</div>
+      <div><kbd>Пробел</kbd>прыжок, в машине — ручник</div>
+      <div><kbd>F</kbd>сесть в машину или выйти</div>
+      <div><kbd>1–6, колесо</kbd>выбор оружия</div>
+      <div><kbd>R</kbd>перезарядка</div>
+      <div><kbd>Q</kbd>сменить радиостанцию</div>
+      <div><kbd>H</kbd>гудок</div>
+      <div><kbd>M</kbd>карта города</div>
+      <div><kbd>B</kbd>свечение неона вкл/выкл</div>
+      <div><kbd>Esc</kbd>пауза</div>
+    </div>
+    <div class="note">Розовые столбы света — задания. Оружие, аптечки и бронежилеты лежат на улицах. Нужны клавиатура и мышь.</div>
+  </div>
+</div>
+
+<script type="module" src="./js/game.js"></script>
+</body>
+</html>

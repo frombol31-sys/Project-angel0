@@ -1,0 +1,450 @@
+// Город Неон-Бэй: генерация, коллизии, лучи, карта.
+import { THREE, scene, sr, srnd, spick, clamp } from './core.js';
+import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
+
+export const N = 10, B = 64, HR = 8, SIZE = N * B;
+export const LAND = { x0: -34, x1: SIZE + 96, z0: -34, z1: SIZE + 34 };
+export const BEACH_X0 = SIZE + HR;
+
+export function districtOf(x, z) {
+  if (x > SIZE + HR - 1) return 'Коралловый пляж';
+  if (x < -HR || z < -HR || z > SIZE + HR) return 'Побережье';
+  const i = Math.floor(x / B), j = Math.floor(z / B);
+  if (i >= 7) return 'Бульвар Фламинго';
+  if (i <= 3 && j <= 3) return 'Даунтаун';
+  if (i <= 3) return 'Порт Мангров';
+  if (j <= 4) return 'Старый квартал';
+  return 'Пальмовые холмы';
+}
+
+export function groundH(x, z) {
+  const i = Math.floor(x / B), j = Math.floor(z / B);
+  if (i < 0 || j < 0 || i >= N || j >= N) return 0;
+  const lx = x - i * B, lz = z - j * B;
+  return lx > HR && lx < B - HR && lz > HR && lz < B - HR ? 0.2 : 0;
+}
+
+// ---------- коллайдеры (сетка) ----------
+const CS = 32;
+const cells = new Map();
+let qstamp = 0;
+const ck = (cx, cz) => (cx + 50) * 1000 + (cz + 50);
+function addCol(c) {
+  c.s = 0;
+  for (let cx = Math.floor(c.minX / CS); cx <= Math.floor(c.maxX / CS); cx++)
+    for (let cz = Math.floor(c.minZ / CS); cz <= Math.floor(c.maxZ / CS); cz++) {
+      const k = ck(cx, cz); let a = cells.get(k); if (!a) cells.set(k, (a = [])); a.push(c);
+    }
+}
+export function addBoxCol(minX, maxX, minZ, maxZ, h) { addCol({ box: true, minX, maxX, minZ, maxZ, h }); }
+export function addCircCol(x, z, r, h = 6) { addCol({ box: false, x, z, r, h, minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r }); }
+const qbuf = [];
+function query(minX, maxX, minZ, maxZ) {
+  qstamp++; qbuf.length = 0;
+  for (let cx = Math.floor(minX / CS); cx <= Math.floor(maxX / CS); cx++)
+    for (let cz = Math.floor(minZ / CS); cz <= Math.floor(maxZ / CS); cz++) {
+      const a = cells.get(ck(cx, cz)); if (!a) continue;
+      for (const c of a) if (c.s !== qstamp) { c.s = qstamp; qbuf.push(c); }
+    }
+  return qbuf;
+}
+
+// Выталкивает круг o{x,z} радиуса r из препятствий. Возвращает true при касании.
+export function resolveCircle(o, r) {
+  let hit = false;
+  for (const c of query(o.x - r, o.x + r, o.z - r, o.z + r)) {
+    if (c.box) {
+      const cx = clamp(o.x, c.minX, c.maxX), cz = clamp(o.z, c.minZ, c.maxZ);
+      const dx = o.x - cx, dz = o.z - cz, d2 = dx * dx + dz * dz;
+      if (d2 >= r * r) continue;
+      hit = true;
+      if (d2 > 1e-8) { const d = Math.sqrt(d2); o.x = cx + (dx / d) * r; o.z = cz + (dz / d) * r; }
+      else {
+        const l = o.x - c.minX, rr = c.maxX - o.x, t = o.z - c.minZ, b = c.maxZ - o.z, m = Math.min(l, rr, t, b);
+        if (m === l) o.x = c.minX - r; else if (m === rr) o.x = c.maxX + r; else if (m === t) o.z = c.minZ - r; else o.z = c.maxZ + r;
+      }
+    } else {
+      const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz), R = c.r + r;
+      if (d < R && d > 1e-6) { hit = true; o.x = c.x + (dx / d) * R; o.z = c.z + (dz / d) * R; }
+    }
+  }
+  if (o.x < LAND.x0 + r) { o.x = LAND.x0 + r; hit = true; }
+  if (o.x > LAND.x1 - r) { o.x = LAND.x1 - r; hit = true; }
+  if (o.z < LAND.z0 + r) { o.z = LAND.z0 + r; hit = true; }
+  if (o.z > LAND.z1 - r) { o.z = LAND.z1 - r; hit = true; }
+  return hit;
+}
+
+export function insideSolid(x, y, z) {
+  if (y < 0.05) return true;
+  for (const c of query(x, x, z, z)) {
+    if (y > c.h) continue;
+    if (c.box) { if (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ) return true; }
+    else if (Math.hypot(x - c.x, z - c.z) < c.r) return true;
+  }
+  return false;
+}
+
+export function rayAABB(ox, oy, oz, dx, dy, dz, x0, y0, z0, x1, y1, z1) {
+  let tmin = 0, tmax = Infinity, t1, t2;
+  if (Math.abs(dx) < 1e-9) { if (ox < x0 || ox > x1) return -1; }
+  else { t1 = (x0 - ox) / dx; t2 = (x1 - ox) / dx; if (t1 > t2) [t1, t2] = [t2, t1]; tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2); if (tmin > tmax) return -1; }
+  if (Math.abs(dy) < 1e-9) { if (oy < y0 || oy > y1) return -1; }
+  else { t1 = (y0 - oy) / dy; t2 = (y1 - oy) / dy; if (t1 > t2) [t1, t2] = [t2, t1]; tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2); if (tmin > tmax) return -1; }
+  if (Math.abs(dz) < 1e-9) { if (oz < z0 || oz > z1) return -1; }
+  else { t1 = (z0 - oz) / dz; t2 = (z1 - oz) / dz; if (t1 > t2) [t1, t2] = [t2, t1]; tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2); if (tmin > tmax) return -1; }
+  return tmin;
+}
+
+// Расстояние до ближайшей стены/земли вдоль луча (или maxT).
+export function rayWorld(ox, oy, oz, dx, dy, dz, maxT) {
+  let best = maxT;
+  if (dy < -1e-5) { const t = -oy / dy; if (t < best) best = t; }
+  const ex = ox + dx * best, ez = oz + dz * best;
+  for (const c of query(Math.min(ox, ex), Math.max(ox, ex), Math.min(oz, ez), Math.max(oz, ez))) {
+    const t = c.box
+      ? rayAABB(ox, oy, oz, dx, dy, dz, c.minX, 0, c.minZ, c.maxX, c.h, c.maxZ)
+      : rayAABB(ox, oy, oz, dx, dy, dz, c.x - c.r * 0.7, 0, c.z - c.r * 0.7, c.x + c.r * 0.7, c.h, c.z + c.r * 0.7);
+    if (t >= 0 && t < best) best = t;
+  }
+  return best;
+}
+
+// ---------- текстуры ----------
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+const winMap = canvasTex(512, 512, (g) => {
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 512, 512);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const X = x * 64, Y = y * 64;
+    g.fillStyle = '#e4e2ea'; g.fillRect(X, Y + 58, 64, 6);
+    const gr = g.createLinearGradient(0, Y + 12, 0, Y + 52);
+    gr.addColorStop(0, '#6d7fa6'); gr.addColorStop(1, '#232c45');
+    g.fillStyle = gr; g.fillRect(X + 12, Y + 12, 40, 40);
+    g.fillStyle = '#d9d9e2'; g.fillRect(X + 31, Y + 12, 2, 40);
+  }
+});
+const winEmi = [0, 1].map(() => canvasTex(512, 512, (g) => {
+  g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    if (srnd() > 0.3) continue;
+    g.fillStyle = spick(['#ffcf7a', '#ffd99a', '#ffb070', '#9fe8ff', '#ff9fd6']);
+    g.fillRect(x * 64 + 12, y * 64 + 12, 40, 40);
+  }
+}));
+function boxGeo(w, h, d) {
+  const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
+  for (let f = 0; f < 6; f++) {
+    const fw = f < 2 ? d : w;
+    for (let k = 0; k < 4; k++) {
+      const i = f * 4 + k;
+      if (f === 2 || f === 3) uv.setXY(i, 0.01, 0.01);
+      else uv.setXY(i, (uv.getX(i) * fw) / 32, (uv.getY(i) * h) / 32);
+    }
+  }
+  return g;
+}
+
+// ---------- материалы ----------
+const mats = new Map();
+function wallMat(hex, v) {
+  const k = hex + v; let m = mats.get(k);
+  if (!m) mats.set(k, (m = new THREE.MeshStandardMaterial({ color: hex, map: winMap, emissive: '#ffffff', emissiveMap: winEmi[v], emissiveIntensity: 0.85, roughness: 0.78, metalness: 0.04 })));
+  return m;
+}
+function flat(hex, rough = 0.85) {
+  const k = 'f' + hex; let m = mats.get(k);
+  if (!m) mats.set(k, (m = new THREE.MeshStandardMaterial({ color: hex, roughness: rough })));
+  return m;
+}
+function glow(hex, mul = 2.6) {
+  const k = 'g' + hex + mul; let m = mats.get(k);
+  if (!m) mats.set(k, (m = new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(mul), fog: true })));
+  return m;
+}
+const signMats = new Map();
+function signMat(word, col) {
+  const k = word + col; let m = signMats.get(k);
+  if (!m) {
+    const t = canvasTex(512, 128, (g) => {
+      g.font = 'bold 84px "Russo One", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.shadowColor = col; g.shadowBlur = 22; g.fillStyle = col; g.fillText(word, 256, 68);
+      g.shadowBlur = 0; g.globalAlpha = 0.8; g.fillStyle = '#ffffff'; g.fillText(word, 256, 68);
+    });
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    signMats.set(k, (m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, color: new THREE.Color(2.4, 2.4, 2.4), side: THREE.DoubleSide })));
+  }
+  return m;
+}
+
+// ---------- статическая геометрия батчами ----------
+const batches = new Map();
+function batch(mat, geo, shadow = true) {
+  const k = mat.uuid + shadow; let b = batches.get(k);
+  if (!b) batches.set(k, (b = { mat, shadow, geos: [] }));
+  b.geos.push(geo);
+}
+const at = (geo, x, y, z, ry = 0) => { if (ry) geo.rotateY(ry); geo.translate(x, y, z); return geo; };
+
+const PAL = {
+  'Даунтаун': ['#cfd8e6', '#9fb4cf', '#e8e2d6', '#a7c7d9', '#d6c6e3', '#b9c1c9'],
+  'Бульвар Фламинго': ['#ffc2d9', '#a8f0e0', '#fff1b8', '#c9b8ff', '#ffd2ad', '#ffffff', '#9fe3ff'],
+  'Порт Мангров': ['#b9a58e', '#8fa3a8', '#c98f6d', '#a3a07a', '#9a8f9e'],
+  'Старый квартал': ['#f2b5a0', '#f6d79c', '#b6d8c0', '#e7a9c4', '#d7c4a3', '#f4c9e0'],
+  'Пальмовые холмы': ['#ffe0c7', '#d4f0e6', '#f7c6d9', '#e8e4ff', '#fff3d6'],
+};
+const NEON = ['#ff3fa4', '#29e7ff', '#ffe14d', '#a46bff', '#45ff9f', '#ff7a3d'];
+const WORDS = ['ОТЕЛЬ', 'КЛУБ', 'КАФЕ', 'ДИСКО', 'МОТЕЛЬ', 'БАР', 'НЕОН', 'ПАЛЬМА', 'ЗАКАТ', 'МОРЕ', 'ТАКО', 'РОЛЛЕРЫ'];
+
+export const blocks = [];
+export const blockAt = (i, j) => blocks[i * N + j];
+const palms = [];
+export const HOSP = { i: 4, j: 6 };
+export let HOSP_SPAWN = { x: 0, z: 0 };
+
+function building(x0, x1, z0, z1, h, col, dist, bk) {
+  const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  batch(wallMat(col, srnd() < 0.5 ? 0 : 1), at(boxGeo(w, h, d), cx, h / 2, cz));
+  batch(flat('#6b6470'), at(new THREE.BoxGeometry(w - 0.4, 0.12, d - 0.4), cx, h + 0.06, cz));
+  addBoxCol(x0, x1, z0, z1, h);
+  // карниз в стиле ар-деко
+  if (dist === 'Бульвар Фламинго' || (dist === 'Пальмовые холмы' && srnd() < 0.5) || (dist === 'Старый квартал' && srnd() < 0.4)) {
+    batch(flat(spick(['#ffffff', '#ff9cc6', '#7fe0d0', '#ffe79a'])), at(new THREE.BoxGeometry(w + 0.6, 0.7, d + 0.6), cx, h + 0.35, cz));
+  }
+  // небоскрёб: надстройка и антенна
+  if (dist === 'Даунтаун' && h > 45 && srnd() < 0.7) {
+    const w2 = w * sr(0.45, 0.7), d2 = d * sr(0.45, 0.7), h2 = h * sr(0.15, 0.35);
+    batch(wallMat(col, 1), at(boxGeo(w2, h2, d2), cx, h + h2 / 2, cz));
+    batch(flat('#555'), at(new THREE.CylinderGeometry(0.15, 0.25, 12, 5), cx, h + h2 + 6, cz));
+    batch(glow('#ff2030', 4), at(new THREE.SphereGeometry(0.45, 8, 6), cx, h + h2 + 12.2, cz), false);
+  }
+  // неон: полоса вокруг здания и вывеска на фасаде к дороге
+  const neonP = dist === 'Бульвар Фламинго' ? 0.85 : dist === 'Старый квартал' ? 0.35 : dist === 'Даунтаун' ? 0.2 : 0.15;
+  if (srnd() < neonP) {
+    const nc = spick(NEON), y = Math.min(h - 1.2, sr(3.6, 4.6));
+    batch(glow(nc), at(new THREE.BoxGeometry(w + 0.35, 0.22, d + 0.35), cx, y, cz), false);
+    if (h > 9) batch(glow(spick(NEON)), at(new THREE.BoxGeometry(w + 0.35, 0.18, d + 0.35), cx, h - 0.6, cz), false);
+    const sides = [
+      { dd: x0 - bk.x0, nx: -1, nz: 0 }, { dd: bk.x1 - x1, nx: 1, nz: 0 },
+      { dd: z0 - bk.z0, nx: 0, nz: -1 }, { dd: bk.z1 - z1, nx: 0, nz: 1 },
+    ].sort((a, b) => a.dd - b.dd);
+    const s = sides[0], sw = Math.min(10, (s.nx ? d : w) - 1);
+    if (sw > 5 && h > 8) {
+      const sy = Math.min(h - 2, sr(6, 11));
+      const g = new THREE.PlaneGeometry(sw, sw / 4);
+      g.rotateY(Math.atan2(s.nx, s.nz));
+      g.translate(cx + s.nx * (w / 2 + 0.25), sy, cz + s.nz * (d / 2 + 0.25));
+      batch(signMat(spick(WORDS), spick(NEON)), g, false);
+    }
+  }
+}
+
+function genCity() {
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const x0 = i * B + HR, x1 = (i + 1) * B - HR, z0 = j * B + HR, z1 = (j + 1) * B - HR;
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const dist = districtOf(cx, cz), hosp = i === HOSP.i && j === HOSP.j;
+    const park = !hosp && srnd() < 0.13;
+    const bk = { i, j, x0, x1, z0, z1, cx, cz, dist, park };
+    blocks.push(bk);
+    batch(flat('#bdb0b8', 0.9), at(new THREE.BoxGeometry(x1 - x0, 0.2, z1 - z0), cx, 0.1, cz));
+    batch(flat('#d8ccd2', 0.9), at(new THREE.BoxGeometry(x1 - x0 + 0.3, 0.12, 0.3), cx, 0.06, z0), false);
+    batch(flat('#d8ccd2', 0.9), at(new THREE.BoxGeometry(x1 - x0 + 0.3, 0.12, 0.3), cx, 0.06, z1), false);
+    batch(flat('#d8ccd2', 0.9), at(new THREE.BoxGeometry(0.3, 0.12, z1 - z0), x0, 0.06, cz), false);
+    batch(flat('#d8ccd2', 0.9), at(new THREE.BoxGeometry(0.3, 0.12, z1 - z0), x1, 0.06, cz), false);
+
+    if (park) {
+      batch(flat('#59a957', 1), at(new THREE.BoxGeometry(x1 - x0 - 5, 0.06, z1 - z0 - 5), cx, 0.23, cz));
+      const fountain = srnd() < 0.6;
+      if (fountain) {
+        batch(flat('#e9e0d6'), at(new THREE.CylinderGeometry(4.2, 4.5, 0.9, 20), cx, 0.45, cz));
+        batch(glow('#3fd6ff', 1.3), at(new THREE.CylinderGeometry(3.7, 3.7, 0.1, 20), cx, 0.86, cz), false);
+        batch(flat('#e9e0d6'), at(new THREE.CylinderGeometry(0.5, 0.7, 2.4, 10), cx, 1.2, cz));
+        addCircCol(cx, cz, 4.4, 1.0);
+      }
+      for (let k = 0; k < 10; k++) {
+        const x = sr(x0 + 5, x1 - 5), z = sr(z0 + 5, z1 - 5);
+        if (fountain && Math.abs(x - cx) < 7 && Math.abs(z - cz) < 7) continue;
+        palms.push({ x, z });
+      }
+      continue;
+    }
+    if (hosp) {
+      const X0 = x0 + 4, X1 = x1 - 4, Z0 = z0 + 4, Z1 = z1 - 6;
+      batch(wallMat('#f6f6f8', 0), at(boxGeo(X1 - X0, 16, Z1 - Z0), cx, 8, (Z0 + Z1) / 2));
+      batch(flat('#6b6470'), at(new THREE.BoxGeometry(X1 - X0 - 0.4, 0.12, Z1 - Z0 - 0.4), cx, 16.06, (Z0 + Z1) / 2));
+      addBoxCol(X0, X1, Z0, Z1, 16);
+      batch(glow('#ff2a3a', 3), at(new THREE.BoxGeometry(5, 1.5, 0.3), cx, 12.5, Z1 + 0.2), false);
+      batch(glow('#ff2a3a', 3), at(new THREE.BoxGeometry(1.5, 5, 0.3), cx, 12.5, Z1 + 0.2), false);
+      const g = new THREE.PlaneGeometry(14, 3.5); g.translate(cx, 6.5, Z1 + 0.3);
+      batch(signMat('БОЛЬНИЦА', '#ff4a5a'), g, false);
+      HOSP_SPAWN = { x: cx, z: z1 - 1.5 };
+      continue;
+    }
+    // участки
+    const m = 3, gap = 1.5, X0 = x0 + m, X1 = x1 - m, Z0 = z0 + m, Z1 = z1 - m;
+    const r = srnd(), lots = [];
+    if (r < (dist === 'Даунтаун' ? 0.4 : 0.2)) lots.push([X0, X1, Z0, Z1]);
+    else if (r < 0.6) {
+      if (srnd() < 0.5) { const xm = sr(X0 + 15, X1 - 15); lots.push([X0, xm - gap, Z0, Z1], [xm + gap, X1, Z0, Z1]); }
+      else { const zm = sr(Z0 + 15, Z1 - 15); lots.push([X0, X1, Z0, zm - gap], [X0, X1, zm + gap, Z1]); }
+    } else {
+      const xm = sr(X0 + 15, X1 - 15), zm = sr(Z0 + 15, Z1 - 15);
+      lots.push([X0, xm - gap, Z0, zm - gap], [xm + gap, X1, Z0, zm - gap], [X0, xm - gap, zm + gap, Z1], [xm + gap, X1, zm + gap, Z1]);
+    }
+    for (const [a, b, c, d] of lots) {
+      const h = dist === 'Даунтаун' ? sr(26, 100) : dist === 'Бульвар Фламинго' ? sr(9, 24) : dist === 'Порт Мангров' ? sr(6, 15) : dist === 'Старый квартал' ? sr(8, 26) : sr(6, 17);
+      const ins = dist === 'Пальмовые холмы' ? sr(0, 2.5) : 0;
+      building(a + ins, b - ins, c + ins, d - ins, h, spick(PAL[dist]), dist, bk);
+    }
+    if (dist === 'Бульвар Фламинго' || dist === 'Пальмовые холмы') {
+      for (let t = x0 + 6; t < x1 - 4; t += 13) { palms.push({ x: t, z: z0 + 1 }); palms.push({ x: t, z: z1 - 1 }); }
+      for (let t = z0 + 12; t < z1 - 8; t += 13) { palms.push({ x: x0 + 1, z: t }); palms.push({ x: x1 - 1, z: t }); }
+    }
+  }
+}
+
+function genGround() {
+  const ocean = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ color: '#149cb5', roughness: 0.1, metalness: 0.4 }));
+  ocean.rotation.x = -Math.PI / 2; ocean.position.y = -0.6; ocean.receiveShadow = true;
+  scene.add(ocean);
+  const sand = new THREE.Mesh(new THREE.PlaneGeometry(LAND.x1 - LAND.x0, LAND.z1 - LAND.z0), new THREE.MeshStandardMaterial({ color: '#f0d6a2', roughness: 1 }));
+  sand.rotation.x = -Math.PI / 2; sand.position.set((LAND.x0 + LAND.x1) / 2, -0.03, (LAND.z0 + LAND.z1) / 2); sand.receiveShadow = true;
+  scene.add(sand);
+  // пена у берега
+  const foam = new THREE.Mesh(new THREE.PlaneGeometry(LAND.x1 - LAND.x0 + 8, LAND.z1 - LAND.z0 + 8), new THREE.MeshBasicMaterial({ color: '#dff8ff', transparent: true, opacity: 0.55 }));
+  foam.rotation.x = -Math.PI / 2; foam.position.set((LAND.x0 + LAND.x1) / 2, -0.5, (LAND.z0 + LAND.z1) / 2);
+  scene.add(foam);
+  const asphalt = new THREE.Mesh(new THREE.PlaneGeometry(SIZE + HR * 2, SIZE + HR * 2), new THREE.MeshStandardMaterial({ color: '#3f3a46', roughness: 0.92 }));
+  asphalt.rotation.x = -Math.PI / 2; asphalt.position.set(SIZE / 2, 0, SIZE / 2); asphalt.receiveShadow = true;
+  scene.add(asphalt);
+
+  // разметка
+  const mk = [];
+  const M = new THREE.Matrix4(), Qn = new THREE.Quaternion(), Y90 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+  const P = new THREE.Vector3(), S = new THREE.Vector3();
+  const add = (x, z, w, l, rot) => { P.set(x, 0.025, z); S.set(w, 1, l); M.compose(P, rot ? Y90 : Qn, S); mk.push(M.clone()); };
+  for (let i = 0; i <= N; i++) for (let s = 0; s < SIZE; s += 6) {
+    const m = s % B; if (m < HR + 4 || m > B - HR - 4) continue;
+    add(i * B, s + 1.5, 0.22, 3, false); add(s + 1.5, i * B, 0.22, 3, true);
+  }
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+    for (const sgn of [-1, 1]) for (let k = -6; k <= 6; k += 1.4) {
+      add(i * B + k, j * B + sgn * (HR + 2.2), 0.7, 3.4, false);
+      add(i * B + sgn * (HR + 2.2), j * B + k, 0.7, 3.4, true);
+    }
+  }
+  const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ece4d2', roughness: 0.8 }), mk.length);
+  mk.forEach((m, i) => im.setMatrixAt(i, m));
+  im.receiveShadow = true;
+  scene.add(im);
+}
+
+function genBeach() {
+  for (let z = LAND.z0 + 14; z < LAND.z1 - 10; z += sr(9, 16)) {
+    palms.push({ x: BEACH_X0 + sr(3, 20), z });
+    if (srnd() < 0.55) {
+      const x = BEACH_X0 + sr(30, 72), zz = z + sr(-4, 4), c = spick(['#ff4f8b', '#2fd3c4', '#ffd23f', '#8f5bff', '#ffffff']);
+      batch(flat('#eeeeee'), at(new THREE.CylinderGeometry(0.07, 0.07, 2.6, 6), x, 1.3, zz));
+      batch(flat(c, 0.7), at(new THREE.ConeGeometry(2.3, 0.9, 10), x, 2.7, zz));
+      batch(flat(spick(['#ff8fb1', '#7fe0d0', '#fff1a8', '#c3b0ff'])), at(new THREE.BoxGeometry(1.1, 0.04, 2.0), x + 1.6, 0.02, zz + sr(-1, 1)), false);
+      addCircCol(x, zz, 0.2, 2.6);
+    }
+  }
+  for (const z of [90, 330, 560]) {
+    const x = BEACH_X0 + 58;
+    for (const [dx, dz] of [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]]) batch(flat('#f4f4f4'), at(new THREE.BoxGeometry(0.22, 3, 0.22), x + dx, 1.5, z + dz));
+    batch(flat('#ff7eb6', 0.6), at(new THREE.BoxGeometry(3.4, 2.2, 3.4), x, 4.1, z));
+    batch(flat('#2fd3c4', 0.6), at(new THREE.BoxGeometry(4.2, 0.3, 4.2), x, 5.35, z));
+    addBoxCol(x - 1.5, x + 1.5, z - 1.5, z + 1.5, 5.4);
+  }
+  // пирс
+  batch(flat('#9b7653'), at(new THREE.BoxGeometry(80, 0.5, 7), LAND.x1 + 38, -0.05, 300));
+  for (let x = LAND.x1 + 2; x < LAND.x1 + 78; x += 8) for (const dz of [-3.2, 3.2]) batch(flat('#7a5c40'), at(new THREE.CylinderGeometry(0.25, 0.25, 2, 6), x, -0.8, 300 + dz));
+}
+
+function genPalms() {
+  const trunk = new THREE.CylinderGeometry(0.17, 0.3, 7.5, 6, 5).translate(0, 3.75, 0);
+  let p = trunk.attributes.position;
+  for (let k = 0; k < p.count; k++) p.setX(k, p.getX(k) + (p.getY(k) / 7.5) ** 2 * 1.1);
+  trunk.computeVertexNormals();
+  const leaf = new THREE.PlaneGeometry(1.1, 4.4, 1, 6).rotateX(-Math.PI / 2).translate(0, 0, 2.2);
+  p = leaf.attributes.position;
+  for (let k = 0; k < p.count; k++) { const z = p.getZ(k); p.setY(k, -((z / 4.4) ** 2) * 1.7); p.setX(k, p.getX(k) * (1 - (z / 4.4) * 0.75)); }
+  leaf.computeVertexNormals();
+  const tm = new THREE.InstancedMesh(trunk, new THREE.MeshLambertMaterial({ color: '#8b6b4a' }), palms.length);
+  const lm = new THREE.InstancedMesh(leaf, new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide }), palms.length * 8);
+  const M = new THREE.Matrix4(), Qq = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
+  palms.forEach((pl, n) => {
+    const s = sr(0.85, 1.25), ry = sr(0, Math.PI * 2), gy = groundH(pl.x, pl.z);
+    M.compose(P.set(pl.x, gy, pl.z), Qq.setFromEuler(E.set(0, ry, 0)), S.set(s, s, s));
+    tm.setMatrixAt(n, M);
+    const tx = pl.x + 1.1 * Math.cos(ry) * s, tz = pl.z - 1.1 * Math.sin(ry) * s, ty = gy + 7.5 * s;
+    for (let k = 0; k < 8; k++) {
+      M.compose(P.set(tx, ty, tz), Qq.setFromEuler(E.set(sr(-0.3, 0.15), ry + (k * Math.PI * 2) / 8 + sr(-0.2, 0.2), 0, 'YXZ')), S.set(s, s, s));
+      lm.setMatrixAt(n * 8 + k, M);
+      lm.setColorAt(n * 8 + k, C.setHSL(sr(0.27, 0.36), sr(0.45, 0.65), sr(0.28, 0.4)));
+    }
+    addCircCol(pl.x, pl.z, 0.35, 8);
+  });
+  tm.castShadow = lm.castShadow = true; tm.receiveShadow = true;
+  scene.add(tm, lm);
+}
+
+function flushBatches() {
+  for (const { mat, shadow, geos } of batches.values()) {
+    for (let i = 0; i < geos.length; i += 400) {
+      const g = mergeGeometries(geos.slice(i, i + 400).map((x) => (x.index ? x.toNonIndexed() : x)));
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.castShadow = shadow; mesh.receiveShadow = true;
+      mesh.matrixAutoUpdate = false;
+      scene.add(mesh);
+    }
+  }
+  batches.clear();
+}
+
+// ---------- миникарта: базовое изображение ----------
+export const mapCanvas = document.createElement('canvas');
+function genMap() {
+  const W = LAND.x1 - LAND.x0 + 120, H = LAND.z1 - LAND.z0 + 120;
+  mapCanvas.width = W; mapCanvas.height = H;
+  const g = mapCanvas.getContext('2d'), ox = -LAND.x0 + 60, oz = -LAND.z0 + 60;
+  mapCanvas.ox = ox; mapCanvas.oz = oz;
+  g.fillStyle = '#1b6f8a'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#e8cf98'; g.fillRect(LAND.x0 + ox, LAND.z0 + oz, LAND.x1 - LAND.x0, LAND.z1 - LAND.z0);
+  g.fillStyle = '#4a4552'; g.fillRect(-HR + ox, -HR + oz, SIZE + HR * 2, SIZE + HR * 2);
+  for (const b of blocks) {
+    g.fillStyle = b.park ? '#5aa65a' : '#a79aa6';
+    g.fillRect(b.x0 + ox, b.z0 + oz, b.x1 - b.x0, b.z1 - b.z0);
+  }
+  for (const a of cells.values()) for (const c of a) {
+    if (!c.box) continue;
+    g.fillStyle = c.h > 40 ? '#d9d2dc' : '#c7bccb';
+    g.fillRect(c.minX + ox, c.minZ + oz, c.maxX - c.minX, c.maxZ - c.minZ);
+  }
+  g.fillStyle = '#9b7653'; g.fillRect(LAND.x1 + ox, 296.5 + oz, 80, 7);
+}
+
+export function buildWorld() {
+  genGround();
+  genCity();
+  genBeach();
+  genPalms();
+  flushBatches();
+  genMap();
+}
+
+// точки на тротуаре вокруг квартала (углы с отступом)
+export function cornerPos(bk, c, inset = 2.1) {
+  return [
+    { x: bk.x0 + inset, z: bk.z0 + inset }, { x: bk.x1 - inset, z: bk.z0 + inset },
+    { x: bk.x1 - inset, z: bk.z1 - inset }, { x: bk.x0 + inset, z: bk.z1 - inset },
+  ][c];
+}
