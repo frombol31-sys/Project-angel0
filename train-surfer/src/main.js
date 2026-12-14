@@ -359,7 +359,7 @@ async function boot() {
     onToMenu: () => setState('menu'),
   });
   audio.volume = settings.vol;
-  const btnE = document.getElementById('btnE'), handBtns = [document.getElementById('btnHandL'), document.getElementById('btnHandR')];
+  const btnE = document.getElementById('btnE'), btnUp = document.getElementById('btnUp'), handBtns = [document.getElementById('btnHandL'), document.getElementById('btnHandR')];
   game.touch = TOUCH;
   const phone = new Phone({ game, trains, weather, audio });
   const story = new Story({ game, ui, audio });
@@ -734,6 +734,7 @@ async function boot() {
 
     // HUD
     if (TOUCH) {
+      btnUp.classList.toggle('hidden', !(game.mode === 'hang' && game.attach && game.attach.pt.side !== 0));
       btnE.classList.toggle('hidden', !(game.mode === 'walk' && !game.carrier && world.kioskNear(game.p)));
 
     }

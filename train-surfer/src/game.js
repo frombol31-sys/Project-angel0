@@ -34,6 +34,7 @@ const POS_NAME = { side: 'на поручне', coupler: 'на сцепке', ta
 
 const tmp = { x: 0, y: 0, z: 0 };
 const ga = new THREE.Vector3(), gb = new THREE.Vector3(), sh = new THREE.Vector3(), hp = new THREE.Vector3(), q = new THREE.Vector3(), cp = new THREE.Vector3();
+const cv = new THREE.Vector3();
 
 // расстояние от точки до отрезка; ближайшая точка — в out
 function segDist(p, a, b, out) {
@@ -437,6 +438,7 @@ export class Game {
   attachTo(train, pt) {
     this.mode = 'hang';
     this.attach = { train, pt };
+    this.prevHands = null; this.autoClimb = false; this.climbStepT = 0.2;
     this.carrier = null;
     this.vel.set(0, 0, 0);
     this.crouch = false;
@@ -466,6 +468,7 @@ export class Game {
     this.vel.set(0, 0, 0);
     this.carrier = train; this.onGround = true; this.mode = 'walk'; this.crouch = true; this.attach = null;
     this.hands = [null, null]; this.roofCar = pt.car;
+    this.holdStill = true; // W ещё зажата после подъёма — не уходим с крыши, пока не отпустишь
     this.ui.toast('Ты на крыше. Не вставай — над тобой 3000 вольт!', 'warn');
   }
 
@@ -585,12 +588,42 @@ export class Game {
       if (this.climbT >= 0.85) this.finishClimb();
       return;
     }
-    // отпустил кнопку — рука разжалась
-    for (let i = 0; i < 2; i++) if (this.hands[i] && !input.hands[i]) { this.hands[i] = null; this.audio.burst({ dur: 0.05, f: 900, vol: 0.08 }); }
+    // отпустил кнопку — рука разжалась (только по отпусканию: рука, поставленная автоподъёмом, держит сама)
+    const prev = this.prevHands || [true, true];
+    for (let i = 0; i < 2; i++) if (this.hands[i] && !input.hands[i] && prev[i]) { this.hands[i] = null; this.audio.burst({ dur: 0.05, f: 900, vol: 0.08 }); }
+    this.prevHands = [input.hands[0], input.hands[1]];
     if (input.jump || this.holdCount === 0) {
       if (!input.jump) this.ui.toast('Отпустил поручень');
+      this.autoClimb = false;
       this.release();
       return;
+    }
+    // автоподъём: W / стик вверх / F — сам лезешь перехватами до края крыши и забираешься
+    if (pt.side !== 0) {
+      if (input.climb) this.autoClimb = true;
+      const up = this.autoClimb || input.f || (input.jy || 0) > 0.5;
+      this.climbStepT = Math.max(0, (this.climbStepT || 0) - dt);
+      if (up && this.climbStepT <= 0) {
+        train.grabSeg(pt, ga, gb);
+        const railTop = gb.y;
+        const hy = (h) => (h ? h.y : -1);
+        if (hy(this.hands[0]) >= railTop - 0.05 && hy(this.hands[1]) >= railTop - 0.05) {
+          // обе руки у верха поручня — перекидываем на край крыши
+          const h = this.hands[0] || this.hands[1];
+          train.roofEdge(pt.car, pt.side, ga, gb);
+          cv.set(train.worldXFromOff(h.off), ga.y, ga.z);
+          for (let i = 0; i < 2; i++) this.hands[i] = this.makeHold(train, pt, 'roof', cv);
+        } else {
+          const i = hy(this.hands[0]) <= hy(this.hands[1]) ? 0 : 1;
+          const other = this.hands[1 - i];
+          const top = Math.max(other ? other.y : this.hangY + 1.72, this.hangY + 1.2);
+          cv.set(train.worldXFromOff(pt.off), Math.min(railTop, top + 0.5), gb.z);
+          this.hands[i] = this.makeHold(train, pt, 'rail', cv);
+        }
+        this.climbStepT = 0.32;
+        this.grip = Math.max(0, this.grip - 1.5);
+        this.audio.burst({ dur: 0.07, f: 1300, vol: 0.18 });
+      }
     }
     // свободная рука тянется: поручень выше, соседний поручень, ручка на торце или край крыши
     this.reachMark = null;
@@ -607,7 +640,7 @@ export class Game {
     }
     // обеими руками за край крыши — подтягиваемся
     if (this.hands[0] && this.hands[1] && this.hands[0].kind === 'roof' && this.hands[1].kind === 'roof') {
-      this.mode = 'climb'; this.climbT = 0; this.climbY0 = this.p.y;
+      this.mode = 'climb'; this.climbT = 0; this.climbY0 = this.p.y; this.autoClimb = false;
       this.audio.burst({ dur: 0.25, f: 600, vol: 0.22 });
       this.trick('Залез на крышу', 15 + train.v * 3.6 * 0.5);
       return;
@@ -642,7 +675,7 @@ export class Game {
     this.prompt = one
       ? (this.touch ? 'Вторая рука — «Л»/«П» · Отпустишь обе — сорвёшься' : 'Хватайся второй рукой · отпустишь обе — сорвёшься')
       : roofOk
-        ? (this.touch ? 'Лезь перехватами · край крыши обеими — наверх' : 'Лезь перехватами · край крыши обеими руками — наверх · Пробел — спрыгнуть')
+        ? (this.touch ? '«Наверх» или стик вверх — залезть на крышу' : 'W или F — залезть на крышу · Пробел — спрыгнуть')
         : 'Пробел — спрыгнуть';
   }
 
@@ -661,6 +694,10 @@ export class Game {
     }
     // ввод
     let fwd = (input.f ? 1 : 0) - (input.b ? 1 : 0) + (input.jy || 0), str = (input.r ? 1 : 0) - (input.l ? 1 : 0) + (input.jx || 0);
+    if (this.holdStill) {
+      if (Math.hypot(fwd, str) < 0.15) this.holdStill = false;
+      else { fwd = 0; str = 0; }
+    }
     const mag = Math.min(1, Math.hypot(fwd, str));
     if (mag < 0.15) { fwd = 0; str = 0; }
     let mx = 0, mz = 0;

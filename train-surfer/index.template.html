@@ -339,6 +339,8 @@ body.touch #stickBase{width:96px;height:96px;margin:-48px 0 0 -48px;left:80px;to
 .mb{font-size:clamp(22px,4vw,64px)}
 body.touch .mb.start{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:42vh;text-align:center;white-space:nowrap}
 }
+  #btnUp { background: #f5c400 !important; color: #141414 !important; font-weight: 800; border-color: #f5c400 !important; animation: upPulse 1.1s ease-in-out infinite; }
+  @keyframes upPulse { 50% { box-shadow: 0 0 0 6px rgba(245,196,0,.25); } }
 </style>
 </head>
 <body>
@@ -367,7 +369,7 @@ body.touch .mb.start{right:auto;left:50%;transform:translateX(-50%);bottom:auto;
 <div id="touch" class="hidden">
   <div id="stickBase"><div id="knob"></div></div>
   <div id="ttop">
-    <button id="btnE" data-key="KeyE" class="hidden">Ларёк</button><button data-key="Tab">Телефон<i id="phoneBtnDot" class="hidden"></i></button><button data-key="KeyV">Вид</button><button data-key="KeyQ">Энерг.</button><button data-key="KeyH">Аптечка</button><button data-key="Pause">Пауза</button>
+    <button id="btnE" data-key="KeyE" class="hidden">Ларёк</button><button id="btnUp" data-key="KeyF" class="hidden">Наверх ↑</button><button data-key="Tab">Телефон<i id="phoneBtnDot" class="hidden"></i></button><button data-key="KeyV">Вид</button><button data-key="KeyQ">Энерг.</button><button data-key="KeyH">Аптечка</button><button data-key="Pause">Пауза</button>
   </div>
   <div id="tbtns">
     <button data-hold="ShiftLeft">Бег</button><button data-key="KeyC">Присесть</button><button data-press="KeyR">Селфи</button>
@@ -406,7 +408,7 @@ body.touch .mb.start{right:auto;left:50%;transform:translateX(-50%);bottom:auto;
       <button class="mi" data-panel="pControls" data-sfx>Управление</button>
       <button class="mi" data-panel="pTrains" data-sfx>Составы</button>
     </nav>
-    <div class="mfoot"><span class="ver">v0.7.0</span><span class="plate">Игра. На настоящей железной дороге за такое платят жизнью.</span></div>
+    <div class="mfoot"><span class="ver">v0.7.1</span><span class="plate">Игра. На настоящей железной дороге за такое платят жизнью.</span></div>
   </div>
   <aside class="profile" id="profile"></aside>
 </div>
@@ -440,7 +442,7 @@ body.touch .mb.start{right:auto;left:50%;transform:translateX(-50%);bottom:auto;
   <div class="kb notouch">
     <div><span class="kc">W</span><span class="kc">A</span><span class="kc">S</span><span class="kc">D</span></div><p>Ходьба, <span class="kc s">Shift</span> бег, мышь крутит камеру</p>
     <div><span class="kc w">ЛКМ</span><span class="kc w">ПКМ</span></div><p>Правая и левая рука. Держишь кнопку — рука тянется туда, куда смотришь, и хватает поручень. Отпустил — рука разжалась. Отпустил обе — сорвался</p>
-    <div><span class="kc w">Наверх</span></div><p>Лезь перехватами: отпусти одну руку, хватай ей выше. Наверху хватайся за край крыши обеими руками</p>
+    <div><span class="kc w">Наверх</span></div><p>Вися на поручне, зажми W (или нажми F) — полезешь перехватами сам и заберёшься на крышу. Можно и вручную: руками до края крыши</p>
     <div><span class="kc">E</span></div><p>У ларька — магазин снаряжения</p>
     <div><span class="kc">C</span></div><p>Пригнуться. На крыше — обязательно</p>
     <div><span class="kc w">Пробел</span></div><p>Прыжок, спрыгнуть с поезда</p>
@@ -452,7 +454,7 @@ body.touch .mb.start{right:auto;left:50%;transform:translateX(-50%);bottom:auto;
   <div class="kb touchonly">
     <div><span class="kc w">Слева</span></div><p>Джойстик: тянешь до упора — бежишь</p>
     <div><span class="kc w">Справа</span></div><p>Свайп крутит камеру</p>
-    <div><span class="kc">Л</span><span class="kc">П</span></div><p>Левая и правая рука: нажал — тянется к поручню, ещё раз — разжалась. Лезь наверх перехватами, наверху — за край крыши обеими</p>
+    <div><span class="kc">Л</span><span class="kc">П</span></div><p>Левая и правая рука: нажал — тянется к поручню, ещё раз — разжалась. Чтобы залезть на крышу — кнопка «Наверх ↑» или стик вверх</p>
     <div><span class="kc w">Ларёк</span></div><p>Магазин, когда стоишь у киоска</p>
     <div><span class="kc w">Селфи</span></div><p>Держать пальцем на ходу</p>
   </div>
