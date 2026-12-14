@@ -37,14 +37,17 @@ document.getElementById('btnLowGfx').onclick = () => {
   const st = loadSettings(false); st.q = 'low'; saveSettings(st); location.reload();
 };
 const QUALITY = {
-  high: { dpr: 1.5, shadow: 2048, msaa: 4, post: true },
-  mid: { dpr: 1.0, shadow: 1024, msaa: 0, post: true },
-  low: { dpr: 0.85, shadow: 0, msaa: 0, post: false },
+  // dpr — во сколько раз чётче CSS-пикселя рисуем (ограничено самим экраном)
+  ultra: { dpr: 3.0, ss: 1.5, shadow: 4096, msaa: 4, post: true }, // ss — суперсэмплинг на обычных мониторах
+  high: { dpr: 2.0, shadow: 2048, msaa: 4, post: true },
+  mid: { dpr: 1.5, shadow: 2048, msaa: 4, post: true },
+  low: { dpr: 1.0, shadow: 0, msaa: 0, post: false },
 };
+const dprFor = (N) => Math.min(N.dpr, Math.max(devicePixelRatio || 1, N.ss || 0));
 function makeRenderer() {
   const tries = [
-    { antialias: false, powerPreference: 'high-performance' },
-    { antialias: false, powerPreference: 'default' },
+    { antialias: true, powerPreference: 'high-performance' },
+    { antialias: true, powerPreference: 'default' },
     { antialias: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: false, depth: true },
   ];
   for (const o of tries) {
@@ -59,7 +62,7 @@ async function boot() {
   if (TOUCH) document.body.classList.add('touch');
   const settings = loadSettings(TOUCH);
   const Q = QUALITY[settings.q] || QUALITY.mid;
-  const DPR = Math.min(devicePixelRatio, TOUCH ? Math.min(1.25, Q.dpr) : Q.dpr);
+  const DPR = dprFor(Q);
   const renderer = makeRenderer();
   if (!renderer) {
     showNoGL('3D не запускается', 'Браузер не дал игре доступ к 3D-графике (WebGL 2). Так бывает, когда отключено аппаратное ускорение, видеокарта в чёрном списке браузера или игра открыта во встроенном окне приложения.');
@@ -87,7 +90,7 @@ async function boot() {
   const T = makeTextures();
   await step('Небо и погода…', 45);
   const weather = new Weather(scene, renderer);
-  if (Q.shadow) weather.sun.shadow.mapSize.set(TOUCH ? Math.min(1024, Q.shadow) : Q.shadow, TOUCH ? Math.min(1024, Q.shadow) : Q.shadow);
+  if (Q.shadow) weather.sun.shadow.mapSize.set(TOUCH ? Math.min(2048, Q.shadow) : Q.shadow, TOUCH ? Math.min(2048, Q.shadow) : Q.shadow);
   await step('Пути и станции…', 60);
   const world = new World(scene, T);
   const trains = new TrainManager(scene);
@@ -166,7 +169,8 @@ async function boot() {
   t2.x += 0; // стоит на втором пути
 
   // --- постобработка ---
-  const rt = new THREE.WebGLRenderTarget(W0(), H0(), { type: THREE.HalfFloatType, samples: TOUCH ? Math.min(2, Q.msaa) : Q.msaa });
+  const maxSamples = renderer.capabilities.maxSamples || 4;
+  const rt = new THREE.WebGLRenderTarget(W0(), H0(), { type: THREE.HalfFloatType, samples: Math.min(Q.msaa, maxSamples) });
   const composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(DPR);
   composer.addPass(new RenderPass(scene, camera));
@@ -444,11 +448,11 @@ async function boot() {
   // смена качества на лету — без перезагрузки страницы (из-за неё был чёрный экран)
   function applyQuality(q) {
     const N = QUALITY[q] || QUALITY.mid;
-    const dpr = Math.min(devicePixelRatio, TOUCH ? Math.min(1.25, N.dpr) : N.dpr);
+    const dpr = dprFor(N);
     renderer.setPixelRatio(dpr); composer.setPixelRatio(dpr);
     const sh = N.shadow > 0;
     if (sh) {
-      const sz = TOUCH ? Math.min(1024, N.shadow) : N.shadow;
+      const sz = TOUCH ? Math.min(2048, N.shadow) : N.shadow;
       if (weather.sun.shadow.mapSize.x !== sz) {
         weather.sun.shadow.mapSize.set(sz, sz);
         if (weather.sun.shadow.map) { weather.sun.shadow.map.dispose(); weather.sun.shadow.map = null; }
@@ -460,7 +464,9 @@ async function boot() {
     }
     usePost = N.post; blackChecks = 0; checkFrames = 0;
     lastW = 0; syncSize();
-    ui.toast(`Графика: ${q === 'high' ? 'высокая' : q === 'low' ? 'низкая' : 'средняя'}`);
+    const ms = Math.min(N.msaa, maxSamples);
+    if (composer.renderTarget1.samples !== ms) for (const r of [composer.renderTarget1, composer.renderTarget2]) { r.samples = ms; r.dispose(); }
+    ui.toast(`Графика: ${q === 'ultra' ? 'HD (ультра)' : q === 'high' ? 'высокая' : q === 'low' ? 'низкая' : 'средняя'}`);
   }
   // размер окна проверяем каждый кадр: во встроенных окнах resize может не прийти, а стартовый размер бывает нулевым
   let lastW = 0, lastH = 0;

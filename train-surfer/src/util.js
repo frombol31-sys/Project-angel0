@@ -40,7 +40,7 @@ export function canvas(w, h) {
   return c;
 }
 
-export function tex(c, { repeat = [1, 1], srgb = true, aniso = 8 } = {}) {
+export function tex(c, { repeat = [1, 1], srgb = true, aniso = 16 } = {}) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeat[0], repeat[1]);

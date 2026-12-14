@@ -181,6 +181,6 @@ export function signTexture(text, { w = 1024, h = 160, bg = '#1d4f91', fg = '#ff
   x.fillText(text, w / 2, h / 2 + 4);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = 16;
   return t;
 }

@@ -246,7 +246,7 @@ function paintLivery(type, kind, len, half, noseLen) {
     if (top) cx.fillRect(x, (1 - v0) * H, 1 + R() * 3, 30 + R() * 80);
     else cx.fillRect(x, v0 * H - 30 - R() * 80, 1 + R() * 3, 30 + R() * 80);
   }
-  const mk = (c, srgb) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const mk = (c, srgb) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; };
   return { map: mk(cc, true), emissiveMap: mk(ec, true), roughnessMap: mk(rc, false) };
 }
 
