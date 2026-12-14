@@ -5,7 +5,7 @@ const KEY = 'zaceper.settings.v1';
 const DEF = { q: null, sens: 1, vol: 0.8, view: '3' };
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Math.floor(n).toLocaleString('ru-RU');
-const COL = { sapsan: '#e03a3e', dnipro: '#3b7ddd', lastochka: '#ff8c69', elektrichka: '#5cc47a', freight: '#b39b6b' };
+const COL = { sapsan: '#e03a3e', dnipro: '#3b7ddd', lastochka: '#ff8c69', elektrichka: '#5cc47a', freight: '#b39b6b', ivolga: '#9aa5b1', aero: '#ff5a4a', strizh: '#c78bff', passenger: '#d9a441' };
 
 export function loadSettings(touch) {
   let s = {};
@@ -60,14 +60,8 @@ export function initMenu({ settings, game, audio, onView, onSens, onVol, onQuali
   };
   segs('sQuality', settings.q, (v) => {
     settings.q = v; saveSettings(settings);
-    $('qHint').textContent = v === activeQ ? '' : 'Применится после перезапуска.';
-    if (v !== activeQ) {
-      $('qHint').innerHTML = '';
-      const b = document.createElement('button'); b.className = 'ghost'; b.textContent = 'Перезапустить сейчас';
-      b.style.cssText = 'font-size:13px;padding:6px 12px;min-height:36px;margin-top:4px';
-      b.onclick = () => onQuality(v);
-      $('qHint').append('Применится после перезапуска. ', b);
-    }
+    $('qHint').textContent = '';
+    onQuality(v);
   });
   const paintView = segs('sView', settings.view, (v) => { settings.view = v; saveSettings(settings); onView(v === '1'); });
   const sens = $('sSens'), vol = $('sVol');

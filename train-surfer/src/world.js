@@ -355,6 +355,9 @@ export class World {
     const own = (o) => { g.userData.owned.push(o); return o; };
     const X = i * STATION_SPACING;
     g.position.x = X;
+    // три вида станций: вокзал (каждая 4-я), обычная, полустанок
+    const kind = stationKind(i);
+    g.userData.kind = kind;
     const boxes = [];
     const W = PLATFORM_HALF_W * 2;
 
@@ -384,15 +387,15 @@ export class World {
     }
 
     // навес
-    const canopyLen = 72;
+    const canopyLen = kind === 'big' ? 150 : kind === 'small' ? 36 : 72, cx = kind === 'big' ? 5 : 10;
     const roof = new THREE.Mesh(own(new THREE.BoxGeometry(canopyLen, 0.22, 4.4)), this.mSteel);
-    roof.position.set(10, PLATFORM_H + 3.9, 0);
+    roof.position.set(cx, PLATFORM_H + 3.9, 0);
     roof.castShadow = true; roof.receiveShadow = true;
     g.add(roof);
     const roofTop = new THREE.Mesh(own(new THREE.BoxGeometry(canopyLen, 0.08, 4.6)), this.mRust);
-    roofTop.position.set(10, PLATFORM_H + 4.05, 0);
+    roofTop.position.set(cx, PLATFORM_H + 4.05, 0);
     g.add(roofTop);
-    for (let x = -24; x <= 44; x += 12) {
+    for (let x = cx - canopyLen / 2 + 2; x <= cx + canopyLen / 2 - 6; x += 12) {
       const col = new THREE.Mesh(own(new THREE.CylinderGeometry(0.13, 0.13, 3.8, 10)), this.mPole);
       col.position.set(x, PLATFORM_H + 1.9, 0);
       col.castShadow = true;
@@ -404,7 +407,7 @@ export class World {
     }
     // фонари вдоль платформы
     for (let x = -140; x <= 140; x += 28) {
-      if (x > -30 && x < 50) continue;
+      if (x > cx - canopyLen / 2 - 2 && x < cx + canopyLen / 2 + 2) continue;
       const post = new THREE.Mesh(own(new THREE.CylinderGeometry(0.07, 0.09, 4.5, 8)), this.mPole);
       post.position.set(x, PLATFORM_H + 2.25, 0);
       g.add(post);
@@ -469,6 +472,16 @@ export class World {
     kl.position.set(-24, PLATFORM_H + 2.3, 0);
     g.add(kl);
 
+    if (kind === 'big') { this.buildTerminal(g, own, boxes, X, name); return { group: g, boxes, kind }; }
+    if (kind === 'small') {
+      // полустанок: только будка кассы
+      const booth = new THREE.Mesh(own(new THREE.BoxGeometry(4, 2.6, 3)), this.mBrick);
+      booth.position.set(14, 1.3, 18); booth.castShadow = true; g.add(booth);
+      const br = new THREE.Mesh(own(new THREE.BoxGeometry(4.6, 0.25, 3.6)), this.mRoof);
+      br.position.set(14, 2.7, 18); g.add(br);
+      boxes.push(box(X + 14, 0, 2, 2.6, 1.5, 18));
+      return { group: g, boxes, kind };
+    }
     // Здание кассы за путём
     const hall = new THREE.Mesh(own(new THREE.BoxGeometry(18, 5, 8)), this.mBrick);
     hall.position.set(10, 2.5, 22);
@@ -485,8 +498,70 @@ export class World {
     kt.position.set(10, 4.3, 17.98); kt.rotation.y = Math.PI; g.add(kt);
     boxes.push(box(X + 10, 0, 9, 5, 4, 22));
 
-    return { group: g, boxes };
+    return { group: g, boxes, kind };
   }
+
+  // большой вокзал: здание с башней и часами, пешеходный мост над путями
+  buildTerminal(g, own, boxes, X, name) {
+    const hall = new THREE.Mesh(own(new THREE.BoxGeometry(56, 9, 12)), this.mBrick);
+    hall.position.set(5, 4.5, 26); hall.castShadow = true; hall.receiveShadow = true; g.add(hall);
+    const cornice = new THREE.Mesh(own(new THREE.BoxGeometry(57, 0.6, 13)), this.mRoof);
+    cornice.position.set(5, 9.2, 26); g.add(cornice);
+    for (let x = -20; x <= 30; x += 4) for (const y of [2.6, 6.4]) {
+      const w = new THREE.Mesh(own(new THREE.PlaneGeometry(2, 2.4)), this.mGlass);
+      w.position.set(x, y, 19.99); w.rotation.y = Math.PI; g.add(w);
+    }
+    // башня с часами
+    const tower = new THREE.Mesh(own(new THREE.BoxGeometry(7, 20, 7)), this.mBrick);
+    tower.position.set(5, 10, 26); tower.castShadow = true; g.add(tower);
+    const spire = new THREE.Mesh(own(new THREE.ConeGeometry(5.2, 7, 4)), this.mRoof);
+    spire.position.set(5, 23.5, 26); spire.rotation.y = Math.PI / 4; g.add(spire);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#f2ead6'; c.beginPath(); c.arc(64, 64, 60, 0, 7); c.fill();
+    c.strokeStyle = '#222'; c.lineWidth = 5; c.stroke();
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; c.fillRect(64 + Math.sin(a) * 48 - 2, 64 - Math.cos(a) * 48 - 2, 5, 5); }
+    c.lineWidth = 6; c.beginPath(); c.moveTo(64, 64); c.lineTo(64, 26); c.moveTo(64, 64); c.lineTo(92, 64); c.stroke();
+    const ct = own(new THREE.CanvasTexture(cv)); ct.colorSpace = THREE.SRGBColorSpace;
+    const clockM = own(new THREE.MeshStandardMaterial({ map: ct, emissive: 0xffffff, emissiveMap: ct, emissiveIntensity: 0.5, transparent: true }));
+    const clk = new THREE.Mesh(own(new THREE.CircleGeometry(2.6, 32)), clockM);
+    clk.position.set(5, 15, 22.47); clk.rotation.y = Math.PI; g.add(clk);
+    const tTex = own(signTexture('ВОКЗАЛ ' + name.toUpperCase(), { w: 1024, h: 128 }));
+    const tl = new THREE.Mesh(own(new THREE.PlaneGeometry(20, 2.5)), own(new THREE.MeshStandardMaterial({ map: tTex, emissive: 0xffffff, emissiveMap: tTex, emissiveIntensity: 0.6 })));
+    tl.position.set(-14, 8, 19.97); tl.rotation.y = Math.PI; g.add(tl);
+    boxes.push(box(X + 5, 0, 28, 9, 6, 26));
+    // пешеходный мост над путями (выше проводов)
+    const BX = 92, deckY = 9.2;
+    const deck = new THREE.Mesh(own(new THREE.BoxGeometry(3.2, 0.35, 40)), this.mConcrete);
+    deck.position.set(BX, deckY, 2); deck.castShadow = true; deck.receiveShadow = true; g.add(deck);
+    for (const sz of [-1, 1]) {
+      const rail = new THREE.Mesh(own(new THREE.BoxGeometry(0.08, 1.2, 40)), this.mSteel);
+      rail.position.set(BX + sz * 1.55, deckY + 0.75, 2); g.add(rail);
+    }
+    const cover = new THREE.Mesh(own(new THREE.BoxGeometry(3.6, 0.15, 40)), this.mRust);
+    cover.position.set(BX, deckY + 2.6, 2); g.add(cover);
+    for (const z of [-17, 0, 21]) {
+      const col = new THREE.Mesh(own(new THREE.BoxGeometry(0.6, deckY, 0.6)), this.mSteel);
+      col.position.set(BX, deckY / 2, z); col.castShadow = true; g.add(col);
+      boxes.push(box(X + BX, 0, 0.3, deckY, 0.3, z));
+    }
+    // лестница с моста на платформу
+    const stair = new THREE.Mesh(own(new THREE.BoxGeometry(14, 0.3, 2.2)), this.mConcrete);
+    stair.position.set(BX - 8.5, PLATFORM_H + (deckY - PLATFORM_H) / 2, 0);
+    stair.rotation.z = Math.asin((deckY - PLATFORM_H) / 14);
+    stair.position.x = BX - 1.6 - Math.cos(stair.rotation.z) * 7;
+    g.add(stair);
+    // фонари на мосту
+    for (const z of [-12, 2, 16]) {
+      const lamp = new THREE.Mesh(own(new THREE.BoxGeometry(0.4, 0.1, 1.2)), this.mLamp);
+      lamp.position.set(BX, deckY + 2.5, z); g.add(lamp);
+    }
+  }
+}
+
+export function stationKind(i) {
+  const m = ((i % 4) + 4) % 4;
+  return m === 0 ? 'big' : m === 2 ? 'small' : 'mid';
 }
 
 function box(cx, y0, hx, y1, hz, cz = 0) {

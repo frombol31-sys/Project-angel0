@@ -343,7 +343,7 @@ async function boot() {
     onView: (fp) => { firstPerson = fp; },
     onSens: () => {},
     onVol: (v) => audio.setVolume(v),
-    onQuality: () => location.reload(),
+    onQuality: (v) => applyQuality(v),
     onToMenu: () => setState('menu'),
   });
   audio.volume = settings.vol;
@@ -416,6 +416,27 @@ async function boot() {
     if (shopFrom === 'play') { setState('play'); lockPointer(); } else setState(shopFrom);
   }
 
+  // смена качества на лету — без перезагрузки страницы (из-за неё был чёрный экран)
+  function applyQuality(q) {
+    const N = QUALITY[q] || QUALITY.mid;
+    const dpr = Math.min(devicePixelRatio, TOUCH ? Math.min(1.25, N.dpr) : N.dpr);
+    renderer.setPixelRatio(dpr); composer.setPixelRatio(dpr);
+    const sh = N.shadow > 0;
+    if (sh) {
+      const sz = TOUCH ? Math.min(1024, N.shadow) : N.shadow;
+      if (weather.sun.shadow.mapSize.x !== sz) {
+        weather.sun.shadow.mapSize.set(sz, sz);
+        if (weather.sun.shadow.map) { weather.sun.shadow.map.dispose(); weather.sun.shadow.map = null; }
+      }
+    }
+    if (renderer.shadowMap.enabled !== sh) {
+      renderer.shadowMap.enabled = sh;
+      scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+    }
+    usePost = N.post; blackChecks = 0; checkFrames = 0;
+    lastW = 0; syncSize();
+    ui.toast(`Графика: ${q === 'high' ? 'высокая' : q === 'low' ? 'низкая' : 'средняя'}`);
+  }
   // размер окна проверяем каждый кадр: во встроенных окнах resize может не прийти, а стартовый размер бывает нулевым
   let lastW = 0, lastH = 0;
   function syncSize() {

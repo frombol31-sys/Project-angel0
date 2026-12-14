@@ -6,7 +6,7 @@ import { TYPES } from './trains.js';
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Math.floor(n).toLocaleString('ru-RU');
 
-const TRAIN_COL = { sapsan: '#e03a3e', dnipro: '#3b7ddd', lastochka: '#ff8c69', elektrichka: '#5cc47a', freight: '#b39b6b' };
+const TRAIN_COL = { sapsan: '#e03a3e', dnipro: '#3b7ddd', lastochka: '#ff8c69', elektrichka: '#5cc47a', freight: '#b39b6b', ivolga: '#9aa5b1', aero: '#ff5a4a', strizh: '#c78bff', passenger: '#d9a441' };
 
 export class UI {
   constructor() {

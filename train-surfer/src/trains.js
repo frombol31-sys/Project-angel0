@@ -41,6 +41,26 @@ export const TYPES = {
     stopEvery: 4, mult: 3.0, grip: 1.6, nose: 'sharp', noseLen: 7.5, panto: [2, 7], weight: 14, prof: 'pass',
     liv: { base: '#f4f5f6', roof: '#c4c8cc', bands: [[1.05, 1.25, '#59616b'], [1.25, 1.62, '#d01e2a'], [3.22, 3.28, '#d01e2a']], win: [2.35, 3.0, 1.05, 0.85], doors: 'one', cab: '#f4f5f6' },
   },
+  ivolga: {
+    name: 'Иволга', cars: 7, len: 24, gap: 1.0, vmax: 160 * KMH, accel: 0.85, decel: 1.0, dwell: [12, 16],
+    stopEvery: 1, mult: 1.3, grip: 1.05, nose: 'medium', noseLen: 3.0, panto: [1, 4], weight: 20, prof: 'pass', col: '#9aa5b1',
+    liv: { base: '#dfe3e6', roof: '#9aa1a7', bands: [[1.05, 1.35, '#3a4047'], [1.35, 1.6, '#e2312d'], [3.15, 3.22, '#e2312d']], win: [2.25, 3.1, 1.6, 0.4], doors: 'ends', cab: '#e2312d', winTint: '#1d2329' },
+  },
+  aero: {
+    name: 'Аэроэкспресс', cars: 6, len: 25, gap: 1.0, vmax: 160 * KMH, accel: 0.9, decel: 1.0, dwell: [9, 12],
+    stopEvery: 4, mult: 2.0, grip: 1.2, nose: 'round', noseLen: 3.6, panto: [1, 4], weight: 10, prof: 'pass', col: '#ff5a4a',
+    liv: { base: '#d3202a', roof: '#8e9398', bands: [[1.05, 1.3, '#2b2f35'], [1.62, 1.72, '#f4f4f4']], win: [2.3, 3.05, 1.4, 0.55], doors: 'one', cab: '#d3202a', winTint: '#1b2026' },
+  },
+  strizh: {
+    name: 'Стриж', cars: 12, len: 14, gap: 0.6, vmax: 200 * KMH, accel: 0.8, decel: 0.9, dwell: [9, 12],
+    stopEvery: 3, mult: 2.5, grip: 1.45, nose: 'sharp', noseLen: 5.5, panto: [0], weight: 9, prof: 'pass', col: '#c78bff',
+    liv: { base: '#bfc4c9', roof: '#8d9298', bands: [[1.05, 1.5, '#4b2a6b'], [1.5, 1.62, '#d3202a']], win: [2.3, 2.95, 1.0, 0.5], doors: 'one', cab: '#4b2a6b' },
+  },
+  passenger: {
+    name: 'Пассажирский', cars: 11, len: 24.5, gap: 1.2, vmax: 120 * KMH, accel: 0.4, decel: 0.7, dwell: [18, 26],
+    stopEvery: 2, mult: 1.6, grip: 0.95, nose: 'flat', noseLen: 1.0, panto: [], weight: 14, prof: 'pass', loco: true, col: '#d9a441',
+    liv: { base: '#8f2a2a', roof: '#6c7176', bands: [[1.05, 1.45, '#3d4247'], [1.55, 1.63, '#e9e4d8']], win: [2.25, 2.95, 1.1, 0.9], doors: 'ends', cab: '#b72b2b', cabStripe: '#e9e4d8' },
+  },
   freight: {
     name: 'Грузовой', cars: 18, len: 14.5, gap: 1.1, vmax: 80 * KMH, accel: 0.35, decel: 0.6, dwell: [16, 24],
     stopEvery: 2, mult: 1.3, grip: 0.85, nose: 'flat', noseLen: 1.0, panto: [0, 1], weight: 16, prof: 'freight',
@@ -369,7 +389,10 @@ export class Train {
     // состав
     const t = this.type;
     const kinds = [];
-    if (typeKey === 'freight') {
+    if (t.loco) {
+      kinds.push('loco');
+      for (let i = 1; i < t.cars; i++) kinds.push('mid');
+    } else if (typeKey === 'freight') {
       kinds.push('loco', 'locoB');
       for (let i = 0; i < t.cars - 2; i++) kinds.push(['box', 'tank', 'hopper', 'box'][Math.floor(R() * 4)]);
     } else {
@@ -452,7 +475,7 @@ export class Train {
       // поручни у дверей / лестницы
       for (const ex of [-1, 1]) for (const sz of [-1, 1]) pushM(rails, -center + ex * (len / 2 - 1.0), 0, sz * (halfW + 0.06));
       const panto = [];
-      const hasPanto = typeKey === 'freight' ? (kind === 'loco' || kind === 'locoB') : t.panto.includes(i);
+      const hasPanto = typeKey === 'freight' || t.loco ? (kind === 'loco' || kind === 'locoB') : t.panto.includes(i);
       if (hasPanto) {
         const P = S.panto(roofY);
         const px = kind === 'locoB' ? len * 0.25 : -len * 0.25;
@@ -601,7 +624,7 @@ export class TrainManager {
 
   pickType() {
     // ночью пригородные электрички и «Ласточки» не ходят
-    const keys = Object.keys(TYPES).filter((k) => !this.noCommuter || (k !== 'elektrichka' && k !== 'lastochka'));
+    const keys = Object.keys(TYPES).filter((k) => !this.noCommuter || !['elektrichka', 'lastochka', 'ivolga', 'aero'].includes(k));
     let tot = 0; for (const k of keys) tot += TYPES[k].weight;
     let r = Math.random() * tot;
     for (const k of keys) { r -= TYPES[k].weight; if (r <= 0) return k; }
