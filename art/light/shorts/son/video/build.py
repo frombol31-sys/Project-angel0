@@ -507,7 +507,11 @@ def frame(T):
     elif key == 'son':
         body = home(T, lt, k)
     elif key == 'quote':
-        body = home(T, lt + 2, k, close=True)
+        split = B['quote']['words'][1][1] - b['start']
+        if lt < split + 1.0:
+            body = home(T, lt + 2, lt / (split + 1.0), close=True)
+        else:
+            body = cam(decree(T, B['quote']['words'][6][1], lt - split - 1.0), 540, 960, lerp(1.0, 1.06, k))
     else:
         body = outro(T, lt)
     if lt < .1 and key != 'law':
