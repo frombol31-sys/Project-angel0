@@ -599,8 +599,10 @@ export class Train {
       let lim = dist;
       for (const o of trains) {
         if (o === this || o.track !== this.track) continue;
+        // впереди по ходу (сравниваем головы) — держим дистанцию, даже если уже наехали
+        if ((o.x - this.x) * this.dir <= 0) continue;
         const gap = (o.tailX() - this.x) * this.dir;
-        if (gap > 0) lim = Math.min(lim, gap - 40);
+        lim = Math.min(lim, gap - 40);
       }
       const vAllowed = Math.sqrt(2 * t.decel * Math.max(0, lim));
       let target = Math.min(t.vmax, vAllowed);
@@ -636,7 +638,24 @@ export class TrainManager {
     return 'elektrichka';
   }
 
+  // длина состава без постройки модели
+  static lengthOf(typeKey) {
+    const ty = TYPES[typeKey];
+    if (ty.loco) return 16 + (ty.cars - 1) * ty.len + (ty.cars - 1) * ty.gap;
+    if (typeKey === 'freight') return 32 + (ty.cars - 2) * ty.len + (ty.cars - 1) * ty.gap;
+    return ty.cars * (ty.len + ty.gap) - ty.gap;
+  }
+  // свободен ли отрезок пути (с запасом)
+  isFree(track, a, b, margin = 60, except = null) {
+    const lo = Math.min(a, b) - margin, hi = Math.max(a, b) + margin;
+    return this.trains.every((t) => t === except || t.track !== track || Math.max(t.x, t.tailX()) < lo || Math.min(t.x, t.tailX()) > hi);
+  }
+  // отрезок, который займёт состав с головой в headX
+  spanFree(typeKey, track, headX, margin = 60) { return this.isFree(track, headX, headX - TRACK_DIR[track] * TrainManager.lengthOf(typeKey), margin); }
+
   spawnAtStation(typeKey, track, stationIdx, dwell = 25) {
+    const head = stationIdx * STATION_SPACING + TRACK_DIR[track] * TrainManager.lengthOf(typeKey) / 2;
+    if (!this.spanFree(typeKey, track, head, 40)) return null; // путь у платформы занят
     const tr = new Train(typeKey, track, 0, this.scene);
     tr.x = tr.stopX(stationIdx);
     tr.group.position.x = tr.x;
@@ -650,25 +669,46 @@ export class TrainManager {
   // заскриптованный приезд: состав приходит на станцию и встаёт там, даже если по расписанию её проезжает
   scriptArrival(typeKey, stationIdx, px) {
     let best = null;
+    const len = TrainManager.lengthOf(typeKey);
     for (const track of [0, 1]) {
       const dir = TRACK_DIR[track];
-      const ty = TYPES[typeKey], len = ty.cars * (ty.len + ty.gap);
-      const sx = stationIdx * STATION_SPACING + dir * len / 2, from = sx - dir * 1100;
-      // путь свободен: на подходе и у платформы никого
-      const busy = this.trains.some((t) => t.track === track && Math.min(t.x, t.tailX()) < Math.max(from, sx) + 300 && Math.max(t.x, t.tailX()) > Math.min(from, sx) - 300);
-      const cost = (busy ? 1000 : 0) + Math.abs(TRACK_Z[track] - 0) + Math.random();
-      if (!best || cost < best.cost) best = { track, from, cost };
+      const sx = stationIdx * STATION_SPACING + dir * len / 2;
+      // ищем свободное место для появления: чем ближе, тем лучше; на подходе к платформе никого — плюс
+      for (const back of [1100, 1500, 2000, 2600]) {
+        const from = sx - dir * back;
+        if (!this.spanFree(typeKey, track, from, 80)) continue;
+        const clearRun = this.isFree(track, from, sx, 0);
+        const cost = back + (clearRun ? 0 : 1500) + Math.random();
+        if (!best || cost < best.cost) best = { track, from, cost };
+        break;
+      }
     }
+    if (!best) return null; // оба пути забиты — попробуем позже
     // кто стоит у этой платформы на нашем пути — отправляется, освобождая место
     for (const t of this.trains) if (t.track === best.track && t.state === 'dwell' && Math.abs(t.x - t.stopX(stationIdx)) < 5) t.dwell = Math.min(t.dwell, 3);
     const tr = new Train(typeKey, best.track, best.from, this.scene);
-    tr.v = 34; tr.stopIdx = stationIdx; tr.scripted = true;
+    tr.v = this.isFree(best.track, best.from, best.from + TRACK_DIR[best.track] * 400, 0) ? 34 : 15; tr.stopIdx = stationIdx; tr.scripted = true;
     this.trains.push(tr);
     return tr;
   }
 
+  // страховка: два состава на одном пути не могут пересекаться. Задний отводим назад и останавливаем.
+  separate() {
+    const L = this.trains;
+    for (let i = 0; i < L.length; i++) for (let j = 0; j < L.length; j++) {
+      const a = L[i], b = L[j];
+      if (i === j || a.track !== b.track || (b.x - a.x) * a.dir <= 0) continue; // b впереди a
+      const gap = (b.tailX() - a.x) * a.dir;
+      if (gap >= 8) continue;
+      a.x -= a.dir * (8 - gap); a.group.position.x = a.x;
+      a.v = Math.min(a.v, b.v);
+      this.overlaps = (this.overlaps || 0) + 1;
+    }
+  }
+
   update(dt, px, carrier) {
     for (const t of this.trains) t.update(dt, this.trains);
+    this.separate();
     // удаление далёких
     for (let i = this.trains.length - 1; i >= 0; i--) {
       const t = this.trains[i];
@@ -682,9 +722,10 @@ export class TrainManager {
       if (this.spawnTimer[track] > 0 || onTrack.length >= 3) continue;
       const dir = TRACK_DIR[track];
       const sx = px - dir * (2300 + Math.random() * 1200);
-      const clear = onTrack.every((t) => Math.abs(t.x - sx) > 1800 && Math.abs(t.tailX() - sx) > 1800);
+      const type = this.pickType();
+      const clear = onTrack.every((t) => Math.abs(t.x - sx) > 1800 && Math.abs(t.tailX() - sx) > 1800) && this.spanFree(type, track, sx, 400);
       if (!clear) { this.spawnTimer[track] = 3; continue; }
-      const tr = new Train(this.pickType(), track, sx, this.scene);
+      const tr = new Train(type, track, sx, this.scene);
       tr.v = tr.type.vmax * 0.7;
       tr.stopIdx = tr.findNextStop(sx);
       this.trains.push(tr);

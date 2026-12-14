@@ -17,6 +17,7 @@ const CREDITS = [
 ];
 const SHOTS = [3.2, 9.6, 16.0, 22.4, 28.6, 36.0]; // границы кадров
 export const INTRO_LEN = 36.0;
+const CAMX = -560; // где стоит камера во втором кадре (подальше от платформы)
 
 // гармония: ля минор — фа — до — соль, по 2.9 с
 const BEAT = 60 / 82;
@@ -161,10 +162,15 @@ export class Intro {
     const cam = this.camera, t = this.t, g = this.game;
     // кадр 2 готовим заранее: «Сапсан» летит по второму пути от станции
     if (!this.express && t > SHOTS[1] - 1.2) {
-      const tr = new Train('sapsan', 1, -380 + 200, this.scene);
-      tr.v = 62; tr.stopIdx = -3;
-      this.trains.trains.push(tr);
-      this.express = tr;
+      // голова чуть впереди камеры; весь состав должен поместиться на свободном пути (у платформы стоит «Ласточка»)
+      let head = CAMX + 150;
+      while (!this.trains.spanFree('sapsan', 1, head, 40) && head > CAMX - 200) head -= 40;
+      if (this.trains.spanFree('sapsan', 1, head, 40)) {
+        const tr = new Train('sapsan', 1, head, this.scene);
+        tr.v = 62; tr.stopIdx = -3;
+        this.trains.trains.push(tr);
+        this.express = tr;
+      } else this.express = { x: CAMX };
     }
     let shot = 0; while (shot < SHOTS.length - 1 && t >= SHOTS[shot]) shot++;
     const k0 = shot === 0 ? 0 : SHOTS[shot - 1], k1 = SHOTS[shot] ?? INTRO_LEN;
@@ -179,9 +185,9 @@ export class Intro {
     } else if (shot === 2) {
       // кадр 2: у самого пути, мимо проносится экспресс
       const tr = this.express;
-      cam.position.set(-380 + k * 3, 1.3, 4.3 - 3.4);
-      const lookX = tr ? Math.min(-376 + 20, Math.max(-420, tr.x)) : -380;
-      cam.lookAt(L(lookX, -400, 0), 2.2, 4.3 + 1);
+      cam.position.set(CAMX + k * 3, 1.3, 4.3 - 3.4);
+      const lookX = Math.min(CAMX + 24, Math.max(CAMX - 40, tr.x));
+      cam.lookAt(lookX, 2.2, 4.3 + 1);
     } else if (shot === 3) {
       // кадр 3: над крышей электрички, вдоль контактного провода к токоприёмнику
       const tr = this.trains.trains.find((q) => q.typeKey === 'elektrichka' && q.state === 'dwell') || this.trains.trains[0];

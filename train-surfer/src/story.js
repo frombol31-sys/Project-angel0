@@ -272,7 +272,7 @@ export class Story {
           if (!near) {
             const k = stationIndexAt(g.p.x);
             const tr = g.trains.scriptArrival('sapsan', k, g.p.x);
-            this.say(`«Сапсан» идёт на ${stationName(k)}, путь ${tr.track + 1}. Встанет у платформы, ждать будет долго. Беги туда.`);
+            if (tr) this.say(`«Сапсан» идёт на ${stationName(k)}, путь ${tr.track + 1}. Встанет у платформы, ждать будет долго. Беги туда.`);
           }
         }
         const okNight = !m.night || g.clock.dark > 0.6;
