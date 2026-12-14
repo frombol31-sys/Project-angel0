@@ -109,7 +109,8 @@ def hair_strands(col, style):
     return ''.join(g)
 
 
-def head_front(skin='#eab894', hair='#5a3420', style='boy', mood='calm', look=(0, 0), blink=False, faceless=False, talk=0.0):
+def head_front(skin='#eab894', hair='#5a3420', style='boy', mood='calm', look=(0, 0), blink=False, faceless=False, talk=0.0,
+               stubble=False, glasses=False):
     sd, sk2 = shade(skin, .85), shade(skin, .7)
     g = [f'<path d="M-60,-24 C-66,-90 -26,-108 0,-108 C28,-108 66,-90 60,-24 L58,{20 if style == "boy" else 0} L-58,{20 if style == "boy" else 0}Z" fill="{shade(hair, .7)}"/>']
     for sx in (-1, 1):
@@ -131,7 +132,14 @@ def head_front(skin='#eab894', hair='#5a3420', style='boy', mood='calm', look=(0
              f'<path d="M3,6 C6,16 10,22 10,28" stroke="#000" stroke-opacity=".12" stroke-width="4" fill="none"/>'
              f'<ellipse cx="-4.5" cy="31" rx="2.6" ry="1.5" fill="{shade(skin, .5)}"/><ellipse cx="4.5" cy="31" rx="2.6" ry="1.5" fill="{shade(skin, .5)}"/>'
              f'<circle cx="-1" cy="25" r="2.2" fill="#fff" opacity=".35"/>')
+    if stubble:
+        g.append(f'<path d="M-50,10 C-48,46 -24,70 0,72 C24,70 48,46 50,10 C40,30 30,36 16,38 Q0,34 -16,38 C-30,36 -40,30 -50,10Z" fill="{shade(hair, .9)}" opacity=".38"/>'
+                 f'<path d="M-18,40 Q0,34 18,40" stroke="{shade(hair, .8)}" stroke-width="5" fill="none" opacity=".5"/>')
     g.append(mouth(mood, skin, talk))
+    if glasses:
+        g.append('<rect x="-37" y="-11" width="32" height="24" rx="8" fill="#cfe6ff" fill-opacity=".18" stroke="#2a2a2a" stroke-width="3"/>'
+                 '<rect x="5" y="-11" width="32" height="24" rx="8" fill="#cfe6ff" fill-opacity=".18" stroke="#2a2a2a" stroke-width="3"/>'
+                 '<path d="M-5,-2 Q0,-6 5,-2 M-37,-4 L-50,-8 M37,-4 L50,-8" stroke="#2a2a2a" stroke-width="3" fill="none"/>')
     g.append(hair_strands(hair, style))
     g.append(f'<path d="M-44,-34 C-20,-44 20,-46 44,-34" stroke="#000" stroke-opacity=".12" stroke-width="6" fill="none"/>')  # тень у корней
     g.append(brow(-1, mood, shade(hair, .8)) + brow(1, mood, shade(hair, .8)))
@@ -174,7 +182,7 @@ def arm(x, y, a1, a2, sleeve, skin, sx):
 
 def person(x, y, s=1.0, view='front', skin='#eab894', hair='#5a3420', style='boy', top='#3d5a80', pants='#2b2f36',
            mood='calm', look=(0, 0), blink=False, faceless=False, arms=((8, 6), (8, 6)), talk=0.0, legs=True, head_tilt=0.0,
-           collar='hood', outline=True, extra=''):
+           collar='hood', outline=True, extra='', head_dy=0.0, stubble=False, glasses=False):
     sd = shade(top, .78)
     g = []
     if legs:
@@ -201,8 +209,8 @@ def person(x, y, s=1.0, view='front', skin='#eab894', hair='#5a3420', style='boy
         g.append(f'<path d="M-40,-392 Q0,-376 40,-392" stroke="{sd}" stroke-width="8" fill="none"/>'
                  f'<path d="M0,-380 L0,-240" stroke="{sd}" stroke-width="3" opacity=".6"/>')
     g.append(ra)
-    hd = head_front(skin, hair, style, mood, look, blink, faceless, talk) if view == 'front' else head_back(skin, hair, style)
-    g.append(f'<g transform="translate(0 -476) rotate({head_tilt:.2f})">{hd}</g>')
+    hd = head_front(skin, hair, style, mood, look, blink, faceless, talk, stubble, glasses) if view == 'front' else head_back(skin, hair, style)
+    g.append(f'<g transform="translate(0 {-476 + head_dy:.1f}) rotate({head_tilt:.2f})">{hd}</g>')
     g.append(extra)
     body = ''.join(g)
     if outline:
