@@ -306,7 +306,7 @@ const H0 = [0, 0, 0];
 window.renderAt = (t) => {
   const b = beatAt(t), key = b.key, lt = t - b.start, k = clamp(lt / b.dur), e = ease(k);
   people.forEach(p => p.hide()); PRICE.visible = false; handMirror.visible = false; glint.visible = false;
-  mirror.visible = mframe.visible = true; backW.visible = true; cdoorL.position.x = CX - .35 - .7; cdoorR.position.x = CX + .35 + .7;
+  mirror.visible = mframe.visible = true; backW.visible = true; shaft.visible = true; cdoorL.position.x = CX - .35 - .7; cdoorR.position.x = CX + .35 + .7;
   doorL.position.x = -.38; doorR.position.x = .38;
   hemi.intensity = 1.2; sun.intensity = 2.4; sun.castShadow = true;
   let cam, tgt, fov = 50; let sh = [0, 2, -3];
@@ -361,7 +361,7 @@ window.renderAt = (t) => {
       lady.at(CX - .85, 0, .1, {mood: 'bored', look: 0}, t); guy.at(CX + .05, 0, .45, {mood: 'bored', arms: 'cross'}, t); granny.at(CX + .85, 0, .15, {mood: 'sad', arms: 'down'}, t);
       cam = L3([CX + .1, 1.5, 4.6], [CX, 1.6, 3.6], e); tgt = [CX, 1.4, -.5]; sh = [CX, 1, 0]; break; }
     case 'now': {
-      backW.visible = false; mirror.visible = mframe.visible = false; setInd(30 + Math.floor(lt * 3));
+      backW.visible = false; shaft.visible = false; mirror.visible = mframe.visible = false; setInd(30 + Math.floor(lt * 3));
       const arrive = lt > b.dur - 1.4;
       lady.at(CX - .8, 0, -.2, {mood: arrive ? 'shock' : 'happy', arms: arrive ? 'down' : 'hair'}, t);
       guy.at(CX + .05, 0, -.4, {mood: arrive ? 'shock' : 'grin', arms: arrive ? 'down' : 'point', look: -2}, t);
