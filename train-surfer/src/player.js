@@ -4,6 +4,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const DOWN = new THREE.Vector3(0, -1, 0);
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4();
+const _pv = new THREE.Vector3();
 
 // Сужающийся цилиндр со скруглёнными концами — сегмент конечности, растёт вниз от шарнира
 function segGeo(len, r0, r1, seg = 12) {
@@ -221,7 +222,13 @@ export class PlayerModel {
     const targets = st.hands || [];
     this.root.updateMatrixWorld(true);
     A.forEach((a, i) => {
-      const tg = targets[1 - i]; // руки в игре: 0 — левая, 1 — правая; у модели правая рука с -x
+      let tg = targets[1 - i]; // руки в игре: 0 — левая, 1 — правая; у модели правая рука с -x
+      if (!tg && this.phoneArm === i) {
+        // телефон: кисть перед лицом, чуть к своей стороне
+        this.head.getWorldPosition(_pv);
+        const sy = Math.sin(yaw), cy = Math.cos(yaw);
+        tg = _pv.set(_pv.x + sy * 0.3 - cy * a.s * 0.06, _pv.y - 0.2, _pv.z + cy * 0.3 + sy * a.s * 0.06);
+      }
       if (tg) {
         a.w = Math.min(1, a.w + dt * 8);
         this.reach(a, tg, Math.min(1, dt * 16));

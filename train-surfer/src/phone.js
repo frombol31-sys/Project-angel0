@@ -23,6 +23,11 @@ export class Phone {
   constructor({ game, trains, weather, audio }) {
     Object.assign(this, { game, trains, weather, audio });
     this.el = $('phone');
+    this.p3 = $('ph3d');
+    // на экранах с высокой плотностью 3D-слой рисуется мыльно: после анимации появления кладём телефон «плоско»
+    this.el.querySelector('.ph-in').addEventListener('animationend', () => { if (devicePixelRatio > 1.25) this.el.classList.add('flat'); });
+    this.tilt = { x: 0, y: 0, mx: 0.5, my: 0.5, t: 0 };
+    addEventListener('mousemove', (e) => { this.tilt.mx = e.clientX / innerWidth; this.tilt.my = e.clientY / innerHeight; });
     this.screen = $('phScreen');
     this.body = $('phBody');
     this.app = null;     // открытое приложение
@@ -30,6 +35,10 @@ export class Phone {
     this.open = false;
     this.unread = { lexa: 0, job: 1 };
     this.story = null;   // подключается снаружи
+    // пока палец/кнопка мыши нажаты — экран не перерисовываем, иначе нажатие теряется
+    this.el.addEventListener('pointerdown', () => { this.pressing = true; });
+    addEventListener('pointerup', () => { setTimeout(() => { this.pressing = false; }, 0); });
+    addEventListener('pointercancel', () => { this.pressing = false; });
     this.el.addEventListener('click', (e) => {
       const a = e.target.closest('[data-app]');
       if (a) { this.app = a.dataset.app; this.thread = null; this.tap(); this.render(); return; }
@@ -58,13 +67,30 @@ export class Phone {
     this.open = on;
     this.game.phoneOpen = on;
     this.el.classList.toggle('hidden', !on);
+    if (on) { this.el.classList.remove('flat'); this.tf = null; }
     if (on) { this.shown = null; this.render(); this.audio.tone && this.audio.tone(1400, 0.04, 0.05, 'sine'); }
   }
 
   update(dt) {
     if (!this.open) return;
+    if (!this.el.classList.contains('flat')) this.tiltUpdate(dt);
     this.t = (this.t || 0) - dt;
     if (this.t <= 0) { this.t = 0.5; this.render(); }
+  }
+
+  tiltUpdate(dt) {
+    // объём: телефон слегка поворачивается за курсором и покачивается в руке
+    const T = this.tilt, g = this.game;
+    T.t += dt;
+    // качка только на ходу поезда: пока телефон неподвижен, браузер рисует экран чётко
+    const sway = g.mode === 'hang' || g.mode === 'climb' ? 2.2 : g.carrier && g.carrier.v > 1 ? 1.4 : 0;
+    const touch = document.body.classList.contains('touch');
+    const ty = (touch ? -6 : -9 + (T.mx - 0.5) * 14) + Math.sin(T.t * 1.3) * sway;
+    const tx = (touch ? 3 : 5 - (T.my - 0.5) * 10) + Math.sin(T.t * 1.7 + 1) * sway * 0.7;
+    const k = Math.min(1, dt * 6);
+    T.x += (tx - T.x) * k; T.y += (ty - T.y) * k;
+    const tf = `rotateX(${T.x.toFixed(1)}deg) rotateY(${T.y.toFixed(1)}deg) rotateZ(${(Math.sin(T.t * 0.9) * sway * 0.3).toFixed(1)}deg)`;
+    if (tf !== this.tf) { this.tf = tf; this.p3.style.transform = tf; this.p3.style.setProperty('--ga', (105 + T.y * 3).toFixed(0) + 'deg'); }
   }
 
   status() {
@@ -98,7 +124,7 @@ export class Phone {
     }
     const html = fn ? fn.call(this) : this.home();
     const box = $('phScroll');
-    if (html !== this.last && box) {
+    if (html !== this.last && box && !this.pressing) {
       const st = box.scrollTop, atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 4;
       box.innerHTML = html; this.last = html;
       box.scrollTop = this.thread && (atEnd || st === 0) ? box.scrollHeight : st;

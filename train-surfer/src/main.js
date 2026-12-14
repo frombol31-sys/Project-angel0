@@ -19,6 +19,7 @@ import { loadSettings, saveSettings, initMenu } from './menu.js';
 import { Phone } from './phone.js';
 import { Story } from './story.js';
 import { Loader } from './loader.js';
+import { PhoneModel } from './phonemodel.js';
 
 const loader = new Loader(document.getElementById('loading'));
 const step = (t, pct) => { loader.set(t, pct); return new Promise((r) => setTimeout(r, 16)); };
@@ -350,6 +351,7 @@ async function boot() {
   game.touch = TOUCH;
   const phone = new Phone({ game, trains, weather, audio });
   const story = new Story({ game, ui, audio });
+  const phoneModel = new PhoneModel(); scene.add(phoneModel.group);
   phone.story = story;
   phone.onClose = () => togglePhone(false);
   window.__z.story = story;
@@ -544,8 +546,9 @@ async function boot() {
       pos: game.p, yaw: game.yaw, speed: game.mode === 'walk' ? relSpeed : 0, crouch: game.crouch,
       mode: game.mode, air: !game.onGround && game.mode === 'walk', side: game.attach ? game.attach.pt.side : 0,
       climbT: game.climbT || 0, windLean,
-      hands: game.handTargets, look: pitch,
+      hands: game.handTargets, look: phone.open && !firstPerson ? -0.6 : pitch,
     });
+    phoneModel.update(dt, model, phone.open && state === 'play' && !firstPerson && game.mode !== 'dead', game.handTargets || [], game.clock, phone.unreadTotal, game.clock.dark);
     // подсветка ближайшего поручня
     const rm = game.reachMark;
     if (rm && state === 'play' && game.mode === 'walk') {

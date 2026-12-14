@@ -45,8 +45,26 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #clock{display:flex;align-items:baseline;justify-content:flex-end;gap:8px;margin-bottom:2px}
 #clockT{font:700 24px Oswald,sans-serif;color:#fff;letter-spacing:.02em}
 #clockD{font:500 12px Oswald,sans-serif;letter-spacing:.08em;color:#9aa0a6;text-transform:uppercase}
-#phone{position:fixed;right:max(26px,env(safe-area-inset-right));bottom:16px;z-index:16;height:min(620px,calc(100vh - 32px));aspect-ratio:58.6/123.8;border-radius:15%/7.1%;background:linear-gradient(90deg,#26272a,#3b3d41 8%,#2d2e31 50%,#3b3d41 92%,#26272a);box-shadow:inset 0 0 0 1.5px #8e9196,inset 0 0 0 3px #1b1c1e,0 0 0 1px #0b0b0c,0 26px 50px rgba(0,0,0,.6);animation:phIn .22s ease-out;font-family:'Helvetica Neue',Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-@keyframes phIn{from{transform:translateY(60px);opacity:0}}
+#phone{--h:min(620px,calc(100vh - 32px));--d:calc(var(--h)*.0615);position:fixed;right:max(30px,env(safe-area-inset-right));bottom:16px;z-index:16;height:var(--h);aspect-ratio:58.6/123.8;perspective:1300px;font-family:'Helvetica Neue',Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+#phone .ph-in{position:absolute;inset:0;transform-style:preserve-3d;animation:phIn .55s cubic-bezier(.2,.8,.25,1)}
+#phone .ph3d{position:absolute;inset:0;transform-style:preserve-3d}
+#phone .ph-face{backface-visibility:hidden;position:absolute;inset:0;border-radius:15%/7.1%;transform:translateZ(calc(var(--d)/2));background:linear-gradient(90deg,#26272a,#3b3d41 8%,#2d2e31 50%,#3b3d41 92%,#26272a);box-shadow:inset 0 0 0 1.5px #8e9196,inset 0 0 0 3px #1b1c1e}
+#phone .ph-face::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(var(--ga,115deg),rgba(255,255,255,0) 35%,rgba(255,255,255,.09) 48%,rgba(255,255,255,0) 60%);mix-blend-mode:screen}
+#phone .ph-l{position:absolute;inset:0;border-radius:15%/7.1%;transform:translateZ(calc(var(--d)*(var(--k) - .5)));background:linear-gradient(90deg,#55585d,#a7abb1 12%,#7d8186 50%,#a7abb1 88%,#55585d);box-shadow:inset 0 0 0 1px rgba(0,0,0,.35)}
+#phone .ph-rear{position:absolute;inset:0;border-radius:15%/7.1%;transform:translateZ(calc(var(--d)/-2)) rotateY(180deg);background:linear-gradient(180deg,#1c1d20 0 10.5%,#5b5e63 10.5% 11.2%,#8a8d92 11.2%,#76797e 50%,#8a8d92 88.8%,#5b5e63 88.8% 89.5%,#1c1d20 89.5%);box-shadow:inset 0 0 0 1.5px #9a9da2}
+#phone .ph-rear .lens{position:absolute;top:2.6%;left:8%;width:10%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 40%,#3b4b6a 0 18%,#08090b 30% 58%,#2b2c2f 60% 70%,#a9acb1 72%)}
+#phone .ph-rear .flash{position:absolute;top:3.4%;left:21%;width:5%;aspect-ratio:1;border-radius:50%;background:radial-gradient(#fff4d6,#d9b97a 60%,#6b6c70 64%)}
+#phone .ph-rear .mark{position:absolute;top:46%;left:0;right:0;text-align:center;font:600 calc(var(--h)*.03)/1 Oswald,sans-serif;letter-spacing:.3em;color:rgba(30,31,34,.55)}
+#phone .ph-side{position:absolute;background:linear-gradient(90deg,#5d6065,#b9bcc1,#6a6d72);border-radius:2px;transform:translateZ(0)}
+#phone .ph-side.vol{left:-1.6%;width:1.8%;height:5.5%}
+#phone .ph-side.mute{left:-1.6%;width:1.8%;height:3%;top:11%}
+#phone .ph-side.pwr{top:-.8%;height:.9%;width:13%;right:16%}
+#phone.flat{perspective:none}
+#phone.flat .ph-in,#phone.flat .ph3d{transform:none!important;transform-style:flat}
+#phone.flat .ph-l,#phone.flat .ph-rear,#phone.flat .ph-shadow{display:none}
+#phone.flat .ph-face{transform:none;box-shadow:inset 0 0 0 1.5px #8e9196,inset 0 0 0 3px #1b1c1e,-3px 2px 0 0 #7d8186,-4px 3px 0 0 #4a4c50,0 26px 50px rgba(0,0,0,.6)}
+#phone .ph-shadow{position:absolute;inset:4% 2% -2% 6%;border-radius:15%/7.1%;background:rgba(0,0,0,.55);filter:blur(22px);transform:translateZ(calc(var(--d)*-1.5))}
+@keyframes phIn{from{transform:translateY(70%) rotateX(35deg) rotateY(-150deg) rotateZ(-8deg);opacity:0}30%{opacity:1}}
 #phone.buzz{animation:buzz .4s}
 @keyframes buzz{20%,60%{transform:translateX(-4px) rotate(-1deg)}40%,80%{transform:translateX(4px) rotate(1deg)}}
 #phone .spk{position:absolute;top:6.6%;left:50%;width:16%;height:.9%;margin-left:-8%;border-radius:4px;background:#0d0d0e;box-shadow:inset 0 1px 1px #000,0 1px 0 rgba(255,255,255,.08)}
@@ -117,7 +135,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #phoneBtnDot{position:absolute;top:2px;right:4px;width:9px;height:9px;border-radius:50%;background:#ff3b30}
 #ttop button{position:relative}
 body.touch #phone.buzz{animation:none}
-body.touch #phone{right:auto;left:50%;transform:translateX(-50%);bottom:6px;height:calc(100vh - 12px);animation:none}
+body.touch #phone{--h:calc(100vh - 12px);right:auto;left:50%;transform:translateX(-50%);bottom:6px}
 #station{font-size:13px;color:#d4d8dc}
 #bl{left:14px;bottom:14px}
 #speed{font:700 54px Oswald,sans-serif;line-height:1}
@@ -336,14 +354,19 @@ body.touch #tr #weather,body.touch #tr #station{display:none}
     <button id="btnHandL" data-hold="HandL" class="big">Л</button><button id="btnHandR" data-hold="HandR" class="big">П</button><button data-key="Space" class="big">Прыжок</button>
   </div>
 </div>
-<div id="phone" class="hidden">
+<div id="phone" class="hidden"><div class="ph-in"><div class="ph3d" id="ph3d">
+  <div class="ph-shadow"></div>
+  <div class="ph-rear"><i class="lens"></i><i class="flash"></i><div class="mark">СВЯЗЬ</div></div>
+  <div class="ph-l" style="--k:0.04"></div><div class="ph-l" style="--k:0.117"></div><div class="ph-l" style="--k:0.193"></div><div class="ph-l" style="--k:0.27"></div><div class="ph-l" style="--k:0.347"></div><div class="ph-l" style="--k:0.423"></div><div class="ph-l" style="--k:0.5"><i class="ph-side mute"></i><i class="ph-side vol" style="top:17%"></i><i class="ph-side vol" style="top:24.5%"></i><i class="ph-side pwr"></i></div><div class="ph-l" style="--k:0.577"></div><div class="ph-l" style="--k:0.653"></div><div class="ph-l" style="--k:0.73"></div><div class="ph-l" style="--k:0.807"></div><div class="ph-l" style="--k:0.883"></div><div class="ph-l" style="--k:0.96"></div>
+  <div class="ph-face">
   <i class="fcam"></i><i class="spk"></i>
   <div class="ph-screen" id="phScreen">
     <div class="ph-status"><span class="l"><span class="dots"><i></i><i></i><i></i><i></i><i class="o"></i></span>Связь</span><span id="phTime"></span><span class="r"><span id="phBat"></span><span class="ph-bat"><i id="phBatI"></i></span></span></div>
     <div id="phBody"></div>
   </div>
   <button class="hbtn" id="phHome" aria-label="Домой"></button>
-</div>
+  </div>
+</div></div></div>
 <div id="hurt"></div><div id="flash"></div>
 
 <div class="ov hidden" id="menu">
