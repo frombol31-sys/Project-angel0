@@ -332,7 +332,7 @@
 ---
 
 ## Шортс: домашнее задание на доске — СЗАДИ (AI Protocol, серия «Скрытое послание»)
-Файл: `videos/short_Doska_Szadi.mp4` (9:16, ~48 с). Папка: `art/shorts_dark/doska/`.
+Файл: `videos/short_Doska_Szadi_25D.mp4` — основной, стиль 2.5D Ремастер (`art/shorts_dark/doska/v25/`); 3D-вариант — `videos/short_Doska_Szadi.mp4` (`doska/video/`). 9:16, ~48 с.
 
 **Название:** Учитель написал домашку… прочитай первые буквы 😨 #shorts
 
