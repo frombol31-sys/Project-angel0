@@ -341,6 +341,30 @@ body.touch .mb.start{right:auto;left:50%;transform:translateX(-50%);bottom:auto;
 }
   #btnUp { background: #f5c400 !important; color: #141414 !important; font-weight: 800; border-color: #f5c400 !important; animation: upPulse 1.1s ease-in-out infinite; }
   @keyframes upPulse { 50% { box-shadow: 0 0 0 6px rgba(245,196,0,.25); } }
+/* --- выбор и концовки --- */
+#choice{position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(0,0,0,.55),rgba(0,0,0,.85));font-family:Oswald,sans-serif}
+.chin{text-align:center;max-width:560px;width:90vw;animation:crIn 1s both}
+.chin i{font-style:normal;color:#7fd0ff;letter-spacing:.3em;text-transform:uppercase;font-size:14px}
+.chin h2{font:400 clamp(34px,6vw,60px)/1 'Rubik Mono One',Oswald,sans-serif;color:#fff;margin:.3em 0 .8em}
+#chOpts{display:flex;flex-direction:column;gap:12px}
+#chOpts button{font:500 20px Oswald,sans-serif;letter-spacing:.05em;padding:16px 20px;background:rgba(255,255,255,.06);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:0;cursor:pointer;transition:background .2s,color .2s}
+#chOpts button:hover,#chOpts button:focus{background:#ffd400;color:#111;outline:none}
+#chOpts button.secret{border-color:#9b7bff;color:#cdbbff}
+#ending{position:fixed;inset:0;z-index:46;background:#000;color:#fff;font-family:Oswald,sans-serif;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#ending.on .ibar{height:11vh}
+#enLine{max-width:min(820px,86vw);text-align:center;font-size:clamp(20px,3vw,34px);line-height:1.35;font-weight:400;letter-spacing:.02em}
+#enLine.show{animation:crIn 1.2s cubic-bezier(.2,.7,.2,1) both}
+#enCard{text-align:center;max-width:min(880px,92vw);animation:crIn 1.2s both;cursor:default}
+#enCard i{font-style:normal;color:#ffd400;letter-spacing:.35em;text-transform:uppercase;font-size:clamp(13px,1.6vw,18px)}
+#enCard h2{font:400 clamp(34px,6.5vw,72px)/1 'Rubik Mono One',Oswald,sans-serif;margin:.25em 0 .7em}
+#enGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:22px}
+#enGrid div{border:1px solid rgba(255,255,255,.15);padding:10px 6px;font-size:14px;color:#8a8f96;letter-spacing:.05em}
+#enGrid div b{display:block;color:#fff;font-size:16px;font-weight:500}
+#enGrid div.got{border-color:#ffd400}
+#enGrid div.now{background:#ffd400}#enGrid div.now,#enGrid div.now b{color:#111}
+.enBtns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+#enMenu{font:600 18px Oswald,sans-serif;letter-spacing:.06em;background:#ffd400;color:#111;border:0;padding:12px 28px;border-radius:10px;cursor:pointer}
+#enSkip{position:absolute;right:3vw;bottom:calc(11vh + 14px);font-size:13px;letter-spacing:.12em;color:rgba(255,255,255,.45);text-transform:uppercase}
 /* --- интро --- */
 #intro{position:fixed;inset:0;z-index:40;pointer-events:none;font-family:Oswald,'Arial Narrow',sans-serif;color:#fff}
 #intro .ibar{position:absolute;left:0;right:0;height:0;background:#000;transition:height 1.2s cubic-bezier(.2,.7,.2,1);z-index:2}
@@ -371,6 +395,12 @@ body.touch .mb.start{right:auto;left:50%;transform:translateX(-50%);bottom:auto;
 <div id="app"></div>
 
 <div id="loading"></div>
+<div id="choice" class="hidden"><div class="chin"><i>Лёха ждёт ответа</i><h2>Что дальше?</h2><div id="chOpts"></div></div></div>
+<div id="ending" class="hidden"><div class="ibar t"></div><div class="ibar b"></div>
+  <div id="enLine"></div>
+  <div id="enCard" class="hidden"><i id="enKind"></i><h2 id="enName"></h2><div id="enGrid"></div>
+    <div class="enBtns"><button id="enMenu">В меню</button><button id="enAgain" class="ghost">Пройти сюжет заново</button></div></div>
+  <div id="enSkip">Коснись — дальше</div></div>
 <div id="intro" class="hidden"><div class="ibar t"></div><div class="ibar b"></div><div id="inCred"></div>
   <div id="inTitle"><svg viewBox="0 0 100 88" aria-hidden="true"><path d="M50 4 96 84H4Z" fill="#ffd400" stroke="#111" stroke-width="6" stroke-linejoin="round"/><path d="M55 24 36 54h13l-6 22 21-32H50l7-20Z" fill="#111"/></svg><div><b>ЗАЦЕПЕР</b><i>ЛИНИЯ 3 кВ</i></div></div>
   <div id="inFade"></div><div id="inSkip"></div></div>
@@ -434,7 +464,7 @@ body.touch .mb.start{right:auto;left:50%;transform:translateX(-50%);bottom:auto;
       <button class="mi" data-panel="pControls" data-sfx>Управление</button>
       <button class="mi" data-panel="pTrains" data-sfx>Составы</button>
     </nav>
-    <div class="mfoot"><span class="ver">v0.9.0</span><span class="plate">Игра. На настоящей железной дороге за такое платят жизнью.</span></div>
+    <div class="mfoot"><span class="ver">v1.0.0</span><span class="plate">Игра. На настоящей железной дороге за такое платят жизнью.</span></div>
   </div>
   <aside class="profile" id="profile"></aside>
 </div>

@@ -102,6 +102,17 @@ export class FX {
     for (let i = 0; i < 5; i++) this.norm.spawn(p.x, p.y + 0.3, p.z, v.x * 0.15 + (Math.random() - 0.5), 0.4 + Math.random() * 0.4, (Math.random() - 0.5), 2.5, 0.5, 0.45, 0.42, 0.38, 0.35, 3, 0.9);
   }
 
+  // брызги воды из-под колёс и с крыши
+  spray(p, v, n = 5) {
+    for (let i = 0; i < n; i++) {
+      const c = 0.7 + Math.random() * 0.15;
+      this.norm.spawn(p.x, p.y, p.z, v.x * 0.35 + (Math.random() - 0.5) * 2.5, 0.6 + Math.random() * 2.4, v.z + (Math.random() - 0.5) * 1.5,
+        0.45 + Math.random() * 0.4, 0.018 + Math.random() * 0.02, c, c + 0.04, c + 0.08, 0.55, 2);
+    }
+    const m = 0.62 + Math.random() * 0.1;
+    this.norm.spawn(p.x, p.y + 0.2, p.z, v.x * 0.2, 0.3 + Math.random() * 0.4, v.z * 0.6, 1.1 + Math.random() * 0.6, 0.35, m, m + 0.03, m + 0.06, 0.16, 3, 1.4);
+  }
+
   smoke(p, dark = 0.18) {
     this.norm.spawn(p.x + (Math.random() - 0.5) * 0.3, p.y, p.z + (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3 + 0.4, 0.7 + Math.random() * 0.5, (Math.random() - 0.5) * 0.3,
       2.5 + Math.random() * 2, 0.25, dark, dark, dark * 1.05, 0.5, 3, 0.7);

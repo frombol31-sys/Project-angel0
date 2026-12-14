@@ -44,7 +44,7 @@ export const MISSIONS = [
     title: 'Сапсан', reward: 600,
     brief: ['Пора по-взрослому. «Сапсан» на малых станциях не тормозит. Лови его на остановке — или на ходу, если псих.', 'Проедь на нём километр.'],
     obj: 'Проедь на «Сапсане»', dist: 1000, train: 'sapsan',
-    done: ['Двести с лишним в час... Я сам на нём ни разу не решился.'],
+    done: ['Двести с лишним в час... Я сам на нём ни разу не решился.', 'Старые зацеперы говорят: кто прокатится на всех составах линии, тот однажды доедет до Конечной. Байки, наверное.'],
   },
   {
     title: 'Ночная смена', reward: 500,
@@ -60,12 +60,62 @@ export const MISSIONS = [
     done: ['Есть. Это лучшее, что у нас было.'],
   },
 ];
-const EPILOGUE = [
+// После восьмой миссии — выбор. От него и от того, как ты прошёл сюжет, зависит концовка.
+const BEFORE_CHOICE = [
   'Ролик залетел. Миллион за ночь.',
   'Только знаешь... Вчера на Сортировочной пацан сорвался. Насмерть. Ему было шестнадцать.',
-  'Я удаляю канал. И завязываю.',
-  'Ты тоже подумай. Это не игра.',
+  'Мне пишут рекламщики. Хотят ещё. Жёстче.',
+  'Я не знаю, что дальше. Решай сам.',
 ];
+// дополнительная миссия, если выбрал «ещё ролик»
+export const FINAL_STUNT = {
+  title: 'Последний кадр', reward: 3000, final: true,
+  brief: ['Ладно. Тогда так: встань во весь рост на крыше, больше девяноста в час. Пять секунд.', 'Держись у самого края, подальше от провода. Я... не буду смотреть.'],
+  obj: 'Стой во весь рост на крыше быстрее 90 км/ч', timer: 5,
+  cond: (g) => g.mode === 'walk' && !!g.carrier && !g.crouch && g.carrier.v * 3.6 > 90,
+  done: [],
+};
+export const ALL_TRAINS = ['elektrichka', 'lastochka', 'dnipro', 'sapsan', 'ivolga', 'aero', 'strizh', 'passenger', 'freight'];
+export const ENDINGS = {
+  vbad: { name: 'Прямой эфир', kind: 'Очень плохая', lines: [
+    'Ты встал во весь рост. Ветер, дождь, сто километров в час.',
+    'Трансляцию смотрели сорок тысяч человек.',
+    'Вспышку они увидели раньше, чем поняли, что случилось.',
+    'Запись удалили через час. Её успели скачать.',
+    'Лёха больше никогда не выходил на связь.'] },
+  bad: { name: 'Миллион просмотров', kind: 'Плохая', lines: [
+    'Ты выстоял. Ролик набрал миллион за ночь.',
+    'Потом второй. Потом третий.',
+    'Лёха перестал отвечать. Ты снимал уже один.',
+    'Рекламодатели, фанаты, сторис. И каждый раз — чуть быстрее, чуть выше.',
+    'Остановиться так и не получилось.'] },
+  normal: { name: 'Обычная жизнь', kind: 'Нормальная', lines: [
+    'Ты удалил карту депо и продал экшн-камеру.',
+    'Учёба, подработка, друзья. Обычные вечера.',
+    'Иногда, стоя на платформе, ты слышишь, как гудит провод.',
+    'И просто ждёшь свою электричку. Внутри.'] },
+  good: { name: 'Лёха', kind: 'Хорошая', lines: [
+    'Ты позвонил Лёхе. Говорили до утра.',
+    'Через неделю вы сняли новый ролик — без зацепов.',
+    'Про пацана с Сортировочной. Про то, как бьёт дуга. Про тех, кто не доехал.',
+    'Его показали в школах по всей области.',
+    'Лёха теперь волонтёр. Ты — монтажёр. Канал жив.'] },
+  best: { name: 'Кабина', kind: 'Самая лучшая', lines: [
+    'Ты не сорвался ни разу. И всё равно решил, что хватит.',
+    'Осенью ты поступил в железнодорожный техникум.',
+    'Через три года ты впервые сам повёл «Ласточку».',
+    'На одной станции у края платформы стоял пацан в капюшоне и смотрел на поручень.',
+    'Ты дал гудок. Он отошёл от края.',
+    'Лучший кадр в твоей жизни. И его никто не снимал.'] },
+  secret: { name: 'Конечная', kind: 'Секретная', lines: [
+    'Последняя электричка до Конечной ушла в 23:58. Ты был в ней один.',
+    'Станция заброшена лет двадцать. Табло погасло, фонарь мигает.',
+    'На бетонном столбе выцарапано: «ЛЁХА, 2006».',
+    'Ты открыл телефон. Все сообщения от Лёхи на месте. С номера, которого не существует.',
+    'Новое сообщение: «Спасибо, что доехал. Теперь — домой. Внутри вагона».'] },
+};
+export const ENDING_ORDER = ['vbad', 'bad', 'normal', 'good', 'best', 'secret'];
+export function unlockedEndings() { try { return JSON.parse(localStorage.getItem('zaceper.endings.v1') || '[]'); } catch (e) { return []; } }
 
 export class Story {
   constructor({ game, ui, audio, clock }) {
@@ -79,6 +129,7 @@ export class Story {
     this.subT = 0;
     this.t = 0;
     this.prog = 0;
+    this.deaths = 0; this.rode = []; this.extra = false; this.ending = null;
     this.needsAttention = false;
     this.load();
     // тап по субтитрам — следующая реплика
@@ -86,15 +137,16 @@ export class Story {
     if (sub) sub.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.subT = Math.min(this.subT, 0.01); });
   }
 
-  get cur() { return this.missions[this.idx]; }
+  get cur() { return this.idx < this.missions.length ? this.missions[this.idx] : this.extra && !this.ending && this.idx === this.missions.length ? FINAL_STUNT : null; }
+  get finished() { return !!this.ending; }
   load() {
     try {
       const s = JSON.parse(localStorage.getItem('zaceper.story.v1') || 'null');
-      if (s) { this.idx = s.idx || 0; this.log = s.log || []; }
+      if (s) { this.idx = s.idx || 0; this.log = s.log || []; this.deaths = s.deaths || 0; this.rode = s.rode || []; this.extra = !!s.extra; this.ending = s.ending || null; }
     } catch (e) { /* */ }
   }
-  save() { try { localStorage.setItem('zaceper.story.v1', JSON.stringify({ idx: this.idx, log: this.log.slice(-60) })); } catch (e) { /* */ } }
-  reset() { this.idx = 0; this.log = []; this.phase = 'idle'; this.save(); }
+  save() { try { localStorage.setItem('zaceper.story.v1', JSON.stringify({ idx: this.idx, log: this.log.slice(-60), deaths: this.deaths, rode: this.rode, extra: this.extra, ending: this.ending })); } catch (e) { /* */ } }
+  reset() { this.idx = 0; this.log = []; this.phase = 'idle'; this.deaths = 0; this.rode = []; this.extra = false; this.ending = null; this.choiceAsk = false; this.save(); }
 
   say(text, me = false) {
     const c = this.game.clock;
@@ -106,7 +158,8 @@ export class Story {
   // включить сюжет (из меню)
   start() {
     this.on = true;
-    if (this.idx >= this.missions.length) { this.ui.toast('Сюжет пройден. Можно кататься свободно.'); return; }
+    if (this.ending) { this.ui.toast(`Сюжет пройден: концовка «${ENDINGS[this.ending].name}». Сбрось прогресс, чтобы пройти заново`); return; }
+    if (!this.cur) { this.phase = 'passed'; this.t = 0; this.choiceAsk = true; return; } // выбор ещё не сделан
     if (this.phase === 'idle' || this.phase === 'passed') this.begin();
   }
   stop() { this.on = false; this.phase = 'idle'; this.subs = []; $('subs').classList.add('hidden'); $('objective').classList.add('hidden'); }
@@ -145,13 +198,37 @@ export class Story {
     this.banner(`МИССИЯ ВЫПОЛНЕНА<small>+${fmt(m.reward)} ₽</small>`, 'pass');
     if (this.audio.tone) [523, 659, 784, 1047].forEach((f, i) => this.audio.tone(f, 0.5, 0.09, 'triangle', i * 0.12));
     m.done.forEach((d) => this.say(d));
+    if (m.final) { this.phase = 'passed'; this.idx++; this.finish('bad'); return; }
     this.idx++;
     this.phase = 'passed'; this.t = 0;
-    if (this.idx >= this.missions.length) { EPILOGUE.forEach((d) => this.say(d)); this.finale = true; }
+    if (this.idx >= this.missions.length) { BEFORE_CHOICE.forEach((d) => this.say(d)); this.choiceAsk = true; }
     this.save();
   }
 
+  // выбор после восьмой миссии
+  options() {
+    const o = [{ id: 'more', text: 'Ещё один ролик. Самый жёсткий' }, { id: 'quit', text: 'Завязать' }];
+    if (ALL_TRAINS.every((k) => this.rode.includes(k))) o.push({ id: 'end', text: 'Поехать на Конечную', secret: true });
+    return o;
+  }
+  choose(id) {
+    if (id === 'more') { this.extra = true; this.save(); this.on = true; this.begin(); return; }
+    if (id === 'end') return this.finish('secret');
+    this.finish(this.deaths === 0 ? 'best' : this.deaths <= 3 ? 'good' : 'normal');
+  }
+  finish(id) {
+    this.ending = id; this.phase = 'idle'; this.on = false; this.subs = [];
+    const u = unlockedEndings(); if (!u.includes(id)) u.push(id);
+    try { localStorage.setItem('zaceper.endings.v1', JSON.stringify(u)); } catch (e) { /* */ }
+    this.save();
+    $('objective').classList.add('hidden');
+    if (this.onEnding) this.onEnding(id);
+  }
+
   failed() {
+    if (this.on) { this.deaths++; this.save(); }
+    // сорвался на последнем трюке — это и есть концовка
+    if (this.on && this.cur && this.cur.final && this.phase === 'active') { this.on = false; setTimeout(() => this.finish('vbad'), 4200); return; }
     if (!this.on || this.phase !== 'active') return;
     this.banner('МИССИЯ ПРОВАЛЕНА<small>Начни со станции и попробуй снова</small>', 'fail');
     this.prog = 0; this.dist = 0; this.phase = 'brief'; this.t = 2;
@@ -170,13 +247,16 @@ export class Story {
     }
     const obj = $('objective');
     if (!this.on || g.mode === 'dead') { obj.classList.add('hidden'); return; }
+    // на каких составах уже прокатился (для секретной концовки)
+    const rt = riding(g);
+    if (rt && rt.v > 2 && !this.rode.includes(rt.typeKey)) { this.rode.push(rt.typeKey); this.save(); }
     if (this.phase === 'brief') {
       this.t += dt;
       if (this.t > 2.5) this.phase = 'active';
     } else if (this.phase === 'passed') {
       this.t += dt;
-      if (this.finale && this.t > 14) { this.finale = false; this.banner('СЮЖЕТ ПРОЙДЕН<small>Спасибо, что играл. Береги себя.</small>', 'pass'); }
-      if (this.idx < this.missions.length && this.t > 7) this.begin();
+      if (this.choiceAsk && this.t > (this.subs.length ? 1e9 : 3) && this.subT <= 0) { this.choiceAsk = false; if (this.onChoice) this.onChoice(this.options()); }
+      if (this.cur && this.t > 7 && !this.choiceAsk) this.begin();
     } else if (this.phase === 'active') {
       const m = this.cur, t = riding(g);
       if (m.cond && !m.timer && m.cond(g)) this.passed();

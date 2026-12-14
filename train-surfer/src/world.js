@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { decorateStation } from './life.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   STATION_SPACING, PLATFORM_HALF, PLATFORM_RAMP, PLATFORM_H, PLATFORM_HALF_W, TRACK_Z,
@@ -223,7 +224,11 @@ export class World {
     for (const [i, st] of this.stations) {
       if (Math.abs(i - k) > 1) { this.root.remove(st.group); disposeGroup(st.group); this.stations.delete(i); }
     }
-    for (let i = k - 1; i <= k + 1; i++) if (!this.stations.has(i)) { const st = this.buildStation(i); this.root.add(st.group); this.stations.set(i, st); }
+    for (let i = k - 1; i <= k + 1; i++) if (!this.stations.has(i)) {
+      const st = this.buildStation(i);
+      decorateStation(st.group, i, (o) => { st.group.userData.owned.push(o); return o; }, st.kind, st.boxes);
+      this.root.add(st.group); this.stations.set(i, st);
+    }
     // свет у ларьков — постоянный набор ламп, переставляем к ближайшим станциям (число источников не меняется)
     if (!this.kioskLights) this.kioskLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffc070, 6, 9, 2); this.scene.add(l); return l; });
     this.kioskLights.forEach((l, j) => l.position.set((k - 1 + j) * STATION_SPACING - 24, PLATFORM_H + 2.3, 0));

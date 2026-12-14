@@ -55,7 +55,8 @@ export class PlayerModel {
     this.torso = mesh(new THREE.LatheGeometry(prof, 20).scale(1.12, 1, 0.66), this.mHoodie, this.chest);
     mesh(new THREE.CylinderGeometry(0.19, 0.2, 0.07, 18).scale(1.12, 1, 0.68), this.mHoodie2, this.chest, 0, 0.02, 0); // резинка снизу
     mesh(new THREE.BoxGeometry(0.24, 0.12, 0.03), this.mHoodie2, this.chest, 0, 0.16, 0.12); // карман-кенгуру
-    for (const s of [-1, 1]) mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.16, 5), this.mSole, this.chest, s * 0.04, 0.42, 0.135);
+    // шнурки капюшона: висят на шарнире у горла и болтаются на ветру
+    this.strings = [-1, 1].map((s) => { const piv = new THREE.Group(); piv.position.set(s * 0.04, 0.5, 0.135); this.chest.add(piv); mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.16, 5), this.mSole, piv, 0, -0.08, 0); return piv; });
     // капюшон, лежащий на спине
     this.hoodBack = mesh(new THREE.TorusGeometry(0.1, 0.045, 8, 16, Math.PI * 1.3).rotateZ(-Math.PI * 0.15).rotateX(Math.PI / 2 - 0.4), this.mHoodie, this.chest, 0, 0.55, -0.05);
 
@@ -182,6 +183,14 @@ export class PlayerModel {
 
   update(dt, st) {
     const { pos, yaw, speed, crouch, mode, air, side, windLean } = st;
+    // ветер: капюшон на спине хлопает, шнурки и капюшон на голове треплет — сильнее на скорости
+    const wind = Math.min(1, (st.wind || 0) / 45);
+    this.flapT = (this.flapT || 0) + dt * (6 + wind * 22);
+    const f1 = Math.sin(this.flapT) * 0.5 + Math.sin(this.flapT * 2.3 + 1) * 0.3;
+    this.hoodBack.rotation.x = -wind * 0.55 + f1 * wind * 0.22;
+    this.hoodBack.scale.set(1, 1 + wind * 0.08 * (1 + f1), 1);
+    this.hood.rotation.x = f1 * wind * 0.07;
+    this.strings.forEach((s, i) => { s.rotation.x = -wind * 1.1 + Math.sin(this.flapT * 1.3 + i * 2) * (0.08 + wind * 0.35); s.rotation.z = Math.sin(this.flapT * 0.9 + i) * (0.05 + wind * 0.25); });
     this.root.position.copy(pos);
     this.body.rotation.y = yaw;
     const L = this.legs, A = this.arms;

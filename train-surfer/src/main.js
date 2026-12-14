@@ -17,8 +17,10 @@ import { FX, Ragdoll, makeBolt } from './fx.js';
 import { CONE_AMT } from './trains.js';
 import { loadSettings, saveSettings, initMenu } from './menu.js';
 import { Phone } from './phone.js';
-import { Story } from './story.js';
+import { Story, ENDINGS, ENDING_ORDER, unlockedEndings } from './story.js';
 import { Intro } from './intro.js';
+import { LifeSystem } from './life.js';
+import { setTrainWet } from './trains.js';
 import { Loader } from './loader.js';
 import { PhoneModel } from './phonemodel.js';
 
@@ -249,6 +251,10 @@ async function boot() {
     const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(0.25, 'rgba(160,200,255,0.8)'); g.addColorStop(1, 'rgba(120,160,255,0)');
     x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
   })();
+  const life = new LifeSystem();
+  const sprayP = new THREE.Vector3(), sprayV = new THREE.Vector3();
+  const headSpot = new THREE.SpotLight(0xfff0d8, 0, 150, 0.32, 0.55, 1.4);
+  scene.add(headSpot, headSpot.target);
   const sparks = [];
   for (let i = 0; i < 6; i++) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: 0xaad4ff }));
@@ -440,6 +446,56 @@ async function boot() {
     if (story.idx < story.missions.length) ui.toast(TOUCH ? 'Сюжет: открой телефон — Лёха пишет' : 'Сюжет: Tab — телефон, Лёха пишет');
   };
   ui.on('reset', () => story.reset());
+  // --- выбор в финале и концовки ---
+  story.onChoice = (opts) => {
+    setState('cine');
+    const box = document.getElementById('chOpts');
+    box.innerHTML = '';
+    for (const o of opts) {
+      const b = document.createElement('button'); b.textContent = o.text; if (o.secret) b.className = 'secret';
+      b.onclick = () => {
+        document.getElementById('choice').classList.add('hidden');
+        if (o.id === 'more') { setState('play'); lockPointer(); }
+        story.choose(o.id);
+      };
+      box.appendChild(b);
+    }
+    document.getElementById('choice').classList.remove('hidden');
+    audio.tone(392, 1.2, 0.08, 'sine'); audio.tone(311, 1.6, 0.06, 'sine', 0.3);
+  };
+  story.onEnding = (id) => {
+    const E = ENDINGS[id], el = document.getElementById('ending'), line = document.getElementById('enLine'), card = document.getElementById('enCard');
+    setState('cine');
+    document.getElementById('choice').classList.add('hidden');
+    ui.show('death', false);
+    el.classList.remove('hidden'); card.classList.add('hidden'); line.classList.remove('hidden');
+    requestAnimationFrame(() => el.classList.add('on'));
+    let i = -1, timer = 0;
+    const next = () => {
+      clearTimeout(timer);
+      if (++i < E.lines.length) {
+        line.textContent = E.lines[i]; line.classList.remove('show'); void line.offsetWidth; line.classList.add('show');
+        timer = setTimeout(next, 2600 + E.lines[i].length * 45);
+        return;
+      }
+      el.onclick = null; line.classList.add('hidden'); document.getElementById('enSkip').classList.add('hidden');
+      const got = unlockedEndings();
+      document.getElementById('enKind').textContent = `Концовка · ${E.kind}`;
+      document.getElementById('enName').textContent = `«${E.name}»`;
+      document.getElementById('enGrid').innerHTML = ENDING_ORDER.map((k) => {
+        const e = ENDINGS[k], has = got.includes(k);
+        return `<div class="${has ? 'got' : ''} ${k === id ? 'now' : ''}"><b>${has ? e.name : '???'}</b>${e.kind}</div>`;
+      }).join('') ;
+      card.classList.remove('hidden');
+      audio.tone(220, 2.5, 0.07, 'sawtooth'); audio.tone(330, 2.5, 0.05, 'sawtooth', 0.05);
+    };
+    document.getElementById('enSkip').classList.remove('hidden');
+    el.onclick = next;
+    setTimeout(next, 900);
+    const close = () => { clearTimeout(timer); el.classList.add('hidden'); el.classList.remove('on'); };
+    document.getElementById('enMenu').onclick = (e) => { e.stopPropagation(); close(); story.stop(); if (game.mode === 'dead') ui.emit('respawn'); setState('menu'); };
+    document.getElementById('enAgain').onclick = (e) => { e.stopPropagation(); close(); story.reset(); story.stop(); if (game.mode === 'dead') ui.emit('respawn'); setState('menu'); };
+  };
   function closeShop() {
     if (shopFrom === 'play') { setState('play'); lockPointer(); } else setState(shopFrom);
   }
@@ -579,7 +635,39 @@ async function boot() {
     }
     for (const t of trains.trains) t.flags.arrived = false;
     world.update(game.p.x);
-    world.setWet(weather.wet);
+    world.setWet(weather.wet); setTrainWet(weather.wet);
+    life.update(dt, { world, trains: trains.trains, player: game.p, weather, clock: game.clock });
+    // брызги из-под колёс и с крыш мчащихся поездов на мокрых путях
+    if (weather.wet > 0.25 && dt > 0) {
+      let budget = 4;
+      for (const t of trains.trains) {
+        if (t.v < 8 || budget <= 0) continue;
+        const lo = Math.min(t.x, t.tailX()), hi = Math.max(t.x, t.tailX());
+        const cxp = Math.max(lo, Math.min(hi, camera.position.x));
+        if (Math.abs(cxp - camera.position.x) > 90 || Math.abs(t.z - camera.position.z) > 60) continue;
+        const rate = Math.min(1, t.v / 30) * weather.wet * 26 * dt;
+        for (let n = 0; n < 2 && Math.random() < rate; n++) {
+          budget--;
+          const x = cxp + (Math.random() - 0.5) * 70, sd = Math.random() < 0.5 ? -1 : 1;
+          if (x < lo || x > hi) continue;
+          const roof = Math.random() < 0.25;
+          sprayV.set(t.velX() * 0.6, 0, sd * 1.4);
+          sprayP.set(x, roof ? 4.2 : 0.45, t.z + sd * (roof ? 1.5 : 1.45));
+          fx.spray(sprayP, sprayV, roof ? 3 : 6);
+        }
+      }
+    }
+    // прожектор ближайшего поезда: свет фар ложится на рельсы и мокрую землю (источник всегда в сцене)
+    {
+      let best = null, bd = 260;
+      for (const t of trains.trains) { if (t.v < 2) continue; const d = Math.abs(t.x - camera.position.x); if (d < bd) { bd = d; best = t; } }
+      const want = best ? Math.min(1, game.clock.dark * 1.2 + weather.rain * 0.35) * 70 : 0;
+      headSpot.intensity += (want - headSpot.intensity) * Math.min(1, rdt * 3);
+      if (best) {
+        headSpot.position.set(best.x + best.dir * 1.2, 2.4, best.z);
+        headSpot.target.position.set(best.x + best.dir * 45, 0, best.z);
+      }
+    }
     const C = game.clock;
     weather.setTime(C.dark, C.dusk);
     world.setNight(C.dark, game.p.x);
@@ -612,7 +700,7 @@ async function boot() {
     model.update(dt, {
       pos: game.p, yaw: game.yaw, speed: game.mode === 'walk' ? relSpeed : 0, crouch: game.crouch,
       mode: game.mode, air: !game.onGround && game.mode === 'walk', side: game.attach ? game.attach.pt.side : 0,
-      climbT: game.climbT || 0, windLean,
+      climbT: game.climbT || 0, windLean, wind: carrier ? carrier.v : (game.mode === 'walk' ? relSpeed : 0),
       hands: game.handTargets, look: phone.open && !firstPerson ? -0.6 : pitch,
     });
     phoneModel.update(dt, model, phone.open && state === 'play' && !firstPerson && game.mode !== 'dead', game.handTargets || [], game.clock, phone.unreadTotal, game.clock.dark);
@@ -824,7 +912,7 @@ async function boot() {
       menuTick = 0.5;
       const k = stationIndexAt(game.p.x);
       menu.refresh(`о.п. ${stationName(k)} · ${weather.label()} · ${game.clock.time}`);
-      btnStory.textContent = story.idx >= story.missions.length ? 'Сюжет пройден' : story.idx ? `Сюжет · миссия ${story.idx + 1}/${story.missions.length}` : 'Сюжет';
+      btnStory.textContent = story.finished ? 'Сюжет пройден' : story.idx >= story.missions.length ? 'Сюжет · финал' : story.idx ? `Сюжет · миссия ${story.idx + 1}/${story.missions.length}` : 'Сюжет';
     }
   }
   frame();

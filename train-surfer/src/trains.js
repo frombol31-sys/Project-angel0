@@ -277,6 +277,11 @@ function getCarAsset(typeKey, kind) {
   return cache[key];
 }
 
+// дождь: корпус блестит, лак становится зеркальнее (меняются только числа — без перекомпиляции шейдеров)
+export function setTrainWet(w) {
+  for (const k in cache) { const a = cache[k]; a.mat.roughness = 1 - 0.6 * w; a.mat.clearcoatRoughness = 0.3 - 0.24 * w; }
+}
+
 let shared = null;
 export const CONE_AMT = { value: 0.12 };
 function getShared() {
