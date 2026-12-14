@@ -18,6 +18,7 @@ import { CONE_AMT } from './trains.js';
 import { loadSettings, saveSettings, initMenu } from './menu.js';
 import { Phone } from './phone.js';
 import { Story } from './story.js';
+import { Intro } from './intro.js';
 import { Loader } from './loader.js';
 import { PhoneModel } from './phonemodel.js';
 
@@ -439,8 +440,6 @@ async function boot() {
     if (story.idx < story.missions.length) ui.toast(TOUCH ? 'Сюжет: открой телефон — Лёха пишет' : 'Сюжет: Tab — телефон, Лёха пишет');
   };
   ui.on('reset', () => story.reset());
-  document.getElementById('btnShop').onclick = () => { audio.init(); ui.openShop('menu'); };
-  document.getElementById('btnShop2').onclick = () => ui.openShop('pause');
   function closeShop() {
     if (shopFrom === 'play') { setState('play'); lockPointer(); } else setState(shopFrom);
   }
@@ -504,7 +503,22 @@ async function boot() {
   await loader.waitKey(window.__fastBoot ? 0 : 2500);
   audio.init();
   loader.hide();
-  setState('menu');
+  // кинематографичное интро; любая клавиша — пропустить
+  const intro = new Intro({ scene, camera, trains, world, game, fx, audio, weather, model });
+  window.__z.intro = intro;
+  let eatClick = 0;
+  const introKey = (e) => {
+    if (state !== 'intro') return;
+    if (e.type === 'click') { if (performance.now() - eatClick < 900) { e.stopImmediatePropagation(); e.preventDefault(); } return; }
+    if (e.repeat) return;
+    e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+    eatClick = performance.now();
+    intro.press();
+  };
+  for (const ev of ['keydown', 'pointerdown', 'touchstart', 'click']) addEventListener(ev, introKey, { capture: true, passive: false });
+  const playIntro = () => { setState('intro'); intro.start(() => { setState('menu'); eatClick = performance.now(); }); };
+  document.getElementById('btnIntro').onclick = () => { if (menu) menu.closePanel(); playIntro(); };
+  if (window.__noIntro) setState('menu'); else playIntro();
 
   let errCount = 0, menuTick = 0;
   function frame() {
@@ -522,8 +536,8 @@ async function boot() {
       timeScale = death.t < 1.3 ? 0.2 : Math.min(1, 0.2 + (death.t - 1.3) * 0.7);
       if ((death.t > 3.8 || (death.skip && death.t > 0.8)) && !death.shown) { death.shown = true; ui.showDeath(death.cause, death.lost); }
     }
-    const dt = rdt * timeScale;
-    const running = state === 'play' || state === 'dead' || state === 'menu';
+    const dt = rdt * timeScale * (state === 'intro' ? intro.timeScale : 1);
+    const running = state === 'play' || state === 'dead' || state === 'menu' || state === 'intro';
     const input = {
       f: keys.KeyW || keys.ArrowUp, b: keys.KeyS || keys.ArrowDown, l: keys.KeyA || keys.ArrowLeft, r: keys.KeyD || keys.ArrowRight,
       jx: stick.jx, jy: stick.jy,
@@ -650,6 +664,9 @@ async function boot() {
       if (want.y < gh) want.y = gh;
       camera.position.lerp(want, Math.min(1, rdt * (death.t < 0.1 ? 60 : 4)));
       camera.lookAt(ch);
+    } else if (state === 'intro') {
+      intro.update(rdt);
+      model.root.visible = true; model.neck.visible = true;
     } else if (state === 'menu') {
       menuT += dt * 0.05;
       const cx = 10 + Math.sin(menuT) * 30;
