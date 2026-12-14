@@ -1,4 +1,5 @@
 // Сюжет: цепочка миссий от Лёхи. Реплики приходят субтитрами и в «Сообщения» телефона.
+import { STATION_SPACING, stationIndexAt, stationName } from './config.js';
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Math.round(n).toLocaleString('ru-RU');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -166,7 +167,7 @@ export class Story {
 
   begin() {
     const m = this.cur;
-    this.phase = 'brief'; this.t = 0; this.prog = 0; this.dist = 0; this.trainRef = null;
+    this.phase = 'brief'; this.t = 0; this.prog = 0; this.dist = 0; this.trainRef = null; this.scriptT = 3;
     this.banner(`<small>Миссия ${this.idx + 1}</small>${esc(m.title)}`, 'start');
     m.brief.forEach((b) => this.say(b));
     this.needsAttention = true;
@@ -264,6 +265,16 @@ export class Story {
         if (m.cond(g)) this.prog += dt; else this.prog = Math.max(0, this.prog - dt * 2);
         if (this.prog >= m.timer) this.passed();
       } else if (m.dist) {
+        // миссия «Сапсан»: если поблизости его нет — он сам приходит на твою станцию и ждёт
+        if (m.train === 'sapsan' && (!t || t.typeKey !== 'sapsan') && (this.scriptT = (this.scriptT ?? 3) - dt) <= 0) {
+          this.scriptT = 20;
+          const near = g.trains.trains.some((q) => q.typeKey === 'sapsan' && Math.min(Math.abs(q.x - g.p.x), Math.abs(q.tailX() - g.p.x)) < 3000);
+          if (!near) {
+            const k = stationIndexAt(g.p.x);
+            const tr = g.trains.scriptArrival('sapsan', k, g.p.x);
+            this.say(`«Сапсан» идёт на ${stationName(k)}, путь ${tr.track + 1}. Встанет у платформы, ждать будет долго. Беги туда.`);
+          }
+        }
         const okNight = !m.night || g.clock.dark > 0.6;
         if (t && t.typeKey === m.train && okNight) this.prog += t.v * dt;
         if (this.prog >= m.dist) this.passed();

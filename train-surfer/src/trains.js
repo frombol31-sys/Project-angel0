@@ -37,7 +37,7 @@ export const TYPES = {
     liv: { base: '#f3f3f1', roof: '#b9bcbf', bands: [[1.05, 1.85, '#1f57b5'], [1.9, 2.02, '#f3c623']], win: [2.3, 3.05, 1.45, 0.5], doors: 'one', cab: '#1f57b5' },
   },
   sapsan: {
-    name: 'Сапсан', cars: 10, len: 25.5, gap: 1.0, vmax: 250 * KMH, accel: 0.95, decel: 0.9, dwell: [8, 11],
+    name: 'Сапсан', cars: 10, len: 25.5, gap: 1.0, vmax: 250 * KMH, accel: 0.95, decel: 0.9, dwell: [35, 45],
     stopEvery: 4, mult: 3.0, grip: 1.6, nose: 'sharp', noseLen: 7.5, panto: [2, 7], weight: 14, prof: 'pass',
     liv: { base: '#f4f5f6', roof: '#c4c8cc', bands: [[1.05, 1.25, '#59616b'], [1.25, 1.62, '#d01e2a'], [3.22, 3.28, '#d01e2a']], win: [2.35, 3.0, 1.05, 0.85], doors: 'one', cab: '#f4f5f6' },
   },
@@ -643,6 +643,26 @@ export class TrainManager {
     tr.state = 'dwell';
     tr.dwell = dwell;
     tr.stopIdx = stationIdx;
+    this.trains.push(tr);
+    return tr;
+  }
+
+  // заскриптованный приезд: состав приходит на станцию и встаёт там, даже если по расписанию её проезжает
+  scriptArrival(typeKey, stationIdx, px) {
+    let best = null;
+    for (const track of [0, 1]) {
+      const dir = TRACK_DIR[track];
+      const ty = TYPES[typeKey], len = ty.cars * (ty.len + ty.gap);
+      const sx = stationIdx * STATION_SPACING + dir * len / 2, from = sx - dir * 1100;
+      // путь свободен: на подходе и у платформы никого
+      const busy = this.trains.some((t) => t.track === track && Math.min(t.x, t.tailX()) < Math.max(from, sx) + 300 && Math.max(t.x, t.tailX()) > Math.min(from, sx) - 300);
+      const cost = (busy ? 1000 : 0) + Math.abs(TRACK_Z[track] - 0) + Math.random();
+      if (!best || cost < best.cost) best = { track, from, cost };
+    }
+    // кто стоит у этой платформы на нашем пути — отправляется, освобождая место
+    for (const t of this.trains) if (t.track === best.track && t.state === 'dwell' && Math.abs(t.x - t.stopX(stationIdx)) < 5) t.dwell = Math.min(t.dwell, 3);
+    const tr = new Train(typeKey, best.track, best.from, this.scene);
+    tr.v = 34; tr.stopIdx = stationIdx; tr.scripted = true;
     this.trains.push(tr);
     return tr;
   }
