@@ -29,7 +29,7 @@ def sect(a, b, x, g):
 st = lambda k: B[k]['start']
 import os
 if os.path.exists('music/track.mp3'):  # музыка автора: петля с кроссфейдом 2 с, под длину ролика
-    m = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'music/track.mp3', '-af', 'pan=mono|c0=c0', '-f', 's16le', '-ar', str(SR), '-'], capture_output=True).stdout
+    m = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'music/track.mp3', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True).stdout
     m = np.frombuffer(m, np.int16).astype(np.float64) / 32768; xf = 2 * SR; track = m.copy()
     while len(track) < N:
         r = np.linspace(0, 1, xf); track[-xf:] = track[-xf:] * (1 - r) + m[:xf] * r; track = np.concatenate([track, m[xf:]])
