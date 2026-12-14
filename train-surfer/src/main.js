@@ -15,33 +15,77 @@ import { Game } from './game.js';
 import { UI } from './ui.js';
 import { FX, Ragdoll, makeBolt } from './fx.js';
 import { CONE_AMT } from './trains.js';
+import { loadSettings, saveSettings, initMenu } from './menu.js';
 
 const loadEl = document.getElementById('loadText');
-const step = (t) => { if (loadEl) loadEl.textContent = t; return new Promise((r) => setTimeout(r, 16)); };
+const loadBar = document.getElementById('loadBar');
+const step = (t, pct) => { if (loadEl) loadEl.textContent = t; if (loadBar && pct != null) loadBar.style.width = pct + '%'; return new Promise((r) => setTimeout(r, 16)); };
+
+// Экран «3D не работает» с понятными шагами вместо чёрного экрана
+function showNoGL(title, text) {
+  document.getElementById('loading').classList.add('hidden');
+  for (const id of ['menu', 'pause', 'hud', 'touch', 'shop', 'death']) { const e = document.getElementById(id); if (e) e.classList.add('hidden'); }
+  document.getElementById('noglTitle').textContent = title;
+  document.getElementById('noglText').textContent = text;
+  document.getElementById('nogl').classList.remove('hidden');
+}
+document.getElementById('btnReload').onclick = () => location.reload();
+document.getElementById('btnLowGfx').onclick = () => {
+  const st = loadSettings(false); st.q = 'low'; saveSettings(st); location.reload();
+};
+const QUALITY = {
+  high: { dpr: 1.5, shadow: 2048, msaa: 4, post: true },
+  mid: { dpr: 1.0, shadow: 1024, msaa: 0, post: true },
+  low: { dpr: 0.85, shadow: 0, msaa: 0, post: false },
+};
+function makeRenderer() {
+  const tries = [
+    { antialias: false, powerPreference: 'high-performance' },
+    { antialias: false, powerPreference: 'default' },
+    { antialias: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: false, depth: true },
+  ];
+  for (const o of tries) {
+    try { return new THREE.WebGLRenderer(o); } catch (e) { console.warn('WebGL:', e.message); }
+  }
+  return null;
+}
 
 async function boot() {
-  await step('Создаём рендерер…');
+  await step('Запуск графики…', 5);
   const TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   if (TOUCH) document.body.classList.add('touch');
-  const DPR = Math.min(devicePixelRatio, TOUCH ? 1.25 : 1.5);
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  const settings = loadSettings(TOUCH);
+  const Q = QUALITY[settings.q] || QUALITY.mid;
+  const DPR = Math.min(devicePixelRatio, TOUCH ? Math.min(1.25, Q.dpr) : Q.dpr);
+  const renderer = makeRenderer();
+  if (!renderer) {
+    showNoGL('3D не запускается', 'Браузер не дал игре доступ к 3D-графике (WebGL 2). Так бывает, когда отключено аппаратное ускорение, видеокарта в чёрном списке браузера или игра открыта во встроенном окне приложения.');
+    return;
+  }
+  let usePost = Q.post, shaderFail = false;
+  renderer.debug.onShaderError = (gl, prog, vs, fs) => { shaderFail = true; console.error('shader', gl.getProgramInfoLog(prog), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs)); };
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    showNoGL('Видеокарта сбросила графику', 'Браузер потерял 3D-контекст (часто из-за нехватки видеопамяти или сна устройства). Перезапусти игру, а если повторяется — выбери низкую графику.');
+  });
+  const W0 = () => Math.max(1, innerWidth), H0 = () => Math.max(1, innerHeight);
   renderer.setPixelRatio(DPR);
-  renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = true;
+  renderer.setSize(W0(), H0());
+  renderer.shadowMap.enabled = Q.shadow > 0;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   document.getElementById('app').appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.08, 4500);
+  const camera = new THREE.PerspectiveCamera(70, W0() / H0(), 0.08, 4500);
 
-  await step('Генерируем текстуры…');
+  await step('Текстуры…', 15);
   const T = makeTextures();
-  await step('Небо и погода…');
+  await step('Небо и погода…', 45);
   const weather = new Weather(scene, renderer);
-  if (TOUCH) weather.sun.shadow.mapSize.set(1024, 1024);
-  await step('Прокладываем пути…');
+  if (Q.shadow) weather.sun.shadow.mapSize.set(TOUCH ? Math.min(1024, Q.shadow) : Q.shadow, TOUCH ? Math.min(1024, Q.shadow) : Q.shadow);
+  await step('Пути и станции…', 60);
   const world = new World(scene, T);
   const trains = new TrainManager(scene);
   const audio = new GameAudio();
@@ -50,7 +94,6 @@ async function boot() {
   const game = new Game({ world, trains, audio, weather, ui, model });
   ui.bind(game);
   window.__z = { game, trains, weather, world, renderer };
-  ui.legend();
   const fx = new FX(scene, world);
   const ragdoll = new Ragdoll(scene, model, world, trains);
   const bolt = makeBolt(scene);
@@ -113,21 +156,21 @@ async function boot() {
   weather.onThunder = () => audio.thunder(0.6 + Math.random() * 0.4);
 
   world.update(game.p.x);
-  await step('Поезда выходят на линию…');
+  await step('Поезда выходят на линию…', 80);
   trains.spawnAtStation('elektrichka', 0, 0, 40);
   const t2 = trains.spawnAtStation('lastochka', 1, 0, 70);
   t2.x += 0; // стоит на втором пути
 
   // --- постобработка ---
-  const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: TOUCH ? 2 : 4 });
+  const rt = new THREE.WebGLRenderTarget(W0(), H0(), { type: THREE.HalfFloatType, samples: TOUCH ? Math.min(2, Q.msaa) : Q.msaa });
   const composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(DPR);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.55, 1.0);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(W0(), H0()), 0.5, 0.55, 1.0);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const grade = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAb: { value: 0 }, uHurt: { value: 0 }, uWet: { value: 0 }, uFlash: { value: 0 }, uDead: { value: 0 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uDrops: { value: 0 }, uBlur: { value: 0 } },
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAb: { value: 0 }, uHurt: { value: 0 }, uWet: { value: 0 }, uFlash: { value: 0 }, uDead: { value: 0 }, uRes: { value: new THREE.Vector2(W0(), H0()) }, uDrops: { value: 0 }, uBlur: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `
       uniform sampler2D tDiffuse; uniform float uTime,uAb,uHurt,uWet,uFlash,uDead,uDrops,uBlur; uniform vec2 uRes; varying vec2 vUv;
@@ -207,6 +250,7 @@ async function boot() {
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'Escape' && state === 'shop') closeShop();
     else if (e.code === 'Escape' && state === 'play' && !document.pointerLockElement) setState('pause');
+    else if (e.code === 'Escape' && state === 'pause') { setState('play'); lockPointer(); }
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -222,8 +266,8 @@ async function boot() {
   addEventListener('mousemove', (e) => {
     if (state !== 'play' && state !== 'dead') return;
     if (document.pointerLockElement === canvas || dragging) {
-      yaw -= e.movementX * 0.0024;
-      pitch = clamp(pitch - e.movementY * 0.0022, -1.25, 0.75);
+      yaw -= e.movementX * 0.0024 * settings.sens;
+      pitch = clamp(pitch - e.movementY * 0.0022 * settings.sens, -1.25, 0.75);
     }
   });
   // --- сенсорное управление ---
@@ -252,8 +296,8 @@ async function boot() {
         stick.jx = dx / R; stick.jy = -dy / R;
         knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
       } else if (t.identifier === look.id) {
-        yaw -= (t.clientX - look.x) * 0.0055;
-        pitch = clamp(pitch - (t.clientY - look.y) * 0.0045, -1.25, 0.75);
+        yaw -= (t.clientX - look.x) * 0.0055 * settings.sens;
+        pitch = clamp(pitch - (t.clientY - look.y) * 0.0045 * settings.sens, -1.25, 0.75);
         look.x = t.clientX; look.y = t.clientY;
       }
     }
@@ -283,10 +327,16 @@ async function boot() {
       else pressed[b.dataset.key] = true;
     });
   }
-  document.getElementById('btnView').onclick = () => {
-    firstPerson = !firstPerson;
-    document.getElementById('btnView').textContent = firstPerson ? 'Вид: от первого лица' : 'Вид: от третьего лица';
-  };
+  firstPerson = settings.view === '1';
+  const menu = initMenu({
+    settings, game, audio,
+    onView: (fp) => { firstPerson = fp; },
+    onSens: () => {},
+    onVol: (v) => audio.setVolume(v),
+    onQuality: () => location.reload(),
+    onToMenu: () => setState('menu'),
+  });
+  audio.volume = settings.vol;
   const btnE = document.getElementById('btnE'), btnF = document.getElementById('btnF');
 
   let hadLock = false;
@@ -297,6 +347,9 @@ async function boot() {
 
   function setState(s) {
     state = s;
+    if (menu) menu.closePanel();
+    if (s === 'menu') menu.selectFirst('mnav');
+    if (s === 'pause') menu.selectFirst('pnav');
     ui.show('menu', s === 'menu');
     ui.show('pause', s === 'pause');
     ui.show('shop', s === 'shop');
@@ -315,11 +368,28 @@ async function boot() {
   ui.openShop = () => { ui.renderShop(); setState('shop'); };
   function closeShop() { setState('play'); lockPointer(); }
 
-  addEventListener('resize', () => {
-    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-    grade.uniforms.uRes.value.set(innerWidth, innerHeight);
-    renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
-  });
+  // размер окна проверяем каждый кадр: во встроенных окнах resize может не прийти, а стартовый размер бывает нулевым
+  let lastW = 0, lastH = 0;
+  function syncSize() {
+    const w = W0(), h = H0();
+    if (w === lastW && h === lastH) return;
+    lastW = w; lastH = h;
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    grade.uniforms.uRes.value.set(w, h);
+    renderer.setSize(w, h); composer.setSize(w, h);
+  }
+  // проверка «чёрного экрана»: читаем пиксели после отрисовки
+  let checkFrames = 0, blackChecks = 0;
+  function looksBlack() {
+    const gl = renderer.getContext();
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4);
+    let sum = 0;
+    for (const [fx2, fy] of [[0.5, 0.5], [0.25, 0.7], [0.75, 0.7], [0.5, 0.85], [0.8, 0.3]]) {
+      gl.readPixels(Math.floor(w * fx2), Math.floor(h * fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      sum += px[0] + px[1] + px[2];
+    }
+    return sum < 20;
+  }
 
   // --- цикл ---
   const clock = new THREE.Clock();
@@ -329,12 +399,20 @@ async function boot() {
   let camDist = 4.2, menuT = 0, shake = 0;
   const ped = {};
 
-  await step('Готово');
+  await step('Готово', 100);
   document.getElementById('loading').classList.add('hidden');
   setState('menu');
 
+  let errCount = 0, menuTick = 0;
   function frame() {
     requestAnimationFrame(frame);
+    try { frameBody(); errCount = 0; } catch (e) {
+      console.error(e);
+      if (++errCount > 5) { showNoGL('Игра упала', 'Ошибка: ' + e.message + '. Перезапусти игру; если повторяется — включи низкую графику.'); errCount = -1e9; }
+    }
+  }
+  function frameBody() {
+    syncSize();
     const rdt = Math.min(clock.getDelta(), 0.05);
     if (death) {
       death.t += rdt;
@@ -354,7 +432,7 @@ async function boot() {
       if (pressed.KeyE) game.interact();
       if (pressed.KeyQ) game.useDrink();
       if (pressed.KeyH) game.useMedkit();
-      if (pressed.KeyV) { firstPerson = !firstPerson; ui.toast(firstPerson ? 'Вид от первого лица' : 'Вид от третьего лица'); }
+      if (pressed.KeyV) { firstPerson = !firstPerson; menu.setView(firstPerson); ui.toast(firstPerson ? 'Вид от первого лица' : 'Вид от третьего лица'); }
       if (pressed.KeyM) ui.toast(audio.toggleMute() ? 'Звук выключен' : 'Звук включён');
     }
     for (const k in pressed) delete pressed[k];
@@ -544,13 +622,28 @@ async function boot() {
     grade.uniforms.uWet.value = weather.rain;
     grade.uniforms.uFlash.value = weather.flash * 0.35 + ui.flashV * 0.6;
     grade.uniforms.uDead.value += ((state === 'dead' ? 1 : death ? 0.45 : 0) - grade.uniforms.uDead.value) * Math.min(1, rdt * 2);
-    composer.render(dt);
+    if (shaderFail && usePost) { usePost = false; shaderFail = false; console.warn('Постобработка отключена из-за ошибки шейдера'); }
+    if (usePost) composer.render(dt); else renderer.render(scene, camera);
+    // через ~1.5 с в меню убеждаемся, что картинка не чёрная
+    if (state === 'menu' && blackChecks < 2 && ++checkFrames === 45) {
+      checkFrames = 0;
+      if (looksBlack()) {
+        blackChecks++;
+        if (usePost) { usePost = false; console.warn('Чёрный кадр: выключаю постобработку'); }
+        else if (renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
+        else showNoGL('Картинка не выводится', 'Видеокарта отрисовывает пустой кадр. Попробуй низкую графику или другой браузер.');
+      } else blackChecks = 2;
+    }
+    if ((state === 'menu' || state === 'pause') && (menuTick -= rdt) <= 0) {
+      menuTick = 0.5;
+      const k = stationIndexAt(game.p.x);
+      menu.refresh(`о.п. ${stationName(k)} · ${weather.label()} · 3 кВ`);
+    }
   }
   frame();
 }
 
 boot().catch((e) => {
   console.error(e);
-  const el = document.getElementById('loadText');
-  if (el) el.textContent = 'Ошибка запуска: ' + e.message + ' (нужен браузер с WebGL2)';
+  showNoGL('Игра не запустилась', 'Ошибка: ' + e.message + '. Чаще всего помогает включить аппаратное ускорение в браузере или открыть игру в Chrome.');
 });

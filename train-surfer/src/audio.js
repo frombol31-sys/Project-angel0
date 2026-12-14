@@ -7,10 +7,10 @@ export class GameAudio {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ctx = (this.ctx = new AC());
-    this.master = ctx.createGain(); this.master.gain.value = 0.8;
+    this.master = ctx.createGain(); this.master.gain.value = this.volume ?? 0.8;
     this.post = ctx.createBiquadFilter(); this.post.type = 'lowpass'; this.post.frequency.value = 20000;
     this.master.connect(this.post); this.post.connect(ctx.destination);
-    this.direct = ctx.createGain(); this.direct.gain.value = 0.8; this.direct.connect(ctx.destination);
+    this.direct = ctx.createGain(); this.direct.gain.value = this.volume ?? 0.8; this.direct.connect(ctx.destination);
     const len = ctx.sampleRate * 3;
     this.white = ctx.createBuffer(1, len, ctx.sampleRate);
     this.brown = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -147,9 +147,14 @@ export class GameAudio {
   sizzle(dur = 2) { for (let i = 0; i < dur * 12; i++) this.burst({ t: i / 12 + Math.random() * 0.05, dur: 0.12, f: 5000 + Math.random() * 3000, q: 0.6, vol: 0.06 }); }
   brakes() { this.burst({ dur: 3, f: 2800, q: 12, vol: 0.12 }); this.tone(1900, 2.5, 0.03, 'sawtooth'); }
 
+  setVolume(v) {
+    this.volume = v;
+    if (this.master && !this.muted) { this.master.gain.value = v; this.direct.gain.value = v; }
+  }
+
   toggleMute() {
     this.muted = !this.muted;
-    if (this.master) { this.master.gain.value = this.muted ? 0 : 0.8; this.direct.gain.value = this.master.gain.value; }
+    if (this.master) { this.master.gain.value = this.muted ? 0 : (this.volume ?? 0.8); this.direct.gain.value = this.master.gain.value; }
     return this.muted;
   }
 }

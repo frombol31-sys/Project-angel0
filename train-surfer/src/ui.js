@@ -169,6 +169,7 @@ export class UI {
   }
 
   legend() {
+    if (!$('legend')) return;
     $('legend').innerHTML = Object.entries(TYPES).map(([k, t]) =>
       `<span><i style="background:${TRAIN_COL[k]}"></i>${t.name} ×${t.mult}</span>`).join('');
   }
