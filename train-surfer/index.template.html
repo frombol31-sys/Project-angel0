@@ -150,14 +150,51 @@ body.touch .notouch{display:none}
 @media (max-width:760px){.profile{display:none}.mcol{padding:24px 24px 24px 40px;gap:22px}.mcol::before{width:10px}.logo .sign{width:60px}.side{padding:24px 20px}.set{grid-template-columns:100px 1fr auto}.hint{margin-left:0}}
 @media (max-height:520px){.mcol{gap:14px;padding-top:16px;padding-bottom:16px}.mi{font-size:24px}.mfoot .plate{display:none}.logo .sign{width:48px}.title{font-size:34px}}
 @keyframes bl{from{opacity:1}to{opacity:.55}}
-#shop .panel{max-width:820px}
-.shead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-#shopMoney{font:700 28px Oswald;color:var(--y)}
-#shopList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:10px}
-.item{display:flex;justify-content:space-between;align-items:center;gap:12px;background:rgba(255,255,255,.05);padding:12px 14px;border-radius:10px}
-.item b{display:block;font:600 17px Oswald}.item small{color:var(--y)}.item span{font-size:13px;color:#aeb4ba}
-.item button{flex:none;padding:8px 14px;font-size:14px;max-width:160px}
-.item.owned{outline:1px solid rgba(70,196,106,.5)}
+#reticle{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid rgba(255,255,255,.55);border-radius:50%;pointer-events:none;transition:transform .12s,border-color .12s}
+#reticle i{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:#fff;border-radius:50%}
+#reticle.out{transform:scale(.7);border-color:#fff}
+#reticle.near{border-color:#ffd400;transform:scale(1.25)}#reticle.near i{background:#ffd400}
+#shop{padding:0;background:rgba(8,9,10,.82);backdrop-filter:blur(6px)}
+.shop{position:relative;display:flex;flex-direction:column;width:min(1120px,100%);height:min(720px,100%);background:#0f1012;border:1px solid #24272b}
+.shop::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:repeating-linear-gradient(-45deg,#ffd400 0 12px,#121212 12px 24px)}
+.shead{display:flex;align-items:flex-end;gap:18px;padding:26px 28px 14px;border-bottom:1px solid #24272b}
+.shead .sk{font:500 12px Oswald,sans-serif;letter-spacing:.18em;color:#8d9297;text-transform:uppercase}
+.shead h2{font:400 34px 'Rubik Mono One',Oswald,sans-serif;color:#f4f1ea;letter-spacing:-.02em}
+.wallet{margin-left:auto;text-align:right}
+.wallet small{display:block;font:500 11px Oswald,sans-serif;letter-spacing:.16em;color:#8d9297;text-transform:uppercase}
+#shopMoney{font:700 30px Oswald,sans-serif;color:var(--y);line-height:1}
+.shead .x{background:none;border:1px solid rgba(255,255,255,.25);color:#e8e4da;font-size:14px;padding:8px 14px;min-height:38px}
+.stabs{display:flex;gap:0;padding:0 28px;border-bottom:1px solid #24272b;overflow-x:auto}
+.stabs button{background:none;color:#8d9297;border-radius:0;font:500 15px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:12px 16px;min-height:0;border-bottom:3px solid transparent;white-space:nowrap}
+.stabs button.on{color:#fff;border-bottom-color:var(--y)}
+.stabs button i{font-style:normal;color:#5d6267;margin-left:6px;font-size:12px}
+.sbody{flex:1;display:grid;grid-template-columns:1fr 340px;min-height:0}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;align-content:start;padding:18px 20px 18px 28px;overflow:auto}
+.card{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:14px;background:#16181b;border:1px solid #26292d;min-height:178px;position:relative;transition:border-color .12s,background .12s}
+.card:hover{background:#1b1d21;border-color:#3a3e43}
+.card.sel{border-color:var(--y);background:#1c1c17}
+.card svg{width:54px;height:54px;color:#e8e4da;margin-bottom:4px}
+.card.sel svg{color:var(--y)}
+.card .n{font:500 17px/1.15 Oswald,sans-serif;color:#f4f1ea}
+.card .f{font-size:12.5px;color:#9aa0a6;flex:1}
+.card .p{font:700 18px Oswald,sans-serif;color:var(--y)}
+.card .p.no{color:#6d7277}
+.card .tag{position:absolute;top:12px;right:12px;font:600 10.5px Oswald,sans-serif;letter-spacing:.12em;padding:2px 7px;text-transform:uppercase}
+.tag.own{background:#2c6e3f;color:#d9f5e1}.tag.lock{background:#2a2d31;color:#9aa0a6}.tag.cnt{background:#e8e4da;color:#111}
+.card.owned{opacity:.72}
+.sdet{border-left:1px solid #24272b;padding:24px 26px;display:flex;flex-direction:column;gap:12px;overflow:auto;background:#121315}
+.sdet svg{width:96px;height:96px;color:var(--y)}
+.sdet .cat{font:500 11px Oswald,sans-serif;letter-spacing:.18em;color:#8d9297;text-transform:uppercase}
+.sdet h4{margin:0;font:500 26px/1.1 Oswald,sans-serif;color:#fff}
+.sdet .fx{display:inline-block;align-self:flex-start;font:500 14px Oswald,sans-serif;color:#111;background:#e8e4da;padding:3px 10px;clip-path:polygon(0 0,100% 0,95% 100%,0 100%)}
+.sdet p{margin:0;font-size:14px;line-height:1.5;color:#c8ccd0}
+.sdet .req{font-size:13px;color:#ffb84d}
+.sdet .buy{margin-top:auto;display:flex;align-items:center;gap:14px;border-top:1px solid #24272b;padding-top:16px}
+.sdet .buy b{font:700 28px Oswald,sans-serif;color:#fff}
+.sdet .buy button{flex:1}
+.sdet .after{font-size:12.5px;color:#8d9297}
+@media (max-width:800px),(max-height:520px){.sbody{grid-template-columns:1fr 260px}.sdet{padding:16px}.sdet svg{width:60px;height:60px}.sdet h4{font-size:20px}.shead{padding:18px 16px 10px}.shead h2{font-size:22px}.sgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));padding:12px 12px 12px 16px}.card{min-height:140px;padding:10px}.card svg{width:40px;height:40px}.stabs{padding:0 12px}.stabs button{padding:9px 10px;font-size:13px}#shopMoney{font-size:22px}.sdet p{font-size:13px}}
+@media (max-width:560px){.sbody{grid-template-columns:1fr}.sdet{border-left:0;border-top:1px solid #24272b;max-height:46%}}
 #death{background:rgba(40,0,0,.35)}
 #death h1{color:var(--r)}
 #deathCause{font:600 22px Oswald;margin:10px 0 4px}
@@ -186,16 +223,17 @@ body.touch .notouch{display:none}
   <div id="prompt" class="hidden"></div>
   <div id="warning" class="hidden"></div>
   <div id="wire" class="hidden"></div>
+  <div id="reticle" class="hidden"><i></i></div>
 </div>
 <div id="touch" class="hidden">
   <div id="stickBase"><div id="knob"></div></div>
   <div id="ttop">
-    <button data-key="KeyV">Вид</button><button data-key="KeyQ">Энерг.</button><button data-key="KeyH">Аптечка</button><button data-key="Pause">Пауза</button>
+    <button id="btnE" data-key="KeyE" class="hidden">Ларёк</button><button data-key="KeyV">Вид</button><button data-key="KeyQ">Энерг.</button><button data-key="KeyH">Аптечка</button><button data-key="Pause">Пауза</button>
   </div>
   <div id="tbtns">
     <button data-hold="ShiftLeft">Бег</button><button id="btnF" data-key="KeyF" class="hidden">Наверх</button><button data-key="KeyC">Присесть</button>
     <button data-press="KeyR">Селфи</button>
-    <button id="btnE" data-key="KeyE" class="big">Зацеп</button><button data-key="Space" class="big">Прыжок</button>
+    <button id="btnHand" data-hold="Hand" class="big">Рука</button><button data-key="Space" class="big">Прыжок</button>
   </div>
 </div>
 <div id="hurt"></div><div id="flash"></div>
@@ -211,6 +249,7 @@ body.touch .notouch{display:none}
     </div>
     <nav class="mnav" id="mnav">
       <button class="mi" id="btnPlay" data-sfx>Играть</button>
+      <button class="mi" id="btnShop" data-sfx>Магазин</button>
       <button class="mi" data-panel="pSettings" data-sfx>Настройки</button>
       <button class="mi" data-panel="pControls" data-sfx>Управление</button>
       <button class="mi" data-panel="pTrains" data-sfx>Составы</button>
@@ -225,6 +264,7 @@ body.touch .notouch{display:none}
     <div class="logo small"><div><div class="title">ПАУЗА</div><div class="strip" id="pStrip"></div></div></div>
     <nav class="mnav" id="pnav">
       <button class="mi" id="btnResume" data-sfx>Продолжить</button>
+      <button class="mi" id="btnShop2" data-sfx>Магазин</button>
       <button class="mi" data-panel="pSettings" data-sfx>Настройки</button>
       <button class="mi" data-panel="pControls" data-sfx>Управление</button>
       <button class="mi" id="btnToMenu" data-sfx>Выйти в меню</button>
@@ -247,7 +287,8 @@ body.touch .notouch{display:none}
   <h3>Управление</h3>
   <div class="kb notouch">
     <div><span class="kc">W</span><span class="kc">A</span><span class="kc">S</span><span class="kc">D</span></div><p>Ходьба, <span class="kc s">Shift</span> бег, мышь крутит камеру</p>
-    <div><span class="kc">E</span></div><p>Зацепиться за поручень, сцепку или хвост. У киоска — магазин</p>
+    <div><span class="kc w">ЛКМ</span></div><p>Держать: тянуть руку туда, куда смотришь. Кисть коснулась поручня — ты висишь. Отпустил — сорвался</p>
+    <div><span class="kc">E</span></div><p>У ларька — магазин снаряжения</p>
     <div><span class="kc">F</span></div><p>Залезть на крышу. Доход ×2, над головой провод</p>
     <div><span class="kc">C</span></div><p>Пригнуться. На крыше — обязательно</p>
     <div><span class="kc w">Пробел</span></div><p>Прыжок, спрыгнуть с поезда</p>
@@ -258,10 +299,12 @@ body.touch .notouch{display:none}
   <div class="kb touchonly">
     <div><span class="kc w">Слева</span></div><p>Джойстик: тянешь до упора — бежишь</p>
     <div><span class="kc w">Справа</span></div><p>Свайп крутит камеру</p>
-    <div><span class="kc w">Зацеп</span></div><p>Схватиться, открыть магазин</p>
+    <div><span class="kc w">Рука</span></div><p>Вытянуть руку и смотреть на поручень. Нажать ещё раз — отпустить</p>
+    <div><span class="kc w">Ларёк</span></div><p>Магазин, когда стоишь у киоска</p>
     <div><span class="kc w">Наверх</span></div><p>Залезть на крышу, когда висишь</p>
     <div><span class="kc w">Селфи</span></div><p>Держать пальцем на ходу</p>
   </div>
+  <p class="tricks">Зацеп на ходу — это скорость. Чем больше разница скоростей, тем сильнее рывок: до 12 км/ч — чисто, дальше бьёт по руке, выше 35 — может вырвать, выше 60 — смерть. Зато за быстрый зацеп и зацеп в прыжке платят.</p>
   <p class="tricks">Трюки поднимают комбо до ×5: прыжок через вагон, стоять на крыше в полный рост, встречный поезд впритык, селфи.</p>
   <button class="back" data-sfx>Назад</button>
 </section>
@@ -284,10 +327,14 @@ body.touch .notouch{display:none}
   <div class="row"><button id="btnLowGfx">Запустить в низкой графике</button><button class="ghost" id="btnReload">Перезапустить</button></div>
 </div></div>
 
-<div class="ov hidden" id="shop"><div class="panel">
-  <div class="shead"><h2>Снаряга</h2><div id="shopMoney"></div></div>
-  <div id="shopList"></div>
-  <div class="row"><button id="btnCloseShop">Закрыть (Esc)</button></div>
+<div class="ov hidden" id="shop"><div class="shop">
+  <header class="shead">
+    <div><div class="sk" id="shopWhere">Ларёк на платформе</div><h2>СНАРЯГА</h2></div>
+    <div class="wallet"><small>На руках</small><div id="shopMoney"></div></div>
+    <button class="x" id="btnCloseShop">Закрыть · Esc</button>
+  </header>
+  <nav class="stabs" id="shopTabs"></nav>
+  <div class="sbody"><div class="sgrid" id="shopList"></div><aside class="sdet" id="shopDetail"></aside></div>
 </div></div>
 
 <div class="ov hidden" id="death"><div class="panel" style="max-width:520px">

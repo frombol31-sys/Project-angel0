@@ -291,6 +291,13 @@ function getShared() {
     new THREE.BoxGeometry(1.4, 0.22, 0.3).translate(0, 1.0, 0),
     new THREE.CylinderGeometry(0.04, 0.04, 1.3, 6).rotateZ(Math.PI / 2).translate(0, 0.8, 0.45),
     new THREE.CylinderGeometry(0.04, 0.04, 1.3, 6).rotateZ(Math.PI / 2).translate(0, 0.8, -0.45),
+    new THREE.CylinderGeometry(0.03, 0.03, 1.1, 6).rotateX(Math.PI / 2).translate(0, 1.35, 0),
+  ]);
+  const tailbar = mergeGeometries([
+    new THREE.CylinderGeometry(0.03, 0.03, 1.1, 6).rotateX(Math.PI / 2).translate(0, 1.35, 0),
+    new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6).translate(0, 1.1, 0.55),
+    new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6).translate(0, 1.1, -0.55),
+    new THREE.BoxGeometry(0.4, 0.06, 0.9).translate(-0.15, 1.02, 0),
   ]);
   const ac = new THREE.BoxGeometry(3.2, 0.32, 1.6);
   const handrail = mergeGeometries([
@@ -330,7 +337,7 @@ function getShared() {
     fragmentShader: `uniform float uAmt; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
       void main(){ float f = pow(abs(dot(vN,vV)), 1.5); float a = pow(vUv.y, 2.2) * f * uAmt; gl_FragColor = vec4(vec3(1.0,0.96,0.88)*a, a); }`,
   });
-  shared = { cone, mCone, mDark, mWheel, mPanto, mCopper, mHead, mTail, mTank, mAC, glowW, glowR, frame, wheel, skirt, coupler, ac, panto, handrail };
+  shared = { cone, mCone, mDark, mWheel, mPanto, mCopper, mHead, mTail, mTank, mAC, glowW, glowR, frame, wheel, skirt, coupler, tailbar, ac, panto, handrail };
   return shared;
 }
 
@@ -368,7 +375,7 @@ export class Train {
     }
     this.cars = [];
     let off = 0;
-    const frames = [], wheels = [], skirts = [], couplers = [], acs = [], rails = [];
+    const frames = [], wheels = [], skirts = [], couplers = [], tailbars = [], acs = [], rails = [];
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3();
     const pushM = (arr, x, y, z, sx = 1, sy = 1, sz = 1, ry = 0) => {
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry);
@@ -438,6 +445,7 @@ export class Train {
       }
       if (kind !== 'tank') pushM(skirts, -center, 0.95, 0, len - 7.5, 1, 1);
       if (i < kinds.length - 1) pushM(couplers, -(off + len + t.gap / 2), 0, 0);
+      else pushM(tailbars, -(off + len + 0.3), 0, 0);
       if (kind === 'mid' || kind === 'head' || kind === 'tail') pushM(acs, -center + (kind === 'head' ? -3 : 0), roofY + 0.12, 0);
       // поручни у дверей / лестницы
       for (const ex of [-1, 1]) for (const sz of [-1, 1]) pushM(rails, -center + ex * (len / 2 - 1.0), 0, sz * (halfW + 0.06));
@@ -470,6 +478,7 @@ export class Train {
     instAdd(S.wheel, S.mWheel, wheels, false);
     instAdd(S.skirt, S.mDark, skirts, false);
     instAdd(S.coupler, S.mDark, couplers);
+    instAdd(S.tailbar, S.mWheel, tailbars);
     instAdd(S.ac, S.mAC, acs);
     instAdd(S.handrail, S.mWheel, rails, false);
 
@@ -522,6 +531,19 @@ export class Train {
     out.z = this.z + p.side * (c.halfW + 0.34);
     out.y = p.side === 0 ? 1.12 : 1.0;
     return out;
+  }
+
+  // отрезок, за который реально может схватиться кисть: вертикальный поручень у двери
+  // или поперечная ручка на торце вагона
+  grabSeg(p, a, b) {
+    const c = this.cars[p.car];
+    const x = this.worldXFromOff(p.off);
+    if (p.side !== 0) {
+      const z = this.z + p.side * (c.halfW + 0.06);
+      a.set(x, 1.42, z); b.set(x, 2.78, z);
+    } else {
+      a.set(x, 1.35, this.z - 0.55); b.set(x, 1.35, this.z + 0.55);
+    }
   }
 
   update(dt, trains) {

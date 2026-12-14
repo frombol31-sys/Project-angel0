@@ -1,4 +1,5 @@
-import { ITEMS } from './game.js';
+import { ITEMS, CATS } from './game.js';
+import { ICONS } from './icons.js';
 import { STATION_SPACING, TRACK_Z, stationIndexAt, stationName } from './config.js';
 import { TYPES } from './trains.js';
 
@@ -33,10 +34,22 @@ export class UI {
       if (b.dataset.armed) { game.reset(); this.toast('Прогресс сброшен'); delete b.dataset.armed; b.textContent = 'Сбросить прогресс'; }
       else { b.dataset.armed = '1'; b.textContent = 'Точно сбросить? Нажми ещё раз'; }
     };
-    $('shopList').addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-id]');
+    this.shopCat = 'hands'; this.shopSel = null;
+    $('shopTabs').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-cat]');
       if (!b) return;
-      game.buy(b.dataset.id);
+      this.shopCat = b.dataset.cat; this.shopSel = null; this.emit('tick'); this.renderShop();
+    });
+    $('shopList').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-id]');
+      if (!b) return;
+      if (this.shopSel === b.dataset.id && e.detail > 1) game.buy(b.dataset.id);
+      this.shopSel = b.dataset.id; this.emit('tick'); this.renderShop();
+    });
+    $('shopDetail').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-buy]');
+      if (!b) return;
+      game.buy(b.dataset.buy);
       this.renderShop();
     });
   }
@@ -81,19 +94,44 @@ export class UI {
     this.emit('dead');
   }
 
-  renderShop() {
+  itemState(it) {
     const g = this.game;
+    const owned = !it.consumable && g.owned.has(it.id);
+    const locked = !!(it.req && !g.owned.has(it.req));
+    const cnt = it.id === 'drink' ? g.drinks : it.id === 'medkit' ? g.medkits : null;
+    return { owned, locked, cnt, can: !owned && !locked && g.money >= it.price };
+  }
+
+  renderShop(where) {
+    const g = this.game;
+    if (where) $('shopWhere').textContent = where;
     $('shopMoney').textContent = fmt(g.money) + ' ₽';
-    $('shopList').innerHTML = ITEMS.map((it) => {
-      const owned = !it.consumable && g.owned.has(it.id);
-      const locked = it.req && !g.owned.has(it.req);
-      const cnt = it.id === 'drink' ? g.drinks : it.id === 'medkit' ? g.medkits : null;
-      const can = !owned && !locked && g.money >= it.price;
-      const label = owned ? 'Есть' : locked ? 'Нужно ' + ITEMS.find((i) => i.id === it.req).name.toLowerCase() : `${fmt(it.price)} ₽`;
-      return `<div class="item ${owned ? 'owned' : ''}">
-        <div><b>${it.name}${cnt != null ? ` <small>×${cnt}</small>` : ''}</b><span>${it.desc}</span></div>
-        <button data-id="${it.id}" ${can ? '' : 'disabled'}>${label}</button></div>`;
+    $('shopTabs').innerHTML = CATS.map((c) => {
+      const list = ITEMS.filter((i) => i.cat === c.id);
+      const have = list.filter((i) => !i.consumable && g.owned.has(i.id)).length;
+      const tail = list.some((i) => i.consumable) ? '' : `<i>${have}/${list.length}</i>`;
+      return `<button data-cat="${c.id}" class="${c.id === this.shopCat ? 'on' : ''}">${c.name}${tail}</button>`;
     }).join('');
+    const list = ITEMS.filter((i) => i.cat === this.shopCat);
+    if (!list.some((i) => i.id === this.shopSel)) this.shopSel = (list.find((i) => !this.itemState(i).owned) || list[0]).id;
+    $('shopList').innerHTML = list.map((it) => {
+      const st = this.itemState(it);
+      const tag = st.owned ? '<span class="tag own">Куплено</span>' : st.locked ? '<span class="tag lock">Закрыто</span>' : st.cnt != null ? `<span class="tag cnt">×${st.cnt}</span>` : '';
+      return `<button class="card ${it.id === this.shopSel ? 'sel' : ''} ${st.owned ? 'owned' : ''}" data-id="${it.id}">
+        ${tag}${ICONS[it.icon] || ''}<span class="n">${it.name}</span><span class="f">${it.fx}</span>
+        <span class="p ${st.owned || st.locked ? 'no' : ''}">${st.owned ? '—' : fmt(it.price) + ' ₽'}</span></button>`;
+    }).join('');
+    const it = ITEMS.find((i) => i.id === this.shopSel);
+    const st = this.itemState(it);
+    const req = st.locked ? `<div class="req">Сначала нужно: ${ITEMS.find((i) => i.id === it.req).name}</div>` : '';
+    const btn = st.owned ? '<button disabled>Уже есть</button>'
+      : st.locked ? '<button disabled>Закрыто</button>'
+      : `<button data-buy="${it.id}" ${st.can ? '' : 'disabled'}>${st.can ? 'Купить' : 'Не хватает'}</button>`;
+    const after = !st.owned && !st.locked ? `<div class="after">${st.can ? `Останется ${fmt(g.money - it.price)} ₽` : `Ещё ${fmt(it.price - g.money)} ₽`}${st.cnt != null ? ` · в сумке ${st.cnt}` : ''}</div>` : '';
+    $('shopDetail').innerHTML = `${ICONS[it.icon] || ''}
+      <div class="cat">${CATS.find((c) => c.id === it.cat).name}</div>
+      <h4>${it.name}</h4><span class="fx">${it.fx}</span><p>${it.desc}</p>${req}
+      <div class="buy"><b>${st.owned ? '' : fmt(it.price) + ' ₽'}</b>${btn}</div>${after}`;
   }
 
   update(dt, s) {
@@ -109,7 +147,7 @@ export class UI {
     $('weather').textContent = s.weather;
     $('station').textContent = s.station;
     const T = this.touch ??= document.body.classList.contains('touch');
-    const tr = (x) => !T || !x ? x : x.replace(/^E — /, 'Зацеп — ').replace('E — магазин', 'Зацеп — магазин').replace('Пробел', 'Прыжок').replace('F —', 'Наверх —').replace('(F)', '(Наверх)').replace('(C)', '(Присесть)').replace('Q —', 'Энерг. —');
+    const tr = (x) => !T || !x ? x : x.replace('Пробел', 'Прыжок').replace('F —', 'Наверх —').replace('(F)', '(Наверх)').replace('(C)', '(Присесть)').replace('Q —', 'Энерг. —');
     $('prompt').textContent = tr(g.prompt);
     $('prompt').classList.toggle('hidden', !g.prompt);
     const w = $('warning');

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
 // Модель зацепера с простой процедурной анимацией
 export class PlayerModel {
   constructor(scene) {
@@ -110,6 +112,11 @@ export class PlayerModel {
         lean = Math.min(0.25, speed * 0.03) + (windLean || 0);
       }
       hipY += Math.abs(Math.cos(this.phase)) * 0.03 * Math.min(1, speed / 3);
+    }
+    if (st.reach != null && mode === 'walk') {
+      // тянется рукой туда, куда смотрит
+      set(A[1].up, clamp(-(Math.PI / 2 + st.reach) - this.lean, -3.05, -0.3), -0.12);
+      set(A[1].lo, 0);
     }
     this.hips.position.y += (hipY - this.hips.position.y) * k;
     this.lean += (lean - this.lean) * k;

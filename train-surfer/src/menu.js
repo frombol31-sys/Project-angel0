@@ -1,4 +1,5 @@
 import { TYPES } from './trains.js';
+import { ITEMS } from './game.js';
 
 const KEY = 'zaceper.settings.v1';
 const DEF = { q: null, sens: 1, vol: 0.8, view: '3' };
@@ -104,7 +105,7 @@ export function initMenu({ settings, game, audio, onView, onSens, onVol, onQuali
       $('profile').innerHTML = `<b>Профиль</b><div class="big">${fmt(game.money)} ₽</div>
         <div class="r"><span>Рекорд скорости</span><span>${Math.round(b.speed || 0)} км/ч</span></div>
         <div class="r"><span>Трюков</span><span>${b.tricks || 0}</span></div>
-        <div class="r"><span>Снаряжение</span><span>${gear} из 9</span></div>`;
+        <div class="r"><span>Снаряжение</span><span>${gear} из ${ITEMS.filter((i) => !i.consumable).length}</span></div>`;
       $('btnPlay').textContent = game.money > 0 || gear > 0 ? 'Продолжить' : 'Играть';
     },
     selectFirst(navId) { const f = $(navId).querySelector('.mi'); select(f); },

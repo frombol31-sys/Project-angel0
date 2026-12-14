@@ -255,14 +255,16 @@ async function boot() {
   addEventListener('keyup', (e) => { keys[e.code] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   let dragging = false;
-  canvas.addEventListener('mousedown', () => {
+  canvas.addEventListener('mousedown', (e) => {
     if (state !== 'play') return;
+    if (e.button === 0) keys.Hand = true;
     if (!document.pointerLockElement) {
       try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* нет pointer lock */ }
     }
     dragging = true;
   });
-  addEventListener('mouseup', () => { dragging = false; });
+  addEventListener('mouseup', (e) => { dragging = false; if (e.button === 0 && !TOUCH) keys.Hand = false; });
+  addEventListener('contextmenu', (e) => { if (state === 'play') e.preventDefault(); });
   addEventListener('mousemove', (e) => {
     if (state !== 'play' && state !== 'dead') return;
     if (document.pointerLockElement === canvas || dragging) {
@@ -337,7 +339,16 @@ async function boot() {
     onToMenu: () => setState('menu'),
   });
   audio.volume = settings.vol;
-  const btnE = document.getElementById('btnE'), btnF = document.getElementById('btnF');
+  const btnE = document.getElementById('btnE'), btnF = document.getElementById('btnF'), btnHand = document.getElementById('btnHand');
+  game.touch = TOUCH;
+  const aimV = new THREE.Vector3(), aimP = new THREE.Vector3();
+  const reticle = document.getElementById('reticle');
+  let shoulder = 0;
+  // метка поручня, до которого тянется рука
+  const markCv = document.createElement('canvas'); markCv.width = markCv.height = 64;
+  { const c = markCv.getContext('2d'); c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.arc(32, 32, 24, 0, 7); c.stroke(); c.fillStyle = '#fff'; c.beginPath(); c.arc(32, 32, 6, 0, 7); c.fill(); }
+  const reachMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(markCv), depthTest: false, transparent: true, fog: false }));
+  reachMark.renderOrder = 10; reachMark.visible = false; scene.add(reachMark);
 
   let hadLock = false;
   document.addEventListener('pointerlockchange', () => {
@@ -359,14 +370,24 @@ async function boot() {
     if (s !== 'play' && document.pointerLockElement && s !== 'dead') document.exitPointerLock();
   }
   const lockPointer = () => { if (TOUCH) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* */ } };
-  ui.on('play', () => { audio.init(); setState('play'); lockPointer(); ui.toast('Подойди к поезду и нажми E, чтобы зацепиться'); });
+  ui.on('play', () => { audio.init(); setState('play'); lockPointer(); ui.toast(TOUCH ? 'Нажми «Рука» и дотянись до поручня поезда' : 'Держи левую кнопку мыши и дотянись рукой до поручня'); });
   ui.on('resume', () => { audio.init(); setState('play'); lockPointer(); });
   ui.on('respawn', () => { ragdoll.stop(); fx.clearDecals(); audio.deathMuffle(false); timeScale = 1; death = null; deathArc = 0; game.respawn(); setState('play'); lockPointer(); });
   ui.on('dead', () => { setState('dead'); if (document.pointerLockElement) document.exitPointerLock(); });
   ui.on('closeShop', () => closeShop());
   ui.on('openShop', () => { });
-  ui.openShop = () => { ui.renderShop(); setState('shop'); };
-  function closeShop() { setState('play'); lockPointer(); }
+  let shopFrom = 'play';
+  ui.openShop = (from = 'play') => {
+    shopFrom = from;
+    ui.renderShop(from === 'play' ? `Ларёк на станции «${stationName(stationIndexAt(game.p.x))}»` : 'Заказ с доставкой на станцию');
+    setState('shop');
+  };
+  ui.on('tick', () => audio.tone && audio.tone(1800, 0.02, 0.04, 'square'));
+  document.getElementById('btnShop').onclick = () => { audio.init(); ui.openShop('menu'); };
+  document.getElementById('btnShop2').onclick = () => ui.openShop('pause');
+  function closeShop() {
+    if (shopFrom === 'play') { setState('play'); lockPointer(); } else setState(shopFrom);
+  }
 
   // размер окна проверяем каждый кадр: во встроенных окнах resize может не прийти, а стартовый размер бывает нулевым
   let lastW = 0, lastH = 0;
@@ -427,6 +448,7 @@ async function boot() {
       run: keys.ShiftLeft || keys.ShiftRight || Math.hypot(stick.jx, stick.jy) > 0.95, jump: pressed.Space, climb: pressed.KeyF,
       crouchToggle: pressed.KeyC || pressed.ControlLeft,
       selfie: keys.KeyR,
+      hand: !!keys.Hand,
     };
     if (state === 'play') {
       if (pressed.KeyE) game.interact();
@@ -440,7 +462,19 @@ async function boot() {
     const carrier = game.mode === 'hang' || game.mode === 'climb' ? game.attach.train : game.carrier;
     if (running) {
       trains.update(dt, game.p.x, carrier);
-      if (state === 'play') game.update(dt, input, yaw);
+      if (state === 'play') {
+        aimV.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+        if (!firstPerson) {
+          // рука идёт в точку под прицелом (камера за плечом)
+          aimP.copy(camera.position).addScaledVector(aimV, camDist + 1.0);
+          aimV.set(aimP.x - game.p.x, aimP.y - game.p.y - (game.crouch ? 0.95 : 1.42), aimP.z - game.p.z).normalize();
+        }
+        game.update(dt, input, yaw, aimV);
+        if (game.dropHand) {
+          game.dropHand = false;
+          if (TOUCH) { keys.Hand = false; btnHand.classList.remove('active'); }
+        }
+      }
     }
     for (const t of trains.trains) t.flags.arrived = false;
     world.update(game.p.x);
@@ -473,7 +507,25 @@ async function boot() {
       pos: game.p, yaw: game.yaw, speed: game.mode === 'walk' ? relSpeed : 0, crouch: game.crouch,
       mode: game.mode, air: !game.onGround && game.mode === 'walk', side: game.attach ? game.attach.pt.side : 0,
       climbT: game.climbT || 0, windLean,
+      reach: game.hand && game.mode === 'walk' ? pitch : null,
     });
+    // подсветка ближайшего поручня
+    const rm = game.reachMark;
+    if (rm && state === 'play' && game.mode === 'walk') {
+      reachMark.visible = true;
+      reachMark.position.copy(rm.mark);
+      const close = rm.d < game.catchR * 2.5;
+      reachMark.material.color.set(close ? 0xffd400 : 0xffffff);
+      reachMark.material.opacity = close ? 1 : clamp(1 - rm.d / 4, 0.15, 0.6);
+      const sc = close ? 0.22 + Math.sin(performance.now() / 90) * 0.03 : 0.16;
+      reachMark.scale.setScalar(sc);
+    } else reachMark.visible = false;
+    const showRet = state === 'play' && game.mode === 'walk';
+    reticle.classList.toggle('hidden', !showRet);
+    if (showRet) {
+      reticle.classList.toggle('out', game.hand);
+      reticle.classList.toggle('near', !!rm && rm.d < game.catchR * 2.5);
+    }
     if (game.mode === 'dead') { model.hips.rotation.x += (1.45 - model.hips.rotation.x) * Math.min(1, dt * 4); model.hips.position.y += (0.18 - model.hips.position.y) * Math.min(1, dt * 4); }
 
     fx.update(dt);
@@ -523,6 +575,9 @@ async function boot() {
       model.root.visible = true; model.neck.visible = true;
       const want = game.mode === 'dead' ? 7 : 4.2 + Math.min(2, speedKmh / 120);
       camDist += (want - camDist) * Math.min(1, dt * 3);
+      // камера за правым плечом, чтобы персонаж не закрывал поручень
+      shoulder += ((game.mode === 'walk' ? 0.6 : 0.2) - shoulder) * Math.min(1, rdt * 4);
+      target.x += Math.cos(yaw) * shoulder; target.z -= Math.sin(yaw) * shoulder;
       camera.position.copy(target).addScaledVector(fwd, -camDist);
       const gh = world.heightAt(camera.position.x, camera.position.z) + 0.25;
       if (camera.position.y < gh) camera.position.y = gh;
@@ -592,7 +647,8 @@ async function boot() {
 
     // HUD
     if (TOUCH) {
-      btnE.classList.toggle('hint', !!game.prompt && game.prompt.startsWith('E'));
+      btnE.classList.toggle('hidden', !(game.mode === 'walk' && !game.carrier && world.kioskNear(game.p)));
+      btnHand.textContent = game.mode === 'hang' || game.mode === 'climb' ? 'Держу' : 'Рука';
       btnF.classList.toggle('hidden', game.mode !== 'hang');
     }
     if (state === 'play' || state === 'dead') {

@@ -3,18 +3,28 @@ import {
   STATION_SPACING, PLATFORM_H, PLATFORM_HALF_W, WIRE_Y, GRAVITY, stationIndexAt, stationName, clamp,
 } from './config.js';
 
+export const CATS = [
+  { id: 'hands', name: 'Руки' },
+  { id: 'wear', name: 'Одежда' },
+  { id: 'safe', name: 'Защита' },
+  { id: 'tech', name: 'Техника' },
+  { id: 'use', name: 'Расходники' },
+];
 export const ITEMS = [
-  { id: 'gloves', name: 'Перчатки с грипом', desc: 'Хват расходуется на 35% медленнее', price: 150 },
-  { id: 'raincoat', name: 'Дождевик', desc: 'Дождь больше не снижает хват', price: 300 },
-  { id: 'boots', name: 'Диэлектрические боты', desc: 'Защита от дуги 3 кВ — 45%', price: 450 },
-  { id: 'pads', name: 'Наколенники и налокотники', desc: 'Урон от падения −40%', price: 400 },
-  { id: 'helmet', name: 'Каска', desc: 'Прыжок с поезда без вреда до 38 км/ч (без неё — 22)', price: 550 },
-  { id: 'camera', name: 'Экшн-камера', desc: 'Снимаешь контент: доход ×1.5', price: 900 },
-  { id: 'gloves2', name: 'Тактические перчатки', desc: 'Хват расходуется на 60% медленнее', price: 1400, req: 'gloves' },
-  { id: 'suit', name: 'Диэлектрический комплект', desc: 'Защита от дуги — 80%', price: 2200, req: 'boots' },
-  { id: 'camera2', name: 'Камера 360° и стрим', desc: 'Доход ×2.2', price: 4000, req: 'camera' },
-  { id: 'drink', name: 'Энергетик', desc: '+60 хвата, клавиша Q', price: 40, consumable: true },
-  { id: 'medkit', name: 'Аптечка', desc: '+50 здоровья, клавиша H', price: 90, consumable: true },
+  { id: 'chalk', cat: 'hands', icon: 'chalk', name: 'Магнезия', fx: 'Зона хвата ×1.5', desc: 'Мешочек с магнезией на поясе. Пальцы не скользят по мокрому поручню, поймать его проще: рука цепляется, даже если чуть промахнулась.', price: 120 },
+  { id: 'gloves', cat: 'hands', icon: 'glove', name: 'Перчатки с грипом', fx: 'Хват −35% расхода', desc: 'Строительные перчатки с резиновым напылением. Висеть на поручне можно заметно дольше.', price: 150 },
+  { id: 'gloves2', cat: 'hands', icon: 'glove2', name: 'Тактические перчатки', fx: 'Хват −60% расхода', desc: 'Кевлар и вставки на костяшках. Рывок при зацепе на ходу почти не отнимает хват.', price: 1400, req: 'gloves' },
+  { id: 'hook', cat: 'hands', icon: 'hook', name: 'Крюк-карабин', fx: 'Рука длиннее на 0.6 м', desc: 'Альпинистский карабин на коротком стропе. Достаёшь до поручня, до которого рукой не дотянуться.', price: 700 },
+  { id: 'sneakers', cat: 'wear', icon: 'shoe', name: 'Беговые кроссовки', fx: 'Бег 22 → 27 км/ч', desc: 'Лёгкие кроссовки с цепкой подошвой. Легче догнать трогающийся поезд и выровнять скорость перед зацепом.', price: 350 },
+  { id: 'raincoat', cat: 'wear', icon: 'coat', name: 'Дождевик', fx: 'Дождь не снижает хват', desc: 'Жёлтый дождевик с капюшоном. Руки и рукава остаются сухими.', price: 300 },
+  { id: 'pads', cat: 'wear', icon: 'pads', name: 'Наколенники и налокотники', fx: 'Урон от падения −40%', desc: 'Пластиковые щитки. Неудачный прыжок с поезда не ломает кости.', price: 400 },
+  { id: 'boots', cat: 'safe', icon: 'boot', name: 'Диэлектрические боты', fx: 'Защита от дуги 45%', desc: 'Резиновые боты на 20 кВ. Если дуга пробьёт, ток пойдёт не через тебя целиком.', price: 450 },
+  { id: 'suit', cat: 'safe', icon: 'suit', name: 'Диэлектрический комплект', fx: 'Защита от дуги 80%', desc: 'Перчатки, боты и коврик-накидка. Касание провода всё равно смертельно.', price: 2200, req: 'boots' },
+  { id: 'helmet', cat: 'safe', icon: 'helmet', name: 'Каска', fx: 'Безопасный прыжок до 38 км/ч', desc: 'Строительная каска с подбородочным ремнём. Без неё прыгать можно максимум на 22 км/ч.', price: 550 },
+  { id: 'camera', cat: 'tech', icon: 'cam', name: 'Экшн-камера', fx: 'Доход ×1.5', desc: 'Камера на шлем. Записи продаются — платят больше за каждый метр.', price: 900 },
+  { id: 'camera2', cat: 'tech', icon: 'cam360', name: 'Камера 360° и стрим', fx: 'Доход ×2.2', desc: 'Прямой эфир с крыши. Зрители донатят, особенно за трюки.', price: 4000, req: 'camera' },
+  { id: 'drink', cat: 'use', icon: 'can', name: 'Энергетик', fx: '+60 хвата', desc: 'Выпить прямо на ходу. Клавиша Q.', price: 40, consumable: true },
+  { id: 'medkit', cat: 'use', icon: 'med', name: 'Аптечка', fx: '+50 здоровья', desc: 'Бинт, жгут и обезболивающее. Клавиша H.', price: 90, consumable: true },
 ];
 
 const POS_MULT = { side: 1.0, coupler: 0.8, tail: 1.3, roof: 2.0 };
@@ -22,6 +32,16 @@ const GRIP_MULT = { side: 1.0, coupler: 0.55, tail: 0.85, roof: 0.35 };
 const POS_NAME = { side: 'на поручне', coupler: 'на сцепке', tail: 'на хвосте', roof: 'на крыше' };
 
 const tmp = { x: 0, y: 0, z: 0 };
+const ga = new THREE.Vector3(), gb = new THREE.Vector3(), sh = new THREE.Vector3(), hp = new THREE.Vector3(), q = new THREE.Vector3(), cp = new THREE.Vector3();
+
+// расстояние от точки до отрезка; ближайшая точка — в out
+function segDist(p, a, b, out) {
+  const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z;
+  const l2 = abx * abx + aby * aby + abz * abz;
+  const t = l2 > 0 ? clamp(((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / l2, 0, 1) : 0;
+  out.set(a.x + abx * t, a.y + aby * t, a.z + abz * t);
+  return out.distanceTo(p);
+}
 
 export class Game {
   constructor({ world, trains, audio, weather, ui, model }) {
@@ -48,6 +68,7 @@ export class Game {
     this.prompt = '';
     this.warning = '';
     this.rate = 0;
+    this.hand = false; this.regrabT = 0; this.dropHand = false; this.reachMark = null;
     this.combo = 1; this.comboT = 0; this.selfieT = 0; this.selfieCd = 0; this.surfT = 0; this.passS = new Map();
     this.load();
     this.model.equip(this.owned);
@@ -78,6 +99,9 @@ export class Game {
   get safeKmh() { return this.owned.has('helmet') ? 38 : 22; }
   get fallMul() { return this.owned.has('pads') ? 0.6 : 1; }
   get moneyMul() { return this.owned.has('camera2') ? 2.2 : this.owned.has('camera') ? 1.5 : 1; }
+  get reach() { return this.owned.has('hook') ? 1.5 : 0.9; }
+  get catchR() { return this.owned.has('chalk') ? 0.36 : 0.24; }
+  get runSpeed() { return this.owned.has('sneakers') ? 7.5 : 6.2; }
   get rainGrip() { return this.owned.has('raincoat') ? 1 : 1 + 0.6 * this.weather.rain; }
 
   buy(id) {
@@ -211,23 +235,75 @@ export class Game {
   }
 
   interact() {
-    if (this.mode === 'dead') return;
-    if (this.mode === 'hang') return;
-    if (this.mode === 'walk' && !this.carrier && this.world.kioskNear(this.p)) { this.ui.openShop(); return; }
-    const a = this.findAttach();
-    if (!a) return;
-    // относительная скорость
-    const wv = this.worldVel(new THREE.Vector3());
-    const rel = Math.abs(a.train.velX() - wv.x) * 3.6;
-    if (rel > 60) { this.die({ cause: 'hit', train: a.train.type.name, speed: rel, obj: a.train }); return; }
-    if (rel > 32) {
-      this.damage(35, { cause: 'hit', train: a.train.type.name, speed: rel });
-      this.ui.toast('Слишком быстро — руку вырвало!', 'bad');
-      this.audio.thud(0.6);
-      this.vel.x += (a.train.velX() - wv.x) * 0.3;
-      return;
+    if (this.mode === 'dead' || this.mode === 'hang') return;
+    if (this.mode === 'walk' && !this.carrier && this.world.kioskNear(this.p)) this.ui.openShop();
+  }
+
+  // Ручной зацеп: кисть идёт от плеча по направлению взгляда. Поймал поручень — висишь.
+  // Возвращает ближайший поручень для подсветки.
+  reachFor(aim, input) {
+    const shY = this.crouch ? 0.95 : 1.42;
+    sh.set(this.p.x, this.p.y + shY, this.p.z);
+    const reach = this.hand ? this.reach : this.reach * 0.35;
+    hp.copy(sh).addScaledVector(aim, reach);
+    let best = null, bd = 1e9;
+    for (const t of this.trains.trains) {
+      const lo = Math.min(t.x, t.tailX()) - 3, hi = Math.max(t.x, t.tailX()) + 3;
+      if (this.p.x < lo || this.p.x > hi || Math.abs(this.p.z - t.z) > 6) continue;
+      if (this.carrier && t !== this.carrier) continue;
+      for (const pt of t.attachPoints()) {
+        t.grabSeg(pt, ga, gb);
+        if (Math.abs(ga.x - this.p.x) > 6) continue;
+        // проверяем всю руку от плеча до кисти, а не только кончик
+        let d = 1e9;
+        for (let i = 2; i <= 6; i++) {
+          q.copy(sh).lerp(hp, i / 6);
+          const di = segDist(q, ga, gb, cp);
+          if (di < d) { d = di; }
+        }
+        if (d < bd) { bd = d; segDist(hp, ga, gb, cp); best = { train: t, pt, d, mark: cp.clone() }; }
+      }
     }
-    this.attachTo(a.train, a.pt);
+    this.reachMark = best && bd < 4 ? best : null;
+    if (!best || !this.hand || this.regrabT > 0) return best;
+    // с крыши можно спуститься к поручню: тянешься вниз, к краю вагона
+    if (this.carrier) {
+      const a = this.findAttach();
+      if (a && aim.y < -0.35) this.catchHold(a.train, a.pt, 0);
+      return best;
+    }
+    if (best.d < this.catchR) this.catchHold(best.train, best.pt, best.d);
+    return best;
+  }
+
+  catchHold(train, pt) {
+    const wv = this.worldVel(new THREE.Vector3());
+    const rel = Math.abs(train.velX() - wv.x) * 3.6;
+    const air = !this.onGround;
+    if (rel > 60) { this.die({ cause: 'hit', train: train.type.name, speed: rel, obj: train }); return; }
+    const gm = this.owned.has('gloves2') ? 0.35 : this.owned.has('gloves') ? 0.7 : 1;
+    if (rel > 34) {
+      // на такой разнице скоростей рука удерживает поручень не всегда
+      if (Math.random() < (rel - 34) / 26 + 0.2) {
+        this.damage(30, { cause: 'hit', train: train.type.name, speed: rel });
+        if (this.mode === 'dead') return;
+        this.ui.toast(`Руку вырвало на ${Math.round(rel)} км/ч!`, 'bad');
+        this.audio.thud(0.6);
+        this.vel.x += (train.velX() - wv.x) * 0.3;
+        this.regrabT = 0.8; this.dropHand = true;
+        return;
+      }
+    }
+    if (rel > 12) {
+      this.damage((rel - 12) * 0.7, { cause: 'hit', train: train.type.name, speed: rel });
+      if (this.mode === 'dead') return;
+      this.grip = Math.max(5, this.grip - (rel - 12) * 1.3 * gm);
+      this.ui.shake = Math.min(1, rel / 40);
+      this.audio.thud(Math.min(0.7, rel / 60));
+    }
+    this.attachTo(train, pt);
+    if (rel > 8) this.trick((air ? 'Зацеп в прыжке' : 'Зацеп на ходу') + ` · ${Math.round(rel)} км/ч`, 20 + rel * (air ? 4.5 : 3));
+    else if (air) this.trick('Зацеп в прыжке', 25);
   }
 
   attachTo(train, pt) {
@@ -248,6 +324,7 @@ export class Game {
     const side = pt.side || (Math.random() < 0.5 ? -1 : 1);
     this.vel.set(t.velX(), 3.2, side * 2.6);
     this.carrier = null; this.attach = null; this.onGround = false;
+    this.regrabT = 0.6; this.dropHand = true;
   }
 
   climb() {
@@ -282,13 +359,22 @@ export class Game {
     return null;
   }
 
-  update(dt, input, camYaw) {
+  update(dt, input, camYaw, aim) {
     this.prompt = ''; this.warning = ''; this.rate = 0;
-    if (this.mode === 'dead') return;
+    if (this.mode === 'dead') { this.reachMark = null; return; }
+    this.hand = !!input.hand;
+    this.regrabT = Math.max(0, this.regrabT - dt);
+    this.aim = aim;
     const W = this.weather;
 
     if (this.mode === 'hang' || this.mode === 'climb') this.updateHang(dt, input);
     else this.updateWalk(dt, input, camYaw);
+    if (this.mode === 'walk') this.reachFor(aim, input); else this.reachMark = null;
+    if (this.mode === 'walk' && !this.prompt && this.reachMark && this.reachMark.d < 2.5) {
+      this.prompt = this.hand
+        ? (this.reachMark.d < this.catchR * 2.5 ? 'Ещё чуть-чуть — дотянись до поручня!' : 'Наведи руку на поручень')
+        : (this.touch ? 'Нажми «Рука» и дотянись до поручня' : 'Держи ЛКМ и дотянись рукой до поручня');
+    }
 
     // заработок
     const t = this.mode === 'hang' || this.mode === 'climb' ? this.attach?.train : this.carrier;
@@ -369,8 +455,9 @@ export class Game {
       }
     }
     if (input.jump) this.release();
+    else if (!input.hand) { this.release(); this.ui.toast('Отпустил поручень', ''); }
     else if (input.climb) this.climb();
-    this.prompt = 'Пробел — спрыгнуть · F — залезть на крышу';
+    this.prompt = this.touch ? 'Отпусти «Рука» — спрыгнуть · Наверх — на крышу' : 'Отпусти ЛКМ или Пробел — спрыгнуть · F — залезть на крышу';
   }
 
   updateWalk(dt, input, camYaw) {
@@ -397,7 +484,8 @@ export class Game {
       const l = Math.hypot(mx, mz); mx /= l; mz /= l;
       this.yaw = Math.atan2(mx, mz);
     }
-    const speed = this.crouch ? 1.7 : input.run ? 6.2 : 3.3;
+    const speed = this.crouch ? 1.7 : input.run ? this.runSpeed : 3.3;
+    if (this.hand && !this.carrier) this.yaw = camYaw + Math.PI;
     const acc = this.onGround ? 28 : 3;
     const tvx = mx * speed * mag, tvz = mz * speed * mag;
     // при управлении в воздухе меняем только относительную составляющую
@@ -494,15 +582,7 @@ export class Game {
     if (this.carrier && this.onGround) this.roofHazards(dt);
 
     // подсказки
-    if (this.world.kioskNear(this.p) && !this.carrier) this.prompt = 'E — магазин снаряжения «Снаряга»';
-    else {
-      const a = this.findAttach();
-      if (a) {
-        const k = a.pt.kind;
-        const label = k === 'coupler' ? 'встать на сцепку' : k === 'tail' ? 'зацепиться за хвост' : 'схватиться за поручень';
-        this.prompt = `E — ${label}: «${a.train.type.name}» ×${a.train.type.mult}`;
-      }
-    }
+    if (this.world.kioskNear(this.p) && !this.carrier) this.prompt = this.touch ? 'Магазин — кнопка «Ларёк»' : 'E — магазин снаряжения «Снаряга»';
     if (input.crouchToggle) this.crouch = !this.crouch;
   }
 
