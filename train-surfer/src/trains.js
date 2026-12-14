@@ -301,7 +301,9 @@ function getShared() {
   ]);
   const ac = new THREE.BoxGeometry(3.2, 0.32, 1.6);
   const handrail = mergeGeometries([
-    new THREE.CylinderGeometry(0.025, 0.025, 1.4, 6).translate(0, 2.1, 0),
+    new THREE.CylinderGeometry(0.025, 0.025, 2.33, 6).translate(0, 2.585, 0),
+    new THREE.BoxGeometry(0.05, 0.05, 0.08).translate(0, 1.44, -0.04),
+    new THREE.BoxGeometry(0.05, 0.05, 0.08).translate(0, 3.72, -0.04),
     new THREE.BoxGeometry(0.5, 0.05, 0.25).translate(0, 1.0, 0),
   ]);
 
@@ -540,10 +542,16 @@ export class Train {
     const x = this.worldXFromOff(p.off);
     if (p.side !== 0) {
       const z = this.z + p.side * (c.halfW + 0.06);
-      a.set(x, 1.42, z); b.set(x, 2.78, z);
+      a.set(x, 1.42, z); b.set(x, Math.min(3.72, c.roofY - 0.25), z);
     } else {
       a.set(x, 1.35, this.z - 0.55); b.set(x, 1.35, this.z + 0.55);
     }
+  }
+
+  // край крыши вагона с нужной стороны — за него хватаются, чтобы залезть наверх
+  roofEdge(car, side, a, b) {
+    const c = this.cars[car], cx = this.carCenterX(car), z = this.z + side * (c.halfW - 0.04);
+    a.set(cx - c.len / 2 + 0.6, c.roofY, z); b.set(cx + c.len / 2 - 0.6, c.roofY, z);
   }
 
   update(dt, trains) {

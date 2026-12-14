@@ -258,13 +258,14 @@ async function boot() {
   let dragging = false;
   canvas.addEventListener('mousedown', (e) => {
     if (state !== 'play') return;
-    if (e.button === 0) keys.Hand = true;
+    if (e.button === 0) keys.HandR = true;
+    if (e.button === 2) keys.HandL = true;
     if (!document.pointerLockElement) {
       try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* нет pointer lock */ }
     }
     dragging = true;
   });
-  addEventListener('mouseup', (e) => { dragging = false; if (e.button === 0 && !TOUCH) keys.Hand = false; });
+  addEventListener('mouseup', (e) => { dragging = false; if (!TOUCH) { if (e.button === 0) keys.HandR = false; if (e.button === 2) keys.HandL = false; } });
   addEventListener('contextmenu', (e) => { if (state === 'play') e.preventDefault(); });
   addEventListener('mousemove', (e) => {
     if (state !== 'play' && state !== 'dead') return;
@@ -340,7 +341,7 @@ async function boot() {
     onToMenu: () => setState('menu'),
   });
   audio.volume = settings.vol;
-  const btnE = document.getElementById('btnE'), btnF = document.getElementById('btnF'), btnHand = document.getElementById('btnHand');
+  const btnE = document.getElementById('btnE'), handBtns = [document.getElementById('btnHandL'), document.getElementById('btnHandR')];
   game.touch = TOUCH;
   const aimV = new THREE.Vector3(), aimP = new THREE.Vector3(), aimRay = { origin: new THREE.Vector3(), dir: new THREE.Vector3() };
   const reticle = document.getElementById('reticle');
@@ -371,7 +372,7 @@ async function boot() {
     if (s !== 'play' && document.pointerLockElement && s !== 'dead') document.exitPointerLock();
   }
   const lockPointer = () => { if (TOUCH) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* */ } };
-  ui.on('play', () => { audio.init(); setState('play'); lockPointer(); ui.toast(TOUCH ? 'Нажми «Рука» и дотянись до поручня поезда' : 'Держи левую кнопку мыши и дотянись рукой до поручня'); });
+  ui.on('play', () => { audio.init(); setState('play'); lockPointer(); ui.toast(TOUCH ? 'Кнопки «Л» и «П» — руки. Дотянись до поручня поезда' : 'ЛКМ — правая рука, ПКМ — левая. Дотянись до поручня'); });
   ui.on('resume', () => { audio.init(); setState('play'); lockPointer(); });
   ui.on('respawn', () => { ragdoll.stop(); fx.clearDecals(); audio.deathMuffle(false); timeScale = 1; death = null; deathArc = 0; game.respawn(); setState('play'); lockPointer(); });
   ui.on('dead', () => { setState('dead'); if (document.pointerLockElement) document.exitPointerLock(); });
@@ -449,7 +450,7 @@ async function boot() {
       run: keys.ShiftLeft || keys.ShiftRight || Math.hypot(stick.jx, stick.jy) > 0.95, jump: pressed.Space, climb: pressed.KeyF,
       crouchToggle: pressed.KeyC || pressed.ControlLeft,
       selfie: keys.KeyR,
-      hand: !!keys.Hand,
+      hands: [!!keys.HandL, !!keys.HandR],
     };
     if (state === 'play') {
       if (pressed.KeyE) game.interact();
@@ -476,7 +477,7 @@ async function boot() {
         game.update(dt, input, yaw, aimV, aimRay);
         if (game.dropHand) {
           game.dropHand = false;
-          if (TOUCH) { keys.Hand = false; btnHand.classList.remove('active'); }
+          if (TOUCH) { keys.HandL = keys.HandR = false; for (const b of handBtns) b.classList.remove('active'); }
         }
       }
     }
@@ -511,7 +512,7 @@ async function boot() {
       pos: game.p, yaw: game.yaw, speed: game.mode === 'walk' ? relSpeed : 0, crouch: game.crouch,
       mode: game.mode, air: !game.onGround && game.mode === 'walk', side: game.attach ? game.attach.pt.side : 0,
       climbT: game.climbT || 0, windLean,
-      reach: game.hand && game.mode === 'walk' ? pitch : null,
+      hands: game.handTargets, look: pitch,
     });
     // подсветка ближайшего поручня
     const rm = game.reachMark;
@@ -587,6 +588,7 @@ async function boot() {
       if (camera.position.y < gh) camera.position.y = gh;
       camera.lookAt(target);
     }
+    if (window.__camOv) window.__camOv(camera, game.p);
     // тряска
     shake = Math.max(0, shake - rdt * 1.5);
     if (ui.shake) { shake = Math.max(shake, ui.shake); ui.shake = 0; }
@@ -652,8 +654,7 @@ async function boot() {
     // HUD
     if (TOUCH) {
       btnE.classList.toggle('hidden', !(game.mode === 'walk' && !game.carrier && world.kioskNear(game.p)));
-      btnHand.textContent = game.mode === 'hang' || game.mode === 'climb' ? 'Держу' : 'Рука';
-      btnF.classList.toggle('hidden', game.mode !== 'hang');
+
     }
     if (state === 'play' || state === 'dead') {
       const k = stationIndexAt(game.p.x);

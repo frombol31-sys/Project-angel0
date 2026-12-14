@@ -68,7 +68,7 @@ export class Game {
     this.prompt = '';
     this.warning = '';
     this.rate = 0;
-    this.hand = false; this.regrabT = 0; this.dropHand = false; this.reachMark = null;
+    this.hand = false; this.hands = [null, null]; this.hangY = 1; this.handTargets = [null, null]; this.regrabT = 0; this.dropHand = false; this.reachMark = null;
     this.combo = 1; this.comboT = 0; this.selfieT = 0; this.selfieCd = 0; this.surfT = 0; this.passS = new Map();
     this.load();
     this.model.equip(this.owned);
@@ -154,7 +154,7 @@ export class Game {
     this.hp = 0;
     const lost = Math.floor(this.money * 0.3);
     this.money -= lost;
-    this.carrier = null; this.attach = null; this.ridingTrain = null;
+    this.carrier = null; this.attach = null; this.ridingTrain = null; this.hands = [null, null];
     this.combo = 1; this.comboT = 0;
     this.save();
     if (this.onDie) this.onDie(cause, lost, { vel, on });
@@ -165,7 +165,7 @@ export class Game {
     const k = stationIndexAt(this.p.x);
     this.p.set(k * STATION_SPACING + 12, PLATFORM_H, 0);
     this.vel.set(0, 0, 0);
-    this.hp = 100; this.grip = 100; this.mode = 'walk'; this.carrier = null; this.attach = null; this.crouch = false;
+    this.hp = 100; this.grip = 100; this.mode = 'walk'; this.carrier = null; this.attach = null; this.crouch = false; this.hands = [null, null];
     this.ui.toast(`Ты на станции «${stationName(k)}»`);
   }
 
@@ -239,58 +239,87 @@ export class Game {
     if (this.mode === 'walk' && !this.carrier && this.world.kioskNear(this.p)) this.ui.openShop();
   }
 
-  // Ручной зацеп: кисть идёт от плеча по направлению взгляда. Поймал поручень — висишь.
-  // Возвращает ближайший поручень для подсветки.
-  reachFor(aim, input) {
-    const shY = this.crouch ? 0.95 : 1.42;
-    sh.set(this.p.x, this.p.y + shY, this.p.z);
-    const reach = this.hand ? this.reach : this.reach * 0.35;
-    hp.copy(sh).addScaledVector(aim, reach);
-    let best = null, bd = 1e9;
-    for (const t of this.trains.trains) {
-      const lo = Math.min(t.x, t.tailX()) - 3, hi = Math.max(t.x, t.tailX()) + 3;
-      if (this.p.x < lo || this.p.x > hi || Math.abs(this.p.z - t.z) > 6) continue;
-      if (this.carrier && t !== this.carrier) continue;
-      for (const pt of t.attachPoints()) {
-        t.grabSeg(pt, ga, gb);
-        if (Math.abs(ga.x - this.p.x) > 6) continue;
-        // проверяем всю руку от плеча до кисти, а не только кончик
-        let d = 1e9;
-        for (let i = 2; i <= 6; i++) {
-          q.copy(sh).lerp(hp, i / 6);
-          const di = segDist(q, ga, gb, cp);
-          if (di < d) { d = di; }
+  // --- руки ---
+  // Хват хранится в координатах поезда: смещение вдоль состава, высота, сдвиг поперёк
+  makeHold(train, pt, kind, point) {
+    const h = { train, pt, kind, off: train.offFromWorldX(point.x), y: point.y, dz: point.z - train.z };
+    if (kind === 'rail') { h.off = pt.off; train.grabSeg(pt, ga, gb); h.dz = ga.z - train.z; h.y = clamp(point.y, ga.y, gb.y); }
+    if (kind === 'bar') { h.off = pt.off; h.y = 1.35; h.dz = clamp(point.z - train.z, -0.5, 0.5); }
+    return h;
+  }
+  holdWorld(h, out) { return out.set(h.train.worldXFromOff(h.off), h.y, h.train.z + h.dz); }
+  get holdCount() { return (this.hands[0] ? 1 : 0) + (this.hands[1] ? 1 : 0); }
+
+  // Перебор того, до чего может дотянуться рука: поручни, ручки на торцах, края крыши (только вися)
+  probe(shoulder, aim, reach, trainsList, withRoof, carFilter) {
+    hp.copy(shoulder).addScaledVector(aim, reach);
+    let best = null;
+    const test = (t, pt, kind) => {
+      if (Math.abs((ga.x + gb.x) / 2 - shoulder.x) > (kind === 'roof' ? 14 : 6)) return;
+      let d = 1e9, mark = null;
+      for (let i = 2; i <= 6; i++) { q.copy(shoulder).lerp(hp, i / 6); const di = segDist(q, ga, gb, cp); if (di < d) d = di; }
+      if (this.ray && this.hand) {
+        const o = this.ray.origin, r = this.ray.dir;
+        for (let i = 0; i <= 10; i++) {
+          q.copy(ga).lerp(gb, i / 10);
+          const tt = (q.x - o.x) * r.x + (q.y - o.y) * r.y + (q.z - o.z) * r.z;
+          if (tt < 0) continue;
+          const off = Math.hypot(o.x + r.x * tt - q.x, o.y + r.y * tt - q.y, o.z + r.z * tt - q.z);
+          const dr = Math.max(off, q.distanceTo(shoulder) - reach - 0.1);
+          if (dr < d) { d = dr; mark = q.clone(); }
         }
-        let mark = null;
-        // прицел наведён на поручень, и он в пределах руки — тоже хватаем
-        if (this.ray && this.hand) {
-          const o = this.ray.origin, r = this.ray.dir;
-          for (let i = 0; i <= 8; i++) {
-            q.copy(ga).lerp(gb, i / 8);
-            const tt = (q.x - o.x) * r.x + (q.y - o.y) * r.y + (q.z - o.z) * r.z;
-            if (tt < 0) continue;
-            const off = Math.hypot(o.x + r.x * tt - q.x, o.y + r.y * tt - q.y, o.z + r.z * tt - q.z);
-            const far = q.distanceTo(sh) - this.reach - 0.1;
-            const dr = Math.max(off, far);
-            if (dr < d) { d = dr; mark = q.clone(); }
-          }
-        }
-        if (d < bd) { bd = d; if (!mark) { segDist(hp, ga, gb, cp); mark = cp.clone(); } best = { train: t, pt, d, mark }; }
       }
+      // край крыши важнее поручня: если до него достаём, хватаем именно его
+      const dd = kind === 'roof' && d < this.catchR * 1.2 ? d - 1 : d;
+      if (!best || dd < best.dd) {
+        if (!mark) { segDist(hp, ga, gb, cp); mark = cp.clone(); }
+        if (kind === 'roof' && mark.distanceTo(shoulder) > reach + 0.15) { segDist(shoulder, ga, gb, cp); mark = cp.clone(); }
+        best = { train: t, pt, kind, d, dd, mark };
+      }
+    };
+    for (const t of trainsList) {
+      const lo = Math.min(t.x, t.tailX()) - 3, hi = Math.max(t.x, t.tailX()) + 3;
+      if (shoulder.x < lo || shoulder.x > hi || Math.abs(shoulder.z - t.z) > 6) continue;
+      for (const pt of t.attachPoints()) {
+        if (carFilter != null && pt.car !== carFilter.car && pt.kind === 'side') continue;
+        t.grabSeg(pt, ga, gb);
+        test(t, pt, pt.side === 0 ? 'bar' : 'rail');
+      }
+      if (withRoof && carFilter) { t.roofEdge(carFilter.car, carFilter.side, ga, gb); test(t, carFilter, 'roof'); }
     }
-    this.reachMark = best && bd < 4 ? best : null;
-    if (!best || !this.hand || this.regrabT > 0) return best;
-    // с крыши можно спуститься к поручню: тянешься вниз, к краю вагона
-    if (this.carrier) {
-      const a = this.findAttach();
-      if (a && aim.y < -0.35) this.catchHold(a.train, a.pt, 0);
-      return best;
-    }
-    if (best.d < this.catchR) this.catchHold(best.train, best.pt, best.d);
     return best;
   }
 
-  catchHold(train, pt) {
+  shoulderOf(i, out) {
+    const y = this.mode === 'walk' ? (this.crouch ? 0.95 : 1.42) : 1.45;
+    const s = i === 1 ? 1 : -1; // 0 — левая, 1 — правая
+    return out.set(this.p.x - Math.cos(this.yaw) * 0.2 * s, this.p.y + y, this.p.z + Math.sin(this.yaw) * 0.2 * s);
+  }
+
+  // Пешком: тянемся к поезду. Кисть коснулась поручня — висим на этой руке.
+  reachFor(aim, input) {
+    sh.set(this.p.x, this.p.y + (this.crouch ? 0.95 : 1.42), this.p.z);
+    const reach = this.hand ? this.reach : this.reach * 0.35;
+    const best = this.probe(sh, aim, reach, this.carrier ? [this.carrier] : this.trains.trains, false, null);
+    this.reachMark = best && best.d < 4 ? best : null;
+    if (!best || !this.hand || this.regrabT > 0) return;
+    const i = input.hands[1] ? 1 : 0;
+    // с крыши можно спуститься к поручню: тянешься вниз, к краю вагона
+    if (this.carrier) {
+      const a = this.findAttach();
+      if (a && aim.y < -0.35) {
+        a.train.grabSeg(a.pt, ga, gb);
+        this.attachTo(a.train, a.pt);
+        this.hands[i] = this.makeHold(a.train, a.pt, a.pt.side === 0 ? 'bar' : 'rail', gb);
+        this.hangY = a.pt.side === 0 ? 1.12 : gb.y - 1.72;
+      }
+      return;
+    }
+    if (best.d < this.catchR) this.catchHold(best, i);
+  }
+
+  catchHold(b, i) {
+    const { train, pt } = b;
     const wv = this.worldVel(new THREE.Vector3());
     const rel = Math.abs(train.velX() - wv.x) * 3.6;
     const air = !this.onGround;
@@ -315,7 +344,10 @@ export class Game {
       this.ui.shake = Math.min(1, rel / 40);
       this.audio.thud(Math.min(0.7, rel / 60));
     }
+    const footY = this.p.y;
     this.attachTo(train, pt);
+    this.hands[i] = this.makeHold(train, pt, b.kind, b.mark);
+    this.hangY = b.kind === 'rail' ? clamp(Math.max(footY, this.hands[i].y - 1.72), 1.0, 2.2) : 1.12;
     if (rel > 8) this.trick((air ? 'Зацеп в прыжке' : 'Зацеп на ходу') + ` · ${Math.round(rel)} км/ч`, 20 + rel * (air ? 4.5 : 3));
     else if (air) this.trick('Зацеп в прыжке', 25);
   }
@@ -337,25 +369,21 @@ export class Game {
     this.mode = 'walk';
     const side = pt.side || (Math.random() < 0.5 ? -1 : 1);
     this.vel.set(t.velX(), 3.2, side * 2.6);
+    this.p.z = t.z + side * (t.cars[pt.car].halfW + 0.45);
     this.carrier = null; this.attach = null; this.onGround = false;
+    this.hands = [null, null];
     this.regrabT = 0.6; this.dropHand = true;
-  }
-
-  climb() {
-    if (this.mode !== 'hang') return;
-    this.mode = 'climb';
-    this.climbT = 0;
-    this.audio.burst({ dur: 0.2, f: 700, vol: 0.2 });
   }
 
   finishClimb() {
     const { train, pt } = this.attach;
     const c = train.cars[pt.car];
-    const inward = pt.kind === 'side' ? Math.sign(c.off - pt.off) : -1;
-    const off = pt.kind === 'side' ? pt.off + inward * 1.2 : c.off + c.len / 2 - 1.3;
+    const h = this.hands[0] || this.hands[1];
+    const off = clamp(h ? h.off : pt.off, c.off - c.len / 2 + 1.2, c.off + c.len / 2 - 1.2);
     this.p.set(train.worldXFromOff(off), c.roofY, train.z + pt.side * 0.9);
     this.vel.set(0, 0, 0);
     this.carrier = train; this.onGround = true; this.mode = 'walk'; this.crouch = true; this.attach = null;
+    this.hands = [null, null]; this.roofCar = pt.car;
     this.ui.toast('Ты на крыше. Не вставай — над тобой 3000 вольт!', 'warn');
   }
 
@@ -376,19 +404,20 @@ export class Game {
   update(dt, input, camYaw, aim, ray) {
     this.prompt = ''; this.warning = ''; this.rate = 0;
     if (this.mode === 'dead') { this.reachMark = null; return; }
-    this.hand = !!input.hand;
+    this.hand = !!(input.hands[0] || input.hands[1]);
     this.regrabT = Math.max(0, this.regrabT - dt);
     this.aim = aim; this.ray = ray;
     const W = this.weather;
 
     if (this.mode === 'hang' || this.mode === 'climb') this.updateHang(dt, input);
     else this.updateWalk(dt, input, camYaw);
-    if (this.mode === 'walk') this.reachFor(aim, input); else this.reachMark = null;
+    if (this.mode === 'walk') this.reachFor(aim, input); else if (this.mode !== 'hang') this.reachMark = null;
     if (this.mode === 'walk' && !this.prompt && this.reachMark && this.reachMark.d < 2.5) {
       this.prompt = this.hand
         ? (this.reachMark.d < this.catchR * 2.5 ? 'Ещё чуть-чуть — дотянись до поручня!' : 'Наведи руку на поручень')
-        : (this.touch ? 'Нажми «Рука» и дотянись до поручня' : 'Держи ЛКМ и дотянись рукой до поручня');
+        : (this.touch ? 'Жми «Л» или «П» и дотянись рукой до поручня' : 'Зажми ЛКМ (правая рука) или ПКМ (левая) и дотянись до поручня');
     }
+    this.updateHandTargets(aim, input);
 
     // заработок
     const t = this.mode === 'hang' || this.mode === 'climb' ? this.attach?.train : this.carrier;
@@ -431,23 +460,70 @@ export class Game {
     if (Math.floor(performance.now() / 5000) !== this._saveTick) { this._saveTick = Math.floor(performance.now() / 5000); this.save(); }
   }
 
+  updateHandTargets(aim, input) {
+    this.handT = this.handT || [new THREE.Vector3(), new THREE.Vector3()];
+    this.handTargets = [0, 1].map((i) => {
+      if (this.mode === 'dead') return null;
+      if (this.hands[i]) return this.holdWorld(this.hands[i], this.handT[i]);
+      if (input.hands[i] && (this.mode === 'walk' || this.mode === 'hang')) return this.shoulderOf(i, this.handT[i]).addScaledVector(aim, this.reach * 0.92);
+      return null;
+    });
+  }
+
   updateHang(dt, input) {
     const { train, pt } = this.attach;
+    const c = train.cars[pt.car];
     train.attachWorld(pt, tmp);
     if (this.mode === 'climb') {
       this.climbT += dt;
-      const c = train.cars[pt.car];
-      this.p.set(tmp.x, tmp.y + (c.roofY - tmp.y) * Math.min(1, this.climbT / 1.1), tmp.z);
-      if (this.climbT >= 1.1) this.finishClimb();
+      const k = Math.min(1, this.climbT / 0.85);
+      const y0 = this.climbY0;
+      this.p.set(tmp.x, y0 + (c.roofY - y0) * k * k, tmp.z + (train.z + pt.side * 0.9 - tmp.z) * Math.max(0, k * 2 - 1));
+      if (this.climbT >= 0.85) this.finishClimb();
       return;
     }
-    this.p.set(tmp.x, tmp.y, tmp.z);
-    this.yaw = pt.side === 0 ? (train.dir > 0 ? -Math.PI / 2 : Math.PI / 2) : (pt.side > 0 ? Math.PI : 0);
+    // отпустил кнопку — рука разжалась
+    for (let i = 0; i < 2; i++) if (this.hands[i] && !input.hands[i]) { this.hands[i] = null; this.audio.burst({ dur: 0.05, f: 900, vol: 0.08 }); }
+    if (input.jump || this.holdCount === 0) {
+      if (!input.jump) this.ui.toast('Отпустил поручень');
+      this.release();
+      return;
+    }
+    // свободная рука тянется: поручень выше, соседний поручень, ручка на торце или край крыши
+    this.reachMark = null;
+    for (let i = 0; i < 2; i++) {
+      if (this.hands[i] || !input.hands[i]) continue;
+      this.shoulderOf(i, sh);
+      const b = this.probe(sh, this.aim, this.reach, [train], pt.side !== 0, pt.side !== 0 ? { car: pt.car, side: pt.side, off: pt.off, kind: 'roof' } : null);
+      if (b && b.d < this.catchR * 1.2) {
+        this.hands[i] = this.makeHold(train, b.kind === 'roof' ? pt : b.pt, b.kind, b.mark);
+        this.audio.burst({ dur: 0.07, f: 1300, vol: 0.18 });
+        if (b.kind !== 'roof' && b.pt !== pt && b.pt.kind === 'side') this.attach.pt = b.pt; // перехватился на соседний поручень
+      }
+      if (b && b.d < 3 && (!this.reachMark || b.d < this.reachMark.d)) this.reachMark = b;
+    }
+    // обеими руками за край крыши — подтягиваемся
+    if (this.hands[0] && this.hands[1] && this.hands[0].kind === 'roof' && this.hands[1].kind === 'roof') {
+      this.mode = 'climb'; this.climbT = 0; this.climbY0 = this.p.y;
+      this.audio.burst({ dur: 0.25, f: 600, vol: 0.22 });
+      this.trick('Залез на крышу', 15 + train.v * 3.6 * 0.5);
+      return;
+    }
+    // тело висит под руками, ногами стоит на подножке или упирается в борт
+    const ap = this.attach.pt;
+    train.attachWorld(ap, tmp);
+    let top = 0;
+    for (const h of this.hands) if (h) top = Math.max(top, h.y);
+    const want = ap.side === 0 ? 1.12 : clamp(top - 1.72, 1.0, c.roofY - 1.95);
+    this.hangY += clamp(want - this.hangY, -2.2 * dt, 2.2 * dt);
+    this.p.set(tmp.x, this.hangY, tmp.z);
+    this.yaw = ap.side === 0 ? (train.dir > 0 ? -Math.PI / 2 : Math.PI / 2) : (ap.side > 0 ? Math.PI : 0);
     const v = train.v * 3.6;
-    // хват
+    // хват: на одной руке тает вдвое быстрее
+    const one = this.holdCount === 1;
     let drain;
-    if (train.v < 1) drain = -6;
-    else drain = 0.8 * (1 + v / 80) * train.type.grip * GRIP_MULT[pt.kind] * this.gripMul * this.rainGrip * (this.selfieT > 0 ? 2.5 : 1);
+    if (train.v < 1) drain = one ? 3 : -6;
+    else drain = 0.8 * (1 + v / 80) * train.type.grip * GRIP_MULT[ap.kind] * this.gripMul * this.rainGrip * (this.selfieT > 0 ? 2.5 : 1) * (one ? 2 : 1);
     this.grip = clamp(this.grip - drain * dt, 0, 100);
     if (this.grip <= 0) {
       this.ui.toast('Руки соскользнули!', 'bad');
@@ -455,23 +531,26 @@ export class Game {
       return;
     }
     if (this.grip < 25) this.warning = 'Хват на исходе! Q — энергетик, Пробел — спрыгнуть';
+    else if (one && train.v > 3) this.warning = this.touch ? 'Держишься одной рукой! Хватайся второй' : 'Держишься одной рукой! Хватайся второй';
     // платформа
-    if (pt.side !== 0 && Math.abs(tmp.z) < PLATFORM_HALF_W + 0.35) {
+    if (ap.side !== 0 && Math.abs(tmp.z) < PLATFORM_HALF_W + 0.35) {
       const inPl = this.world.inPlatformX(tmp.x);
-      if (inPl && train.v > 1.4) {
+      if (inPl && train.v > 1.4 && this.p.y < PLATFORM_H + 1.2) {
         if (v > 15) { this.die({ cause: 'platform', speed: v, obj: train }); return; }
         this.damage(30 * dt, { cause: 'platform', speed: v });
-        this.warning = 'Тебя трёт о платформу! Лезь наверх (F) или прыгай!';
+        this.warning = 'Тебя трёт о платформу! Лезь выше по поручню или прыгай!';
       } else if (!inPl) {
         const k = stationIndexAt(tmp.x);
         const d = Math.abs(tmp.x - k * STATION_SPACING) - 170;
-        if (d < 300 && (k * STATION_SPACING - tmp.x) * train.dir > 0 && train.v > 4) this.warning = 'Впереди платформа — ты висишь с её стороны!';
+        if (d < 300 && (k * STATION_SPACING - tmp.x) * train.dir > 0 && train.v > 4) this.warning = 'Впереди платформа — лезь выше или на крышу!';
       }
     }
-    if (input.jump) this.release();
-    else if (!input.hand) { this.release(); this.ui.toast('Отпустил поручень', ''); }
-    else if (input.climb) this.climb();
-    this.prompt = this.touch ? 'Отпусти «Рука» — спрыгнуть · Наверх — на крышу' : 'Отпусти ЛКМ или Пробел — спрыгнуть · F — залезть на крышу';
+    const roofOk = ap.side !== 0;
+    this.prompt = one
+      ? (this.touch ? 'Вторая рука — «Л»/«П» · Отпустишь обе — сорвёшься' : 'Хватайся второй рукой · отпустишь обе — сорвёшься')
+      : roofOk
+        ? (this.touch ? 'Лезь перехватами · край крыши обеими — наверх' : 'Лезь перехватами · край крыши обеими руками — наверх · Пробел — спрыгнуть')
+        : 'Пробел — спрыгнуть';
   }
 
   updateWalk(dt, input, camYaw) {

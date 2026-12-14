@@ -67,7 +67,6 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #knob{position:absolute;left:50%;top:50%;width:54px;height:54px;border-radius:50%;background:rgba(255,212,0,.85);transform:translate(-50%,-50%)}
 #tbtns{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,64px);gap:10px;justify-items:center}
 #tbtns button{width:64px;height:64px;min-height:0;padding:0;border-radius:50%;background:rgba(15,17,19,.55);color:#fff;border:2px solid rgba(255,255,255,.35);font:600 12px Inter,sans-serif;line-height:1.1;touch-action:none}
-#tbtns #btnF.hidden{display:block!important;visibility:hidden}
 #tbtns button.big{background:rgba(255,212,0,.85);color:#111;border-color:transparent;font:700 13px Oswald,sans-serif}
 #tbtns button.active{background:rgba(255,212,0,.95);color:#111}
 #tbtns button.hint{animation:pulse .7s infinite alternate;background:#ffd400;color:#111}
@@ -231,9 +230,8 @@ body.touch .notouch{display:none}
     <button id="btnE" data-key="KeyE" class="hidden">Ларёк</button><button data-key="KeyV">Вид</button><button data-key="KeyQ">Энерг.</button><button data-key="KeyH">Аптечка</button><button data-key="Pause">Пауза</button>
   </div>
   <div id="tbtns">
-    <button data-hold="ShiftLeft">Бег</button><button id="btnF" data-key="KeyF" class="hidden">Наверх</button><button data-key="KeyC">Присесть</button>
-    <button data-press="KeyR">Селфи</button>
-    <button id="btnHand" data-hold="Hand" class="big">Рука</button><button data-key="Space" class="big">Прыжок</button>
+    <button data-hold="ShiftLeft">Бег</button><button data-key="KeyC">Присесть</button><button data-press="KeyR">Селфи</button>
+    <button id="btnHandL" data-hold="HandL" class="big">Л</button><button id="btnHandR" data-hold="HandR" class="big">П</button><button data-key="Space" class="big">Прыжок</button>
   </div>
 </div>
 <div id="hurt"></div><div id="flash"></div>
@@ -287,9 +285,9 @@ body.touch .notouch{display:none}
   <h3>Управление</h3>
   <div class="kb notouch">
     <div><span class="kc">W</span><span class="kc">A</span><span class="kc">S</span><span class="kc">D</span></div><p>Ходьба, <span class="kc s">Shift</span> бег, мышь крутит камеру</p>
-    <div><span class="kc w">ЛКМ</span></div><p>Держать: тянуть руку туда, куда смотришь. Кисть коснулась поручня — ты висишь. Отпустил — сорвался</p>
+    <div><span class="kc w">ЛКМ</span><span class="kc w">ПКМ</span></div><p>Правая и левая рука. Держишь кнопку — рука тянется туда, куда смотришь, и хватает поручень. Отпустил — рука разжалась. Отпустил обе — сорвался</p>
+    <div><span class="kc w">Наверх</span></div><p>Лезь перехватами: отпусти одну руку, хватай ей выше. Наверху хватайся за край крыши обеими руками</p>
     <div><span class="kc">E</span></div><p>У ларька — магазин снаряжения</p>
-    <div><span class="kc">F</span></div><p>Залезть на крышу. Доход ×2, над головой провод</p>
     <div><span class="kc">C</span></div><p>Пригнуться. На крыше — обязательно</p>
     <div><span class="kc w">Пробел</span></div><p>Прыжок, спрыгнуть с поезда</p>
     <div><span class="kc">R</span></div><p>Держать: селфи на ходу, одной рукой</p>
@@ -299,12 +297,11 @@ body.touch .notouch{display:none}
   <div class="kb touchonly">
     <div><span class="kc w">Слева</span></div><p>Джойстик: тянешь до упора — бежишь</p>
     <div><span class="kc w">Справа</span></div><p>Свайп крутит камеру</p>
-    <div><span class="kc w">Рука</span></div><p>Вытянуть руку и смотреть на поручень. Нажать ещё раз — отпустить</p>
+    <div><span class="kc">Л</span><span class="kc">П</span></div><p>Левая и правая рука: нажал — тянется к поручню, ещё раз — разжалась. Лезь наверх перехватами, наверху — за край крыши обеими</p>
     <div><span class="kc w">Ларёк</span></div><p>Магазин, когда стоишь у киоска</p>
-    <div><span class="kc w">Наверх</span></div><p>Залезть на крышу, когда висишь</p>
     <div><span class="kc w">Селфи</span></div><p>Держать пальцем на ходу</p>
   </div>
-  <p class="tricks">Зацеп на ходу — это скорость. Чем больше разница скоростей, тем сильнее рывок: до 12 км/ч — чисто, дальше бьёт по руке, выше 35 — может вырвать, выше 60 — смерть. Зато за быстрый зацеп и зацеп в прыжке платят.</p>
+  <p class="tricks">На одной руке хват тает вдвое быстрее — держись двумя. Зацеп на ходу — это скорость. Чем больше разница скоростей, тем сильнее рывок: до 12 км/ч — чисто, дальше бьёт по руке, выше 35 — может вырвать, выше 60 — смерть. Зато за быстрый зацеп и зацеп в прыжке платят.</p>
   <p class="tricks">Трюки поднимают комбо до ×5: прыжок через вагон, стоять на крыше в полный рост, встречный поезд впритык, селфи.</p>
   <button class="back" data-sfx>Назад</button>
 </section>
