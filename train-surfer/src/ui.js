@@ -53,6 +53,15 @@ export class UI {
     while (this.toasts.children.length > 5) this.toasts.lastChild.remove();
   }
 
+  trick(name, bonus, combo) {
+    const el = document.getElementById('trick');
+    el.innerHTML = '';
+    const n = document.createElement('div'); n.className = 'tname'; n.textContent = name;
+    const m = document.createElement('div'); m.className = 'tmoney'; m.textContent = `+${fmt(bonus)} ₽`;
+    el.append(n, m);
+    el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  }
+  photo() { this.photoV = 1; }
   hurt(a) { this.hurtV = Math.min(1, this.hurtV + a); }
   flash() { this.flashV = 1; }
 
@@ -66,6 +75,8 @@ export class UI {
       pantograph: 'Полез к токоприёмнику под напряжением',
     }[c.cause] || 'Погиб';
     $('deathCause').textContent = text;
+    const b = this.game.best || {};
+    $('deathStats').textContent = `Рекорд скорости: ${Math.round(b.speed || 0)} км/ч · трюков: ${b.tricks || 0} · всего заработано: ${fmt(b.earned || 0)} ₽`;
     $('deathLost').textContent = lost > 0 ? `Потеряно ${fmt(lost)} ₽ на лечение и штраф` : 'Денег на лечение не было';
     this.emit('dead');
   }
@@ -114,7 +125,11 @@ export class UI {
     this.hurtV = Math.max(0, this.hurtV - dt * 0.8);
     this.flashV = Math.max(0, this.flashV - dt * 3);
     this.hurtEl.style.opacity = Math.max(this.hurtV, g.hp < 30 && g.mode !== 'dead' ? 0.35 + Math.sin(performance.now() / 200) * 0.1 : 0);
-    this.flashEl.style.opacity = this.flashV;
+    this.photoV = Math.max(0, (this.photoV || 0) - dt * 2.5);
+    this.flashEl.style.opacity = Math.max(this.flashV, this.photoV);
+    const cb = document.getElementById('combo');
+    cb.textContent = g.combo > 1 ? `Комбо ×${g.combo.toFixed(1)} · ${Math.ceil(g.comboT)} с` : '';
+    cb.classList.toggle('hidden', !(g.combo > 1));
     this.drawMap(s);
   }
 

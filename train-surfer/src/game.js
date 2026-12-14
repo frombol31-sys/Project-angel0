@@ -48,6 +48,7 @@ export class Game {
     this.prompt = '';
     this.warning = '';
     this.rate = 0;
+    this.combo = 1; this.comboT = 0; this.selfieT = 0; this.selfieCd = 0; this.surfT = 0; this.passS = new Map();
     this.load();
     this.model.equip(this.owned);
   }
@@ -123,14 +124,17 @@ export class Game {
 
   die(cause) {
     if (this.mode === 'dead') return;
+    const vel = this.worldVel(new THREE.Vector3());
+    const on = this.mode === 'hang' || this.mode === 'climb' ? this.attach.train : this.carrier;
     this.mode = 'dead';
     this.hp = 0;
     const lost = Math.floor(this.money * 0.3);
     this.money -= lost;
     this.carrier = null; this.attach = null; this.ridingTrain = null;
-    this.audio.thud(1);
-    this.ui.showDeath(cause, lost);
+    this.combo = 1; this.comboT = 0;
     this.save();
+    if (this.onDie) this.onDie(cause, lost, { vel, on });
+    else this.ui.showDeath(cause, lost);
   }
 
   respawn() {
@@ -139,6 +143,51 @@ export class Game {
     this.vel.set(0, 0, 0);
     this.hp = 100; this.grip = 100; this.mode = 'walk'; this.carrier = null; this.attach = null; this.crouch = false;
     this.ui.toast(`Ты на станции «${stationName(k)}»`);
+  }
+
+  trick(name, base) {
+    const bonus = Math.round(base * this.combo * this.moneyMul);
+    this.money += bonus;
+    this.combo = Math.min(5, this.combo + 0.5);
+    this.comboT = 20;
+    this.audio.coin();
+    this.ui.trick(name, bonus, this.combo);
+    this.best.tricks = (this.best.tricks || 0) + 1;
+  }
+
+  updateTricks(dt, input, t, kind) {
+    if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) { this.combo = 1; } }
+    this.selfieCd = Math.max(0, this.selfieCd - dt);
+    if (!t) { this.selfieT = 0; this.surfT = 0; return; }
+    const v = t.v * 3.6;
+    // На волоске: встречный поезд проносится рядом
+    for (const o of this.trains.trains) {
+      if (o === t || o.track === t.track) continue;
+      const s = (o.x - this.p.x) * o.dir, ps = this.passS.get(o.id);
+      this.passS.set(o.id, s);
+      if (ps != null && ps > 0 && s <= 0) {
+        const lat = Math.abs(this.p.z - o.z);
+        const rel = Math.abs(o.velX() - t.velX()) * 3.6;
+        if (lat < 4.2 && rel > 60) { this.trick(lat < 2.6 ? 'На волоске!' : 'Встречный рядом', rel * (lat < 2.6 ? 2.2 : 1.2)); this.ui.shake = 1; }
+      }
+    }
+    // Селфи на ходу (держи R)
+    if (input.selfie && v > 30 && this.selfieCd <= 0) {
+      this.selfieT += dt;
+      this.warning = this.warning || `Селфи… держи руку (${Math.max(0, 1.6 - this.selfieT).toFixed(1)} с)`;
+      if (this.selfieT >= 1.6) {
+        this.selfieT = 0; this.selfieCd = 12;
+        const danger = (kind === 'roof' ? 1.6 : kind === 'tail' ? 1.3 : 1) * (this.owned.has('camera2') ? 1.5 : 1);
+        this.ui.photo();
+        this.audio.tone(2400, 0.05, 0.15, 'square'); this.audio.burst({ dur: 0.08, f: 4000, vol: 0.2 });
+        this.trick('Селфи на ' + Math.round(v) + ' км/ч', v * 1.2 * danger);
+      }
+    } else this.selfieT = 0;
+    // Сёрфинг: стоять на крыше в полный рост
+    if (kind === 'roof' && !this.crouch && v > 50) {
+      this.surfT += dt;
+      if (this.surfT > 3) { this.surfT = -2; this.trick('Сёрфинг на крыше', v * 2); }
+    } else if (this.surfT > 0) this.surfT = 0; else this.surfT = Math.min(0, this.surfT + dt);
   }
 
   // --- поиск ближайшей точки зацепа ---
@@ -170,7 +219,7 @@ export class Game {
     // относительная скорость
     const wv = this.worldVel(new THREE.Vector3());
     const rel = Math.abs(a.train.velX() - wv.x) * 3.6;
-    if (rel > 60) { this.die({ cause: 'hit', train: a.train.type.name, speed: rel }); return; }
+    if (rel > 60) { this.die({ cause: 'hit', train: a.train.type.name, speed: rel, obj: a.train }); return; }
     if (rel > 32) {
       this.damage(35, { cause: 'hit', train: a.train.type.name, speed: rel });
       this.ui.toast('Слишком быстро — руку вырвало!', 'bad');
@@ -247,8 +296,10 @@ export class Game {
       const kind = this.mode === 'walk' ? 'roof' : this.attach.pt.kind;
       const v = t.v * 3.6;
       this.rideDist += t.v * dt;
+      this.updateTricks(dt, input, t, kind);
+      if (this.mode === 'dead') return;
       if (v > 10) {
-        this.rate = v * 0.06 * t.type.mult * POS_MULT[kind] * this.moneyMul;
+        this.rate = v * 0.06 * t.type.mult * POS_MULT[kind] * this.moneyMul * this.combo;
         this.money += this.rate * dt;
         this.best.earned = (this.best.earned || 0) + this.rate * dt;
         if (v > this.best.speed) this.best.speed = v;
@@ -267,7 +318,10 @@ export class Game {
         }
       }
       this.ridingTrain = t;
-    } else if (this.mode === 'walk' && !this.carrier && this.onGround) {
+    } else {
+      this.updateTricks(dt, input, null, null);
+    }
+    if (!t && this.mode === 'walk' && !this.carrier && this.onGround) {
       this.hp = Math.min(100, this.hp + 1.5 * dt);
     }
     if (!(this.mode === 'hang' || this.mode === 'climb') && !(this.carrier && this.carrier.v > 8 && this.crouch)) {
@@ -293,7 +347,7 @@ export class Game {
     // хват
     let drain;
     if (train.v < 1) drain = -6;
-    else drain = 0.8 * (1 + v / 80) * train.type.grip * GRIP_MULT[pt.kind] * this.gripMul * this.rainGrip;
+    else drain = 0.8 * (1 + v / 80) * train.type.grip * GRIP_MULT[pt.kind] * this.gripMul * this.rainGrip * (this.selfieT > 0 ? 2.5 : 1);
     this.grip = clamp(this.grip - drain * dt, 0, 100);
     if (this.grip <= 0) {
       this.ui.toast('Руки соскользнули!', 'bad');
@@ -305,7 +359,7 @@ export class Game {
     if (pt.side !== 0 && Math.abs(tmp.z) < PLATFORM_HALF_W + 0.35) {
       const inPl = this.world.inPlatformX(tmp.x);
       if (inPl && train.v > 1.4) {
-        if (v > 15) { this.die({ cause: 'platform', speed: v }); return; }
+        if (v > 15) { this.die({ cause: 'platform', speed: v, obj: train }); return; }
         this.damage(30 * dt, { cause: 'platform', speed: v });
         this.warning = 'Тебя трёт о платформу! Лезь наверх (F) или прыгай!';
       } else if (!inPl) {
@@ -327,6 +381,7 @@ export class Game {
       this.p.x += this.carrier.velX() * dt;
       const sup = this.roofUnder(this.p.x, this.p.z, this.p.y, this.p.y + 0.01);
       if (!sup || sup.t !== this.carrier) {
+        this.leftRoof = { t: this.carrier, i: this.roofCar };
         this.vel.x += this.carrier.velX();
         this.carrier = null; this.onGround = false;
       }
@@ -379,11 +434,13 @@ export class Game {
         this.landed(impact, -this.vel.y, { cause: 'fall', speed: impact });
         this.vel.y = 0; this.onGround = true;
         if (this.ridingTrain !== sup.t) { this.ridingTrain = sup.t; this.rideDist = 0; }
+        if (this.mode !== 'dead' && this.leftRoof && this.leftRoof.t === sup.t && this.leftRoof.i !== sup.i && sup.t.v > 8) this.trick('Прыжок через вагон', 60 + sup.t.v * 3.6 * 1.5);
+        this.leftRoof = null; this.roofCar = sup.i;
       }
     } else {
       const sup = this.roofUnder(this.p.x, this.p.z, this.p.y, prevY + 0.4);
-      if (sup && sup.t === this.carrier) { this.p.y = sup.c.roofY; if (this.vel.y < 0) this.vel.y = 0; this.onGround = true; }
-      else { this.vel.x += this.carrier.velX(); this.carrier = null; this.onGround = false; }
+      if (sup && sup.t === this.carrier) { this.roofCar = sup.i; this.p.y = sup.c.roofY; if (this.vel.y < 0) this.vel.y = 0; this.onGround = true; }
+      else { this.leftRoof = { t: this.carrier, i: this.roofCar }; this.vel.x += this.carrier.velX(); this.carrier = null; this.onGround = false; }
     }
     // земля
     if (!this.carrier) {
@@ -418,7 +475,7 @@ export class Game {
         const px = c.len / 2 + r - Math.abs(this.p.x - cx), pz = c.halfW + r - Math.abs(this.p.z - t.z);
         if (px <= 0 || pz <= 0) continue;
         const wv = this.worldVel(new THREE.Vector3());
-        if (Math.abs(t.velX() - wv.x) > 2.2) { this.die({ cause: 'hit', train: t.type.name, speed: t.v * 3.6 }); return; }
+        if (Math.abs(t.velX() - wv.x) > 2.2) { this.die({ cause: 'hit', train: t.type.name, speed: t.v * 3.6, obj: t }); return; }
         if (pz < px) this.p.z += Math.sign(this.p.z - t.z) * pz; else { this.p.x += Math.sign(this.p.x - cx) * px; this.vel.x = t.velX() - (this.carrier ? this.carrier.velX() : 0); }
       }
     }
@@ -468,11 +525,11 @@ export class Game {
     for (let i = 0; i < t.cars.length; i++) {
       for (const px of t.cars[i].panto) {
         const wx = t.carCenterX(i) + t.dir * px;
-        if (Math.abs(this.p.x - wx) < 1.3 && Math.abs(dz) < 1.15) { this.arc(); this.die({ cause: 'pantograph' }); return; }
+        if (Math.abs(this.p.x - wx) < 1.3 && Math.abs(dz) < 1.15) { this.arc(); this.die({ cause: 'pantograph', obj: t }); return; }
         if (Math.abs(this.p.x - wx) < 6 && Math.abs(dz) < 1.6) this.warning = 'Токоприёмник! Не подходи — убьёт током';
       }
     }
-    if (d < 0.35) { this.arc(); this.die({ cause: 'shock', direct: true }); return; }
+    if (d < 0.35) { this.arc(); this.die({ cause: 'shock', direct: true, obj: t }); return; }
     const R = 0.92 + this.weather.wet * 0.38;
     if (d < R) {
       this.warning = this.weather.wet > 0.3 ? 'Мокро! Дуга может пробить — отползи к краю крыши' : 'Слишком близко к контактному проводу!';
@@ -481,7 +538,7 @@ export class Game {
       if (this.arcT > 0.25 && Math.random() < p * dt) {
         this.arcT = 0;
         this.arc();
-        this.damage(65 * (1 - this.arcProtect * 0.6), { cause: 'shock' });
+        this.damage(65 * (1 - this.arcProtect * 0.6), { cause: 'shock', obj: t });
         if (this.mode !== 'dead') this.ui.toast('Тебя ударило дугой!', 'bad');
       }
     } else this.arcT = 0;

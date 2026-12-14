@@ -258,6 +258,7 @@ function getCarAsset(typeKey, kind) {
 }
 
 let shared = null;
+export const CONE_AMT = { value: 0.12 };
 function getShared() {
   if (shared) return shared;
   const mDark = new THREE.MeshStandardMaterial({ color: 0x1f2124, roughness: 0.7, metalness: 0.5 });
@@ -321,7 +322,15 @@ function getShared() {
     pantoCache[roofY] = { g, head };
     return pantoCache[roofY];
   };
-  shared = { mDark, mWheel, mPanto, mCopper, mHead, mTail, mTank, mAC, glowW, glowR, frame, wheel, skirt, coupler, ac, panto, handrail };
+  const cone = new THREE.ConeGeometry(5.5, 55, 28, 1, true).rotateZ(Math.PI / 2).translate(27.5, 0, 0).rotateZ(-0.035);
+  const mCone = new THREE.ShaderMaterial({
+    uniforms: { uAmt: CONE_AMT }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      void main(){ vUv=uv; vec4 mv = modelViewMatrix*vec4(position,1.); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
+    fragmentShader: `uniform float uAmt; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      void main(){ float f = pow(abs(dot(vN,vV)), 1.5); float a = pow(vUv.y, 2.2) * f * uAmt; gl_FragColor = vec4(vec3(1.0,0.96,0.88)*a, a); }`,
+  });
+  shared = { cone, mCone, mDark, mWheel, mPanto, mCopper, mHead, mTail, mTank, mAC, glowW, glowR, frame, wheel, skirt, coupler, ac, panto, handrail };
   return shared;
 }
 
@@ -412,6 +421,9 @@ export class Train {
             const top = new THREE.Mesh(own(new THREE.SphereGeometry(0.1, 10, 8)), S.mHead);
             top.position.set(lx - 0.1, 1.05 + 2.3 * A.noseFn(0.85)[1], 0);
             mesh.add(top);
+            const cone = new THREE.Mesh(S.cone, S.mCone);
+            cone.position.set(lx + 0.1, 1.05 + 0.6 * sy, 0);
+            mesh.add(cone);
           }
         }
       }

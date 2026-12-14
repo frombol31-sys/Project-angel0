@@ -98,7 +98,8 @@ export class Weather {
         void main(){
           vec3 p = position + uOff;
           vec3 rel = mod(p - uCam, uBox) - uBox*0.5;
-          vec3 wp = uCam + rel - uRel*0.022*aEnd;
+          vec3 rv = uRel * min(1.0, 22.0/max(length(uRel), 0.001));
+          vec3 wp = uCam + rel - rv*0.022*aEnd;
           float keep = step(fract(position.x*13.37 + position.z*7.31 + position.y*3.1), uAmt);
           vA = keep * (1. - smoothstep(uBox*0.22, uBox*0.5, length(rel))) * smoothstep(0.8, 3.0, length(rel)) * (0.35 + 0.65*aEnd);
           gl_Position = projectionMatrix*viewMatrix*vec4(wp,1.);
@@ -172,6 +173,7 @@ export class Weather {
         this.nextLightning = 14 + Math.random() * 30;
         this.flashSeq = [0, 0.09, 0.22, 0.35].map((t) => t + Math.random() * 0.05);
         this.flashT = 0;
+        if (this.onStrike) this.onStrike();
         if (this.onThunder) setTimeout(() => this.onThunder(), 600 + Math.random() * 2500);
       }
     }

@@ -8,7 +8,9 @@ export class GameAudio {
     if (!AC) return;
     const ctx = (this.ctx = new AC());
     this.master = ctx.createGain(); this.master.gain.value = 0.8;
-    this.master.connect(ctx.destination);
+    this.post = ctx.createBiquadFilter(); this.post.type = 'lowpass'; this.post.frequency.value = 20000;
+    this.master.connect(this.post); this.post.connect(ctx.destination);
+    this.direct = ctx.createGain(); this.direct.gain.value = 0.8; this.direct.connect(ctx.destination);
     const len = ctx.sampleRate * 3;
     this.white = ctx.createBuffer(1, len, ctx.sampleRate);
     this.brown = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -114,9 +116,40 @@ export class GameAudio {
   thud(vol = 0.8) { this.burst({ dur: 0.35, f: 140, q: 0.7, vol, type: 'lowpass', buf: this.brown }); }
   whoosh(vol = 0.6) { this.burst({ dur: 1.2, f: 600, q: 0.4, vol, type: 'bandpass' }); }
 
+  // приглушение мира после смерти + сердце и звон в ушах (идут мимо фильтра)
+  deathMuffle(on) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.post.frequency.cancelScheduledValues(now);
+    this.post.frequency.setTargetAtTime(on ? 380 : 20000, now, on ? 0.25 : 0.4);
+    if (!on) { clearInterval(this.hb); return; }
+    const ring = this.ctx.createOscillator(); ring.frequency.value = 3800 + Math.random() * 600;
+    const rg = this.ctx.createGain(); rg.gain.setValueAtTime(0, now); rg.gain.linearRampToValueAtTime(0.05, now + 0.3); rg.gain.exponentialRampToValueAtTime(0.0005, now + 6);
+    ring.connect(rg); rg.connect(this.direct); ring.start(now); ring.stop(now + 6.1);
+    let n = 0, gap = 0.75;
+    const beat = () => {
+      if (!this.ctx || n++ > 7) { clearInterval(this.hb); return; }
+      const t = this.ctx.currentTime, v = 0.5 * Math.pow(0.82, n);
+      for (const [o, f] of [[0, 55], [0.16, 48]]) {
+        const osc = this.ctx.createOscillator(); osc.frequency.value = f;
+        const g = this.ctx.createGain(); g.gain.setValueAtTime(0, t + o); g.gain.linearRampToValueAtTime(v, t + o + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t + o + 0.25);
+        osc.connect(g); g.connect(this.direct); osc.start(t + o); osc.stop(t + o + 0.3);
+      }
+    };
+    clearInterval(this.hb);
+    setTimeout(() => { beat(); this.hb = setInterval(beat, gap * 1000 * 1.4); }, 500);
+  }
+  crunch(vol = 1) {
+    this.thud(vol);
+    for (let i = 0; i < 4; i++) this.burst({ t: i * 0.018, dur: 0.04, f: 2500 + Math.random() * 2000, q: 3, vol: 0.25 * vol });
+    this.burst({ dur: 0.5, f: 90, q: 0.8, vol: 0.9 * vol, type: 'lowpass', buf: this.brown });
+  }
+  sizzle(dur = 2) { for (let i = 0; i < dur * 12; i++) this.burst({ t: i / 12 + Math.random() * 0.05, dur: 0.12, f: 5000 + Math.random() * 3000, q: 0.6, vol: 0.06 }); }
+  brakes() { this.burst({ dur: 3, f: 2800, q: 12, vol: 0.12 }); this.tone(1900, 2.5, 0.03, 'sawtooth'); }
+
   toggleMute() {
     this.muted = !this.muted;
-    if (this.master) this.master.gain.value = this.muted ? 0 : 0.8;
+    if (this.master) { this.master.gain.value = this.muted ? 0 : 0.8; this.direct.gain.value = this.master.gain.value; }
     return this.muted;
   }
 }

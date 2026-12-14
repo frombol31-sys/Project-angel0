@@ -13,6 +13,8 @@ import { GameAudio } from './audio.js';
 import { PlayerModel } from './player.js';
 import { Game } from './game.js';
 import { UI } from './ui.js';
+import { FX, Ragdoll, makeBolt } from './fx.js';
+import { CONE_AMT } from './trains.js';
 
 const loadEl = document.getElementById('loadText');
 const step = (t) => { if (loadEl) loadEl.textContent = t; return new Promise((r) => setTimeout(r, 16)); };
@@ -49,6 +51,65 @@ async function boot() {
   ui.bind(game);
   window.__z = { game, trains, weather, world, renderer };
   ui.legend();
+  const fx = new FX(scene, world);
+  const ragdoll = new Ragdoll(scene, model, world, trains);
+  const bolt = makeBolt(scene);
+  weather.onStrike = () => bolt.strike(camera.position);
+  // --- кинематографичная смерть ---
+  let timeScale = 1, death = null, deathArc = 0;
+  game.onDie = (cause, lost, info) => {
+    const c = cause.cause, tr = cause.obj;
+    const vel = info.vel.clone();
+    const impulse = new THREE.Vector3();
+    const chest = game.p.clone(); chest.y += 1.1;
+    const opts = {};
+    let gore = 0;
+    if (c === 'hit' && tr) {
+      const tv = tr.velX(), rel = Math.abs(tv - vel.x);
+      const side = Math.sign(game.p.z - tr.z) || 1;
+      impulse.set((tv - vel.x) * 1.1, 2.5 + rel * 0.12, side * (1.5 + rel * 0.1));
+      gore = Math.min(1, rel / 25);
+      audio.crunch(1); shake = 2.2;
+      fx.blood(chest, new THREE.Vector3(tv * 0.8, 2, side * 3), Math.round(40 + gore * 140), 2 + gore * 4);
+      fx.dust(game.p, new THREE.Vector3(tv * 0.5, 0, 0), 30);
+    } else if (c === 'platform' && tr) {
+      const tv = tr.velX();
+      impulse.set(-tv * 0.35, 3, (Math.sign(tr.z) || 1) * -1.5);
+      gore = 0.8;
+      audio.crunch(1); shake = 1.8;
+      fx.blood(chest, new THREE.Vector3(tv * 0.3, 1, 0), 120, 3);
+      fx.sparks(chest, 30, 4, 1);
+    } else if (c === 'shock' || c === 'pantograph') {
+      const big = c === 'pantograph' || cause.direct;
+      const side = tr ? Math.sign(game.p.z - tr.z) || 1 : 1;
+      impulse.set((Math.random() - 0.5) * 2, big ? 4.5 : 2.5, side * (big ? 4 : 2));
+      opts.convulse = big ? 0.6 : 1.2; opts.char = true;
+      deathArc = big ? 0.9 : 1.4;
+      fx.sparks(chest, big ? 260 : 120, big ? 9 : 6, 3);
+      audio.zap(); audio.zap(); audio.sizzle(3);
+      ui.flash(); shake = 1.4;
+    } else {
+      // падение: тело кувыркается по инерции
+      const hs = Math.hypot(vel.x, vel.z);
+      impulse.set((Math.random() - 0.5) * 2, 1 + hs * 0.08, (Math.random() - 0.5) * 2);
+      gore = Math.min(1, hs / 30);
+      audio.crunch(Math.min(1, 0.5 + hs / 30)); shake = 1.2;
+      fx.dust(game.p, vel, 40);
+      if (hs > 10) fx.blood(chest, vel.clone().multiplyScalar(0.4), Math.round(gore * 80), 2);
+    }
+    opts.onImpact = (sp, q) => {
+      if (sp < 6) return;
+      audio.thud(Math.min(1, sp / 20)); if (sp > 12) audio.crunch(Math.min(1, sp / 30) * 0.7);
+      fx.dust(q, new THREE.Vector3(), Math.round(Math.min(30, sp * 1.5)));
+      if (gore > 0.2 && sp > 9) fx.blood(q, new THREE.Vector3(0, 1, 0), Math.round(sp * gore * 2), 2);
+      shake = Math.max(shake, Math.min(1.5, sp / 15));
+    };
+    ragdoll.start(vel, impulse, opts);
+    death = { t: 0, cause, lost, gore, shock: !!opts.char, pool: false, ang: yaw, smoke: 0 };
+    timeScale = 0.2;
+    audio.deathMuffle(true);
+    ui.hurt(0.5);
+  };
   weather.onThunder = () => audio.thunder(0.6 + Math.random() * 0.4);
 
   world.update(game.p.x);
@@ -66,15 +127,40 @@ async function boot() {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const grade = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAb: { value: 0 }, uHurt: { value: 0 }, uWet: { value: 0 }, uFlash: { value: 0 }, uDead: { value: 0 } },
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAb: { value: 0 }, uHurt: { value: 0 }, uWet: { value: 0 }, uFlash: { value: 0 }, uDead: { value: 0 }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uDrops: { value: 0 }, uBlur: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `
-      uniform sampler2D tDiffuse; uniform float uTime,uAb,uHurt,uWet,uFlash,uDead; varying vec2 vUv;
+      uniform sampler2D tDiffuse; uniform float uTime,uAb,uHurt,uWet,uFlash,uDead,uDrops,uBlur; uniform vec2 uRes; varying vec2 vUv;
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       void main(){
-        vec2 c = vUv-0.5; float r = length(c);
+        // капли дождя на «объективе»
+        vec2 asp = vec2(uRes.x/uRes.y, 1.);
+        vec2 lo = vec2(0.); float rim = 0.;
+        for (int L = 0; L < 3; L++) {
+          float sc = L == 0 ? 6. : L == 1 ? 11. : 19.;
+          vec2 g = vUv*asp*sc + vec2(float(L)*3.7, 0.);
+          vec2 id = floor(g); vec2 f = fract(g) - 0.5;
+          float n = h(id + float(L)*7.3);
+          float life = fract(uTime*(0.05 + 0.12*n) + n*7.);
+          float on = step(n, uDrops*0.55) * smoothstep(1.0, 0.7, life) * smoothstep(0.0, 0.04, life);
+          vec2 cc = (vec2(h(id+1.7), h(id+3.1)) - 0.5)*0.5;
+          cc.y += life*life*0.6*step(0.7, h(id+9.1));
+          float rr = mix(0.12, 0.26, h(id+5.3));
+          vec2 d = f - cc; d.y *= 1.15; float l = length(d);
+          float m = smoothstep(rr, rr*0.6, l) * on;
+          lo -= d*m*1.4/sc;
+          rim += smoothstep(rr*0.6, rr, l)*m;
+        }
+        vec2 uv0 = vUv + lo;
+        vec2 c = uv0-0.5; float r = length(c);
         vec2 off = c*uAb*0.012*r;
-        vec3 col = vec3(texture2D(tDiffuse, vUv+off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv-off).b);
+        vec3 col = vec3(0.);
+        for (int i = 0; i < 6; i++) {
+          vec2 u = uv0 - c*uBlur*0.06*float(i)/5.;
+          col += vec3(texture2D(tDiffuse, u+off).r, texture2D(tDiffuse, u).g, texture2D(tDiffuse, u-off).b);
+        }
+        col /= 6.;
+        col += rim*0.04;
         float l = dot(col, vec3(0.299,0.587,0.114));
         col = mix(col, vec3(l), 0.18 + uWet*0.08 + uDead*0.8);
         col = (col-0.5)*1.06+0.5;
@@ -185,12 +271,14 @@ async function boot() {
     b.addEventListener('touchstart', (e) => {
       e.preventDefault(); e.stopPropagation(); audio.init();
       if (b.dataset.key === 'Pause') { setState('pause'); return; }
+      if (b.dataset.press) { keys[b.dataset.press] = true; b.classList.add('active'); return; }
       if (b.dataset.hold) { keys[b.dataset.hold] = !keys[b.dataset.hold]; b.classList.toggle('active', keys[b.dataset.hold]); return; }
       pressed[b.dataset.key] = true; b.classList.add('active');
     }, { passive: false });
-    b.addEventListener('touchend', (e) => { e.preventDefault(); if (!b.dataset.hold) b.classList.remove('active'); });
+    b.addEventListener('touchend', (e) => { e.preventDefault(); if (b.dataset.press) keys[b.dataset.press] = false; if (!b.dataset.hold) b.classList.remove('active'); });
     b.addEventListener('click', () => {
       if (b.dataset.key === 'Pause') setState('pause');
+      else if (b.dataset.press) { /* только удержание пальцем */ }
       else if (b.dataset.hold) { keys[b.dataset.hold] = !keys[b.dataset.hold]; b.classList.toggle('active', keys[b.dataset.hold]); }
       else pressed[b.dataset.key] = true;
     });
@@ -220,7 +308,7 @@ async function boot() {
   const lockPointer = () => { if (TOUCH) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* */ } };
   ui.on('play', () => { audio.init(); setState('play'); lockPointer(); ui.toast('Подойди к поезду и нажми E, чтобы зацепиться'); });
   ui.on('resume', () => { audio.init(); setState('play'); lockPointer(); });
-  ui.on('respawn', () => { game.respawn(); setState('play'); lockPointer(); });
+  ui.on('respawn', () => { ragdoll.stop(); fx.clearDecals(); audio.deathMuffle(false); timeScale = 1; death = null; deathArc = 0; game.respawn(); setState('play'); lockPointer(); });
   ui.on('dead', () => { setState('dead'); if (document.pointerLockElement) document.exitPointerLock(); });
   ui.on('closeShop', () => closeShop());
   ui.on('openShop', () => { });
@@ -229,6 +317,7 @@ async function boot() {
 
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    grade.uniforms.uRes.value.set(innerWidth, innerHeight);
     renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
   });
 
@@ -246,13 +335,20 @@ async function boot() {
 
   function frame() {
     requestAnimationFrame(frame);
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const rdt = Math.min(clock.getDelta(), 0.05);
+    if (death) {
+      death.t += rdt;
+      timeScale = death.t < 1.3 ? 0.2 : Math.min(1, 0.2 + (death.t - 1.3) * 0.7);
+      if (death.t > 3.8 && !death.shown) { death.shown = true; ui.showDeath(death.cause, death.lost); }
+    }
+    const dt = rdt * timeScale;
     const running = state === 'play' || state === 'dead' || state === 'menu';
     const input = {
       f: keys.KeyW || keys.ArrowUp, b: keys.KeyS || keys.ArrowDown, l: keys.KeyA || keys.ArrowLeft, r: keys.KeyD || keys.ArrowRight,
       jx: stick.jx, jy: stick.jy,
       run: keys.ShiftLeft || keys.ShiftRight || Math.hypot(stick.jx, stick.jy) > 0.95, jump: pressed.Space, climb: pressed.KeyF,
       crouchToggle: pressed.KeyC || pressed.ControlLeft,
+      selfie: keys.KeyR,
     };
     if (state === 'play') {
       if (pressed.KeyE) game.interact();
@@ -302,13 +398,35 @@ async function boot() {
     });
     if (game.mode === 'dead') { model.hips.rotation.x += (1.45 - model.hips.rotation.x) * Math.min(1, dt * 4); model.hips.position.y += (0.18 - model.hips.position.y) * Math.min(1, dt * 4); }
 
+    fx.update(dt);
+    ragdoll.update(dt);
+    if (death) {
+      model.root.visible = false;
+      const ch = ragdoll.center(new THREE.Vector3());
+      if (death.shock) {
+        death.smoke -= dt;
+        if (death.smoke <= 0 && death.t < 12) { death.smoke = 0.06; fx.smoke(ch, 0.12); if (Math.random() < 0.5) fx.embers(ch, 2); }
+        if (ragdoll.convulse > 0 && Math.random() < 0.25) fx.sparks(ragdoll.p[Math.floor(Math.random() * 16)], 6, 3, 1);
+      }
+      if (!death.pool && death.gore > 0.3 && death.t > 2.2) { death.pool = true; const d = fx.decal(ch.x, ch.z, 0.05); d.target = 0.5 + death.gore * 0.6; }
+    }
+    deathArc = Math.max(0, deathArc - dt);
     // камера
     const crouchH = game.mode === 'hang' ? 1.5 : game.crouch ? 1.05 : 1.6;
     const target = new THREE.Vector3(game.p.x, game.p.y + crouchH, game.p.z);
     game.worldVel(wv);
     const speedKmh = game.mode === 'dead' ? 0 : wv.length() * 3.6;
     const fwd = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-    if (state === 'menu') {
+    if (death && ragdoll.active) {
+      const ch = ragdoll.center(new THREE.Vector3());
+      death.ang += rdt * 0.22;
+      const dist = 3.2 + Math.min(3.5, death.t * 1.1);
+      const want = new THREE.Vector3(ch.x + Math.sin(death.ang) * dist, ch.y + 1.2 + Math.min(1.5, death.t * 0.4), ch.z + Math.cos(death.ang) * dist);
+      const gh = world.heightAt(want.x, want.z) + 0.4;
+      if (want.y < gh) want.y = gh;
+      camera.position.lerp(want, Math.min(1, rdt * (death.t < 0.1 ? 60 : 4)));
+      camera.lookAt(ch);
+    } else if (state === 'menu') {
       menuT += dt * 0.05;
       const cx = 10 + Math.sin(menuT) * 30;
       camera.position.set(cx, 3.2 + Math.sin(menuT * 0.7) * 0.6, 9 + Math.cos(menuT) * 2);
@@ -333,7 +451,8 @@ async function boot() {
       camera.lookAt(target);
     }
     // тряска
-    shake = Math.max(0, shake - dt * 1.5);
+    shake = Math.max(0, shake - rdt * 1.5);
+    if (ui.shake) { shake = Math.max(shake, ui.shake); ui.shake = 0; }
     const ride = carrier && state === 'play' ? carrier.v / 70 : 0;
     const sh = shake * 0.08 + ride * 0.025;
     if (sh > 0) { camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh; }
@@ -346,10 +465,11 @@ async function boot() {
     weather.update(dt, camera.position, camVel);
 
     // дуга
-    if (game.arcFx > 0) {
+    if (game.arcFx > 0 || deathArc > 0) {
       const p = arcGeo.attributes.position;
-      const a = new THREE.Vector3(game.p.x + (Math.random() - 0.5) * 0.6, WIRE_Y, game.carrier ? game.carrier.z : game.p.z);
-      const b = new THREE.Vector3(game.p.x, game.p.y + 1.0, game.p.z);
+      const tz = death && death.cause.obj ? death.cause.obj.z : game.carrier ? game.carrier.z : game.p.z;
+      const b = deathArc > 0 ? ragdoll.p[Math.random() < 0.5 ? 0 : 2 + Math.floor(Math.random() * 14)].clone() : new THREE.Vector3(game.p.x, game.p.y + 1.0, game.p.z);
+      const a = new THREE.Vector3(b.x + (Math.random() - 0.5) * 0.6, WIRE_Y, tz);
       for (let i = 0; i < 16; i++) {
         const t = i / 15;
         const q = a.clone().lerp(b, t);
@@ -359,7 +479,7 @@ async function boot() {
       p.needsUpdate = true;
       arcLine.visible = Math.random() < 0.8;
       arcLight.position.copy(a).lerp(b, 0.5);
-      arcLight.intensity = 60 * Math.random();
+      arcLight.intensity = 22 * Math.random();
     } else { arcLine.visible = false; arcLight.intensity = 0; }
     // искры токоприёмников в дождь
     for (const s of sparks) { if (s.visible) { s.userData.t -= dt; if (s.userData.t <= 0) s.visible = false; } }
@@ -401,11 +521,11 @@ async function boot() {
       const k = stationIndexAt(game.p.x);
       const dS = Math.round(Math.abs(game.p.x - k * STATION_SPACING));
       let trainLabel = '';
-      if (carrier) {
+      if (carrier && game.mode !== 'dead' && (game.mode === 'walk' || game.attach)) {
         const pos = game.mode === 'walk' ? 'на крыше ×2' : { side: 'на поручне ×1', coupler: 'на сцепке ×0.8', tail: 'на хвосте ×1.3' }[game.attach.pt.kind];
         trainLabel = `«${carrier.type.name}» · ${pos}`;
       }
-      ui.update(dt, {
+      ui.update(rdt, {
         speedKmh, trainLabel, weather: weather.label(),
         station: dS < 200 ? `Станция «${stationName(k)}»` : `До «${stationName(k + (game.p.x > k * STATION_SPACING ? 1 : -1) * (dS > STATION_SPACING / 2 ? 0 : 0))}» ${dS} м`,
         trains: trains.trains,
@@ -415,11 +535,15 @@ async function boot() {
     }
 
     grade.uniforms.uTime.value += dt;
+    grade.uniforms.uDrops.value += ((state === 'menu' ? 0.4 : 1) * weather.rain - grade.uniforms.uDrops.value) * Math.min(1, rdt * 0.5);
+    grade.uniforms.uBlur.value += (clamp((speedKmh - 70) / 180, 0, 1) - grade.uniforms.uBlur.value) * Math.min(1, rdt * 3);
+    CONE_AMT.value = 0.09 + weather.rain * 0.12;
+    fx.setScale(renderer.domElement.height, camera.fov);
     grade.uniforms.uAb.value = Math.min(1.5, speedKmh / 140) + (game.arcFx > 0 ? 2 : 0);
-    grade.uniforms.uHurt.value = ui.hurtV;
+    grade.uniforms.uHurt.value = ui.hurtV * 0.7;
     grade.uniforms.uWet.value = weather.rain;
     grade.uniforms.uFlash.value = weather.flash * 0.35 + ui.flashV * 0.6;
-    grade.uniforms.uDead.value += ((state === 'dead' ? 1 : 0) - grade.uniforms.uDead.value) * Math.min(1, dt * 2);
+    grade.uniforms.uDead.value += ((state === 'dead' ? 1 : death ? 0.45 : 0) - grade.uniforms.uDead.value) * Math.min(1, rdt * 2);
     composer.render(dt);
   }
   frame();
