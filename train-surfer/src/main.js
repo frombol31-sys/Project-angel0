@@ -4,6 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { STATION_SPACING, PLATFORM_H, WIRE_Y, stationIndexAt, stationName, clamp } from './config.js';
 import { makeTextures } from './textures.js';
 import { Weather } from './weather.js';
@@ -19,6 +20,7 @@ import { loadSettings, saveSettings, initMenu } from './menu.js';
 import { Phone } from './phone.js';
 import { Story, ENDINGS, ENDING_ORDER, unlockedEndings } from './story.js';
 import { Intro } from './intro.js';
+import { makeCast } from './cast.js';
 import { LifeSystem } from './life.js';
 import { setTrainWet } from './trains.js';
 import { Loader } from './loader.js';
@@ -41,8 +43,8 @@ document.getElementById('btnLowGfx').onclick = () => {
 };
 const QUALITY = {
   // dpr — во сколько раз чётче CSS-пикселя рисуем (ограничено самим экраном)
-  ultra: { dpr: 3.0, ss: 1.5, shadow: 4096, msaa: 4, post: true }, // ss — суперсэмплинг на обычных мониторах
-  high: { dpr: 2.0, shadow: 2048, msaa: 4, post: true },
+  ultra: { dpr: 3.0, ss: 1.5, shadow: 4096, msaa: 4, post: true, ao: true, refl: true }, // ss — суперсэмплинг на обычных мониторах
+  high: { dpr: 2.0, shadow: 2048, msaa: 4, post: true, ao: true, refl: true },
   mid: { dpr: 1.5, shadow: 2048, msaa: 4, post: true },
   low: { dpr: 1.0, shadow: 0, msaa: 0, post: false },
 };
@@ -177,6 +179,13 @@ async function boot() {
   const composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(DPR);
   composer.addPass(new RenderPass(scene, camera));
+  // мягкое затенение в углах и под объектами (на высокой графике и HD)
+  const gtao = new GTAOPass(scene, camera, W0(), H0());
+  gtao.blendIntensity = 0.85;
+  gtao.updateGtaoMaterial({ radius: 0.7, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: TOUCH ? 8 : 12 });
+  gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: TOUCH ? 8 : 12 });
+  gtao.enabled = !!Q.ao;
+  composer.addPass(gtao);
   // защита от «битых» пикселей: на некоторых видеочипах (iPhone) яркий блик даёт бесконечность или NaN,
   // свечение размазывает её на весь кадр — и экран чернеет. Обрезаем такие пиксели до свечения.
   composer.addPass(new ShaderPass({
@@ -191,10 +200,10 @@ async function boot() {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const grade = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAb: { value: 0 }, uHurt: { value: 0 }, uWet: { value: 0 }, uFlash: { value: 0 }, uDead: { value: 0 }, uRes: { value: new THREE.Vector2(W0(), H0()) }, uDrops: { value: 0 }, uBlur: { value: 0 } },
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uAb: { value: 0 }, uHurt: { value: 0 }, uWet: { value: 0 }, uFlash: { value: 0 }, uDead: { value: 0 }, uRes: { value: new THREE.Vector2(W0(), H0()) }, uDrops: { value: 0 }, uBlur: { value: 0 }, uSel: { value: 0 }, tMask: { value: null } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `
-      uniform sampler2D tDiffuse; uniform float uTime,uAb,uHurt,uWet,uFlash,uDead,uDrops,uBlur; uniform vec2 uRes; varying vec2 vUv;
+      uniform sampler2D tDiffuse, tMask; uniform float uTime,uAb,uHurt,uWet,uFlash,uDead,uDrops,uBlur,uSel; uniform vec2 uRes; varying vec2 vUv;
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
       void main(){
         // капли дождя на «объективе»
@@ -229,7 +238,21 @@ async function boot() {
         col = mix(col, vec3(l), 0.18 + uWet*0.08 + uDead*0.8);
         col = (col-0.5)*1.06+0.5;
         col *= vec3(0.98,1.0,1.03);
-        col *= 1.0 - smoothstep(0.35, 0.85, r)*0.55;
+        if (uSel > 0.001) {
+          // «рисованные» герои: персонаж в цвете с тёмным контуром, фон — светлый и почти серый
+          vec2 px = 2.0/uRes;
+          float mk = texture2D(tMask, vUv).r;
+          float a1 = texture2D(tMask, vUv+vec2(px.x,0.)).r, a2 = texture2D(tMask, vUv-vec2(px.x,0.)).r;
+          float a3 = texture2D(tMask, vUv+vec2(0.,px.y)).r, a4 = texture2D(tMask, vUv-vec2(0.,px.y)).r;
+          float edge = clamp((max(max(a1,a2),max(a3,a4)) - min(min(a1,a2),min(a3,a4)))*1.6, 0., 1.);
+          float lg = dot(col, vec3(0.299,0.587,0.114));
+          vec3 bg = vec3(pow(clamp(lg,0.,1.), 0.72)*1.12 + 0.07) * vec3(0.98,1.0,1.02);
+          vec3 fg = clamp(mix(vec3(lg), col, 1.3)*1.08, 0., 1.);
+          vec3 sc = mix(bg, fg, mk);
+          sc = mix(sc, sc*0.18, edge*0.85);
+          col = mix(col, sc, uSel);
+        }
+        col *= 1.0 - smoothstep(0.35, 0.85, r)*(0.55 - uSel*0.3);
         col += (h(vUv*vec2(1920.,1080.)+fract(uTime)*91.)-0.5)*0.035;
         col = mix(col, vec3(0.55,0.0,0.0), uHurt*smoothstep(0.2,0.75,r)*0.8);
         col += vec3(0.7,0.8,1.0)*uFlash;
@@ -237,6 +260,27 @@ async function boot() {
       }`,
   });
   composer.addPass(grade);
+  // маска персонажей (слой 2) для «цветных героев на сером фоне» в интро и разговорах
+  const maskRT = new THREE.WebGLRenderTarget(2, 2);
+  grade.uniforms.tMask.value = maskRT.texture;
+  const maskMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, depthFunc: THREE.LessEqualDepth });
+  const maskBlack = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
+  const maskBg = new THREE.Color(0);
+  let talkSel = 0, talkFov = 0;
+  function renderMask() {
+    const w = Math.max(2, renderer.domElement.width >> 1), h = Math.max(2, renderer.domElement.height >> 1);
+    if (maskRT.width !== w || maskRT.height !== h) maskRT.setSize(w, h);
+    const bg = scene.background, lm = camera.layers.mask, au = renderer.shadowMap.autoUpdate;
+    const rv = life.refl ? life.refl.visible : false, ac = renderer.autoClear;
+    if (life.refl) life.refl.visible = false;
+    // сначала вся сцена чёрным (глубина — чтобы столбы и прохожие перекрывали героя), потом герои белым
+    scene.background = maskBg; scene.overrideMaterial = maskBlack; renderer.shadowMap.autoUpdate = false;
+    renderer.setRenderTarget(maskRT); renderer.clear(); renderer.render(scene, camera);
+    renderer.autoClear = false; scene.overrideMaterial = maskMat; camera.layers.set(2); renderer.render(scene, camera);
+    renderer.setRenderTarget(null); renderer.autoClear = ac;
+    scene.background = bg; scene.overrideMaterial = null; camera.layers.mask = lm; renderer.shadowMap.autoUpdate = au;
+    if (life.refl) life.refl.visible = rv;
+  }
 
   // --- эффекты дуги и искр ---
   const arcGeo = new THREE.BufferGeometry();
@@ -252,6 +296,8 @@ async function boot() {
     x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
   })();
   const life = new LifeSystem();
+  life.scene = scene;
+  life.setReflections(!!Q.refl, renderer);
   const sprayP = new THREE.Vector3(), sprayV = new THREE.Vector3();
   const headSpot = new THREE.SpotLight(0xfff0d8, 0, 150, 0.32, 0.55, 1.4);
   scene.add(headSpot, headSpot.target);
@@ -380,6 +426,58 @@ async function boot() {
   game.touch = TOUCH;
   const phone = new Phone({ game, trains, weather, audio });
   const story = new Story({ game, ui, audio });
+  // --- Лёха на месте встречи и разговор сценкой ---
+  const lexaNpc = makeCast(scene, 'lexa');
+  model.root.traverse((o) => { if (o.isMesh) o.layers.enable(2); });
+  let talk = null, nearLexa = false;
+  const talkEl = document.getElementById('talk'), tkWho = document.getElementById('tkWho'), tkText = document.getElementById('tkText');
+  const tA = new THREE.Vector3(), tB = new THREE.Vector3(), tC = new THREE.Vector3(), tP = new THREE.Vector3();
+  function startTalk() {
+    const lines = story.talkLines(), m = story.waiting;
+    if (!lines || !m || talk) return;
+    talk = { lines, m, i: -1, lt: 0 };
+    story.subs = []; story.subT = Math.min(story.subT, 0.01);
+    game.vel.set(0, 0, 0);
+    talkEl.classList.remove('hidden'); requestAnimationFrame(() => talkEl.classList.add('on'));
+    document.body.classList.add('talking');
+    nextLine();
+  }
+  function nextLine() {
+    if (!talk) return;
+    const now = performance.now();
+    if (talk.i >= 0 && now - talk.at < 350) return; // случайный двойной тап
+    talk.i++; talk.lt = 0; talk.at = now;
+    if (talk.i >= talk.lines.length) { endTalk(); return; }
+    const [who, text] = talk.lines[talk.i];
+    tkWho.textContent = who; tkWho.className = who === 'Лёха' ? 'lx' : 'me'; tkText.textContent = text;
+    talk.dur = 2.6 + text.length * 0.055;
+    if (audio.tone) audio.tone(who === 'Лёха' ? 520 : 700, 0.05, 0.025, 'sine');
+  }
+  function endTalk() {
+    talkEl.classList.remove('on'); setTimeout(() => { if (!talk) talkEl.classList.add('hidden'); }, 500);
+    talk = null; talkFov = 0; document.body.classList.remove('talking');
+    story.talked();
+  }
+  addEventListener('pointerdown', () => { if (talk && state === 'play') nextLine(); }, { capture: true });
+  function updLexa(dt) {
+    const W = talk ? talk.m : story.waiting;
+    nearLexa = false;
+    if (!W || state === 'intro' || Math.abs(W.x - game.p.x) > 400) { lexaNpc.root.visible = false; return; }
+    const dx = game.p.x - W.x, dz = game.p.z - W.z, d = Math.hypot(dx, dz);
+    lexaNpc.root.visible = true;
+    const yaw = d < 25 ? Math.atan2(dx, dz) : Math.PI / 2 + Math.sin(performance.now() / 4000) * 0.6;
+    lexaNpc.phoneArm = talk ? -1 : 0;
+    let hands = null;
+    if (talk && talk.lines[talk.i] && talk.lines[talk.i][0] === 'Лёха') {
+      // жестикулирует, пока говорит
+      const sy = Math.sin(yaw), cy = Math.cos(yaw), a = lexaNpc.arms[1], w = Math.sin(talk.lt * 3.2) * 0.06;
+      hands = [null, null];
+      hands[0] = tP.set(W.x + a.s * -cy * 0.22 + sy * 0.32, W.y + 1.12 + w, W.z + a.s * sy * 0.22 + cy * 0.32);
+    }
+    tC.set(W.x, W.y, W.z);
+    lexaNpc.update(dt, { pos: tC, yaw, speed: 0, crouch: false, mode: 'walk', air: false, side: 0, windLean: 0, wind: 4, look: 0, hands });
+    nearLexa = !talk && d < 2.6 && game.mode === 'walk' && !game.carrier && Math.abs(game.p.y - W.y) < 1.3;
+  }
   const phoneModel = new PhoneModel(); scene.add(phoneModel.group, phoneModel.glow);
   phone.story = story;
   phone.onClose = () => togglePhone(false);
@@ -518,6 +616,7 @@ async function boot() {
       scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
     }
     usePost = N.post; blackChecks = 0; checkFrames = 0;
+    gtao.enabled = !!N.ao; life.setReflections(!!N.refl, renderer);
     lastW = 0; syncSize();
     const ms = Math.min(N.msaa, maxSamples);
     if (composer.renderTarget1.samples !== ms) for (const r of [composer.renderTarget1, composer.renderTarget2]) { r.samples = ms; r.dispose(); }
@@ -602,9 +701,11 @@ async function boot() {
       selfie: keys.KeyR,
       hands: [!!keys.HandL, !!keys.HandR],
     };
+    if (talk) { for (const k in input) input[k] = 0; input.hands = [false, false]; }
     if (state === 'play') {
+      if (talk) { if (pressed.KeyE || pressed.Space || pressed.Enter) nextLine(); for (const k in pressed) delete pressed[k]; }
       if (pressed.Tab) togglePhone();
-      if (pressed.KeyE) game.interact();
+      if (pressed.KeyE) { if (nearLexa) startTalk(); else game.interact(); }
       if (pressed.KeyQ) game.useDrink();
       if (pressed.KeyH) game.useMedkit();
       if (pressed.KeyV) { firstPerson = !firstPerson; menu.setView(firstPerson); ui.toast(firstPerson ? 'Вид от первого лица' : 'Вид от третьего лица'); }
@@ -627,6 +728,8 @@ async function boot() {
         }
         game.update(dt, input, yaw, aimV, aimRay);
         story.update(dt);
+        if (talk) { talk.lt += rdt; if (talk.lt > talk.dur) nextLine(); }
+        if (nearLexa) game.prompt = TOUCH ? 'Кнопка «Говорить» — поговорить с Лёхой' : 'E — поговорить с Лёхой';
         if (game.dropHand) {
           game.dropHand = false;
           if (TOUCH) { keys.HandL = keys.HandR = false; for (const b of handBtns) b.classList.remove('active'); }
@@ -636,6 +739,10 @@ async function boot() {
     for (const t of trains.trains) t.flags.arrived = false;
     world.update(game.p.x);
     world.setWet(weather.wet); setTrainWet(weather.wet);
+    life.quiet = state === 'intro';
+    updLexa(dt);
+    talkSel += ((talk ? 0.85 : 0) - talkSel) * Math.min(1, rdt * 3);
+    if (talkSel < 0.01) talkSel = 0;
     life.update(dt, { world, trains: trains.trains, player: game.p, weather, clock: game.clock });
     // брызги из-под колёс и с крыш мчащихся поездов на мокрых путях
     if (weather.wet > 0.25 && dt > 0) {
@@ -754,13 +861,32 @@ async function boot() {
       camera.lookAt(ch);
     } else if (state === 'intro') {
       intro.update(rdt);
-      model.root.visible = true; model.neck.visible = true;
+      model.root.visible = false;
     } else if (state === 'menu') {
       menuT += dt * 0.05;
       const cx = 10 + Math.sin(menuT) * 30;
       camera.position.set(cx, 3.2 + Math.sin(menuT * 0.7) * 0.6, 9 + Math.cos(menuT) * 2);
       camera.lookAt(cx - 25, 2.2, -4);
       model.root.visible = true; model.neck.visible = true;
+    } else if (talk && state === 'play') {
+      // разговор: общий план, потом «восьмёрка» через плечо — кто говорит, того и видно
+      model.root.visible = true; model.neck.visible = true;
+      const A = talk.m, P = game.p;
+      tA.set(P.x - A.x, 0, P.z - A.z); const len = tA.length() || 1; tA.divideScalar(len);
+      tB.set(-tA.z, 0, tA.x);
+      game.yaw = Math.atan2(-tA.x, -tA.z);
+      const ln = talk.lines[Math.max(0, talk.i)], drift = Math.min(1, talk.lt / 6);
+      if (talk.i <= 0) {
+        tC.set((A.x + P.x) / 2, (A.y + P.y) / 2, (A.z + P.z) / 2);
+        camera.position.copy(tC).addScaledVector(tB, 3.4 - drift * 0.6); camera.position.y += 1.5;
+        camera.lookAt(tC.x, tC.y + 1.3, tC.z); talkFov = 42;
+      } else if (ln[0] === 'Лёха') {
+        camera.position.set(P.x, P.y + 1.62, P.z).addScaledVector(tA, 0.6 - drift * 0.15).addScaledVector(tB, 0.5);
+        camera.lookAt(A.x - tB.x * 0.15, A.y + 1.45, A.z - tB.z * 0.15); talkFov = 34;
+      } else {
+        camera.position.set(A.x, A.y + 1.62, A.z).addScaledVector(tA, -0.6 + drift * 0.15).addScaledVector(tB, -0.5);
+        camera.lookAt(P.x + tB.x * 0.15, P.y + 1.45, P.z + tB.z * 0.15); talkFov = 34;
+      }
     } else if (firstPerson && game.mode !== 'dead') {
       // глаза — в голове модели: видно свои руки, ноги и покачивание при ходьбе
       model.root.visible = true; model.neck.visible = false;
@@ -800,7 +926,8 @@ async function boot() {
     const ride = carrier && state === 'play' ? carrier.v / 70 : 0;
     const sh = shake * 0.08 + ride * 0.025;
     if (sh > 0) { camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh; }
-    camera.fov += ((70 + Math.min(1, speedKmh / 250) * 14) - camera.fov) * Math.min(1, dt * 2);
+    const fovWant = state === 'intro' && intro.fov ? intro.fov : talkFov || (70 + Math.min(1, speedKmh / 250) * 14);
+    camera.fov += (fovWant - camera.fov) * ((state === 'intro' && intro.fov) || talkFov ? 1 : Math.min(1, dt * 2));
     camera.updateProjectionMatrix();
     camVel.subVectors(camera.position, camPrev).divideScalar(Math.max(dt, 1e-3));
     if (camVel.length() > 120) camVel.set(0, 0, 0);
@@ -859,7 +986,8 @@ async function boot() {
     // HUD
     if (TOUCH) {
       btnUp.classList.toggle('hidden', !(game.mode === 'hang' && game.attach && game.attach.pt.side !== 0));
-      btnE.classList.toggle('hidden', !(game.mode === 'walk' && !game.carrier && world.kioskNear(game.p)));
+      btnE.classList.toggle('hidden', !(nearLexa || (game.mode === 'walk' && !game.carrier && world.kioskNear(game.p))));
+      btnE.textContent = nearLexa ? 'Говорить' : 'Ларёк';
 
     }
     if (state === 'play' || state === 'dead') {
@@ -892,6 +1020,9 @@ async function boot() {
     grade.uniforms.uFlash.value = weather.flash * 0.35 + ui.flashV * 0.6;
     grade.uniforms.uDead.value += ((state === 'dead' ? 1 : death ? 0.45 : 0) - grade.uniforms.uDead.value) * Math.min(1, rdt * 2);
     if (shaderFail && usePost) { usePost = false; shaderFail = false; console.warn('Постобработка отключена из-за ошибки шейдера'); }
+    const sel = state === 'intro' ? intro.sel : talkSel;
+    grade.uniforms.uSel.value = usePost ? sel : 0;
+    if (usePost && sel > 0.001) renderMask();
     if (usePost) composer.render(dt); else renderer.render(scene, camera);
     // в игре тоже следим: если кадр стал чёрным несколько раз подряд — выключаем эффекты
     if ((state === 'play' || state === 'pause') && usePost && (playCheck -= rdt) <= 0) {

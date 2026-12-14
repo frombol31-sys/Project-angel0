@@ -1,46 +1,68 @@
-// Кинематографичное интро: пролёты камеры по линии, титры поверх кадров, своя музыка.
-// Всё оригинальное — кадры собраны из мира игры, мелодия написана здесь же нотами.
+// Интро в духе «загрузочных» роликов: заставка студии, титул, затем герои игры по одному —
+// в полном цвете на светлом обесцвеченном фоне нашего же мира, медленный наезд камеры, подпись имени.
+// Персонажи, лого и музыка — свои: собраны из моделей игры, мелодия написана здесь нотами.
 import * as THREE from 'three';
-import { Train } from './trains.js';
+import { makeCast } from './cast.js';
+import { STATION_SPACING, PLATFORM_H, stationIndexAt } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 const ease = (k) => k * k * (3 - 2 * k);
 const L = (a, b, k) => a + (b - a) * k;
 
-// титры: момент появления, длительность, строка роли, имя, угол экрана
-const CREDITS = [
-  [0.6, 2.6, '', 'ЛИНИЯ 3 кВ представляет', 'c'],
-  [3.8, 4.2, 'в главной роли', 'СЕРОЕ НЕБО', 'bl'],
-  [10.2, 4.0, 'скорость', '«САПСАН» · 250 км/ч', 'tr'],
-  [16.6, 4.2, 'под напряжением', 'КОНТАКТНЫЙ ПРОВОД', 'br'],
-  [23.0, 4.2, 'без страховки', 'ТЫ', 'tl'],
+const T_STUDIO = 3.8;   // заставка студии на чёрном
+const T_TITLE = 9.0;    // титул над станцией
+const CARD = 5.6;       // одна карточка персонажа
+// x — смещение по платформе от центра станции, z — поперёк, face — куда смотрит (+1/-1 вдоль пути),
+// d0→d1 — наезд камеры, h — высота камеры, o — камера сбоку, aim — где персонаж в кадре, fov — «объектив»
+// pose: цели рук [своя сторона, высота, вперёд] для правой (с предметом) и левой руки
+const CARDS = [
+  { key: 'hero', x: -50, z: 1.4, face: 1, d0: 3.6, d1: 2.5, h: 1.45, o: 0.7, aim: -0.55, fov: 38, look: 0.1, cap: 'bl',
+    pose: [[0.1, 1.28, 0.16], null] },
+  { key: 'lexa', x: 34, z: 1.1, face: -1, d0: 3.4, d1: 2.3, h: 1.5, o: -0.6, aim: 0.55, fov: 36, look: 0.25, cap: 'br',
+    pose: [[0.04, 1.46, 0.3], [0.3, 0.98, 0.1]] },
+  { key: 'driver', x: -98, z: -1.3, face: 1, d0: 3.8, d1: 2.6, h: 1.25, o: -0.7, aim: 0.5, fov: 40, look: -0.05, cap: 'br',
+    pose: [[0.24, 0.98, 0.1], [0.17, 1.74, 0.08]] },
+  { key: 'duty', x: 66, z: -1.0, face: -1, d0: 4.2, d1: 2.9, h: 2.1, o: 0.8, aim: -0.55, fov: 38, look: 0.3, cap: 'bl',
+    pose: [[0.2, 1.86, 0.24], [0.24, 0.95, 0.06]] },
+  { key: 'guard', x: 104, z: -1.3, face: -1, d0: 3.4, d1: 2.4, h: 0.75, o: 0.6, aim: -0.5, fov: 42, look: -0.2, cap: 'bl',
+    pose: [[-0.1, 1.18, 0.24], [-0.1, 1.12, 0.2]] },
+  { key: 'vika', x: -14, z: -1.4, face: 1, d0: 3.4, d1: 2.3, h: 1.6, o: -0.65, aim: 0.55, fov: 36, look: -0.25, cap: 'br',
+    pose: [[0.05, 1.3, 0.3], [-0.02, 1.28, 0.3]] },
 ];
-const SHOTS = [3.2, 9.6, 16.0, 22.4, 28.6, 36.0]; // границы кадров
-export const INTRO_LEN = 36.0;
-const CAMX = -560; // где стоит камера во втором кадре (подальше от платформы)
+const T_GROUP = T_TITLE + CARDS.length * CARD;
+export const INTRO_LEN = T_GROUP + 6.0;
+const CUTS = [T_TITLE, ...CARDS.map((c, i) => T_TITLE + (i + 1) * CARD)];
 
-// гармония: ля минор — фа — до — соль, по 2.9 с
+// гармония: ля минор — фа — до — соль
 const BEAT = 60 / 82;
 const CHORDS = [[45, 48, 52], [41, 45, 48], [48, 52, 55], [43, 47, 50]];
 const LEAD = [[0, 76, 2], [2, 74, 1], [3, 72, 1], [4, 69, 3], [8, 72, 2], [10, 71, 1], [11, 67, 1], [12, 69, 4],
   [16, 76, 2], [18, 77, 1], [19, 76, 1], [20, 74, 2], [22, 72, 2], [24, 71, 2], [26, 74, 2], [28, 69, 4]];
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
+const _p = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _a = new THREE.Vector3();
+
 export class Intro {
   constructor({ scene, camera, trains, world, game, fx, audio, weather, model }) {
     Object.assign(this, { scene, camera, trains, world, game, fx, audio, weather, model });
     this.root = $('intro');
-    this.t = 0; this.active = false; this.voices = [];
+    this.t = 0; this.active = false; this.voices = []; this.sel = 0; this.fov = 0;
+    this.cast = null;
   }
 
   start(onDone) {
     this.onDone = onDone; this.active = true; this.t = 0; this.done = false; this.musicAt = null;
-    this.weather.rain = this.weather.target = Math.max(this.weather.rain, 0.85); this.weather.wet = 1;
+    // светлый пасмурный полдень: фон ролика — серый, высокий ключ
+    this.savedMin = this.game.clock.min;
+    this.game.clock.min = 12 * 60 + 40;
+    this.weather.rain = this.weather.target = 0; this.weather.wet = Math.max(this.weather.wet, 0.6);
     this.root.classList.remove('hidden', 'out'); this.root.classList.add('on');
-    $('inCred').innerHTML = ''; $('inTitle').classList.remove('show');
-    this.express = null; this.sparked = false;
+    $('inCred').innerHTML = ''; $('inTitle').classList.remove('show'); $('inStudio').classList.remove('show');
+    if (!this.cast) this.cast = Object.fromEntries(CARDS.map((c) => [c.key, makeCast(this.scene, c.key)]));
+    const k = stationIndexAt(this.game.p.x);
+    this.X = k * STATION_SPACING;
     // составы у платформы дождутся конца интро — они в кадре
-    for (const tr of this.trains.trains) if (tr.state === 'dwell') tr.dwell = Math.max(tr.dwell, INTRO_LEN + 8);
+    for (const tr of this.trains.trains) if (tr.state === 'dwell' && Math.abs(tr.x - this.X) < 400) tr.dwell = Math.max(tr.dwell, INTRO_LEN + 8);
     this.tryMusic();
     this.hint(this.audio.ctx && this.audio.ctx.state === 'running' ? 'Любая клавиша — пропустить' : 'Коснись — включить звук · ещё раз — пропустить');
   }
@@ -73,10 +95,16 @@ export class Intro {
     this.done = true;
     this.stopMusic();
     this.root.classList.add('out');
-    setTimeout(() => { this.active = false; this.root.classList.add('hidden'); this.root.classList.remove('on', 'out'); if (this.onDone) this.onDone(); }, 650);
+    setTimeout(() => {
+      this.active = false; this.sel = 0; this.fov = 0;
+      if (this.cast) for (const m of Object.values(this.cast)) m.root.visible = false;
+      if (this.savedMin != null) { this.game.clock.min = this.savedMin; this.savedMin = null; }
+      this.root.classList.add('hidden'); this.root.classList.remove('on', 'out');
+      if (this.onDone) this.onDone();
+    }, 650);
   }
 
-  // --- музыка: пэд, бас, бочка, хэт и тихая мелодия; планируется сразу, с учётом уже прошедшего времени ---
+  // --- музыка: пэд, бас, бочка, хэт и мелодия; планируется сразу, с учётом уже прошедшего времени ---
   music(from) {
     const ctx = this.audio.ctx, now = ctx.currentTime - from;
     const out = (this.mus = ctx.createGain()); out.gain.value = 0.9; out.connect(this.audio.direct || this.audio.master);
@@ -107,17 +135,15 @@ export class Intro {
     const bar = BEAT * 4;
     for (let i = 0; i * bar < INTRO_LEN - 1; i++) {
       const t0 = i * bar, ch = CHORDS[i % 4];
-      for (const m of ch) for (const det of [-6, 6]) {
-        const o = note(t0, hz(m) * Math.pow(2, det / 1200), bar + 0.15, 0.05, 'sawtooth', lp, 0.6);
-      }
-      if (t0 >= SHOTS[0]) for (let b = 0; b < 4; b++) note(t0 + b * BEAT, hz(ch[0] - 12), BEAT * 0.9, 0.22, 'triangle', out, 0.01);
-      if (t0 >= SHOTS[1] - 0.2 && t0 < SHOTS[4] + 3) for (let b = 0; b < 4; b++) kick(t0 + b * BEAT, b % 2 ? 0.55 : 0.9);
-      if (t0 >= SHOTS[2] - 0.2 && t0 < SHOTS[4] + 3) for (let b = 0; b < 8; b++) if (b % 2) noise(t0 + b * BEAT / 2, 0.06, 8000, 0.12, 0.8);
+      for (const m of ch) for (const det of [-6, 6]) note(t0, hz(m) * Math.pow(2, det / 1200), bar + 0.15, 0.05, 'sawtooth', lp, 0.6);
+      if (t0 >= T_STUDIO - 0.3) for (let b = 0; b < 4; b++) note(t0 + b * BEAT, hz(ch[0] - 12), BEAT * 0.9, 0.22, 'triangle', out, 0.01);
+      if (t0 >= T_TITLE - 0.3 && t0 < T_GROUP) for (let b = 0; b < 4; b++) kick(t0 + b * BEAT, b % 2 ? 0.55 : 0.9);
+      if (t0 >= T_TITLE + CARD - 0.3 && t0 < T_GROUP) for (let b = 0; b < 8; b++) if (b % 2) noise(t0 + b * BEAT / 2, 0.06, 8000, 0.12, 0.8);
     }
-    const lstart = SHOTS[3] - BEAT * 2;
-    for (const [b, m, d] of LEAD) note(lstart + b * BEAT / 2, hz(m), d * BEAT / 2 + 0.1, 0.07, 'triangle', out, 0.03);
-    // удар на титул
-    const tt = SHOTS[4] + 2.2;
+    for (const lstart of [T_TITLE + CARD * 2 - BEAT * 2, T_TITLE + CARD * 2 - BEAT * 2 + 16 * BEAT])
+      for (const [b, m, d] of LEAD) note(lstart + b * BEAT / 2, hz(m), d * BEAT / 2 + 0.1, 0.07, 'triangle', out, 0.03);
+    // удар на титул в конце
+    const tt = T_GROUP + 0.6;
     if (tt >= from) {
       kick(tt, 1.2);
       for (const m of [33, 45, 48, 52, 57]) note(tt, hz(m), 5.5, 0.06, 'sawtooth', lp, 0.02);
@@ -133,83 +159,96 @@ export class Intro {
     setTimeout(() => { for (const v of vs) { try { v.stop(); } catch (e) { /* уже остановлен */ } } this.mus && this.mus.disconnect(); this.mus = null; }, 600);
   }
 
-  // --- титры ---
-  credits() {
+  // подпись персонажа: роль мелко, имя крупно — появляется и уходит вместе с карточкой
+  caption(i) {
     const box = $('inCred');
-    CREDITS.forEach(([t0, dur, role, name, pos], i) => {
-      let el = document.getElementById('cr' + i);
-      const on = this.t >= t0 && this.t < t0 + dur;
-      if (on && !el) {
-        el = document.createElement('div');
-        el.className = 'icr ' + pos; el.id = 'cr' + i;
-        el.innerHTML = (role ? `<i>${role}</i>` : '') + `<b>${name}</b>`;
-        box.appendChild(el);
-      }
-      if (el && this.t > t0 + dur - 0.7) el.classList.add('out');
-      if (el && !on) el.remove();
-    });
-    $('inTitle').classList.toggle('show', this.t >= SHOTS[4] + 2.2);
+    const id = i >= 0 ? 'cr' + i : '';
+    for (const el of [...box.children]) if (el.id !== id) el.remove();
+    if (i < 0 || document.getElementById(id)) return;
+    const c = CARDS[i], s = this.cast[c.key].spec;
+    const el = document.createElement('div');
+    el.className = 'icr ' + c.cap; el.id = id;
+    el.innerHTML = `<i>${s.role}</i><b>${s.name}</b>`;
+    box.appendChild(el);
   }
 
-  // замедление в кадре с проносящимся поездом
-  get timeScale() { return this.t > SHOTS[1] + 1.4 && this.t < SHOTS[2] - 0.3 ? 0.45 : 1; }
+  // ставит персонажа на платформу и складывает руки в позу
+  stage(m, c, x, z, face, dt, t) {
+    const yaw = (face > 0 ? Math.PI / 2 : -Math.PI / 2) + Math.sin(t * 0.7 + x) * 0.03;
+    _p.set(x, PLATFORM_H, z);
+    const sy = Math.sin(yaw), cy = Math.cos(yaw);
+    const hands = [null, null];
+    m.arms.forEach((a, i) => {
+      const q = c.pose[i]; if (!q) return;
+      const breath = Math.sin(t * 1.6 + i) * 0.008;
+      hands[1 - i] = new THREE.Vector3(
+        _p.x + a.s * -cy * q[0] + sy * q[2],
+        _p.y + q[1] + breath,
+        _p.z + a.s * sy * q[0] + cy * q[2]);
+    });
+    m.root.visible = true;
+    m.update(dt, { pos: _p, yaw, speed: 0, crouch: false, mode: 'walk', air: false, side: 0, windLean: 0, wind: 6, look: c.look, hands });
+  }
 
   update(rdt) {
     if (!this.active) return;
     this.t += rdt;
     if (this.t >= INTRO_LEN) { this.finish(); return; }
-    this.credits();
-    const cam = this.camera, t = this.t, g = this.game;
-    // кадр 2 готовим заранее: «Сапсан» летит по второму пути от станции
-    if (!this.express && t > SHOTS[1] - 1.2) {
-      // голова чуть впереди камеры; весь состав должен поместиться на свободном пути (у платформы стоит «Ласточка»)
-      let head = CAMX + 150;
-      while (!this.trains.spanFree('sapsan', 1, head, 40) && head > CAMX - 200) head -= 40;
-      if (this.trains.spanFree('sapsan', 1, head, 40)) {
-        const tr = new Train('sapsan', 1, head, this.scene);
-        tr.v = 62; tr.stopIdx = -3;
-        this.trains.trains.push(tr);
-        this.express = tr;
-      } else this.express = { x: CAMX };
-    }
-    let shot = 0; while (shot < SHOTS.length - 1 && t >= SHOTS[shot]) shot++;
-    const k0 = shot === 0 ? 0 : SHOTS[shot - 1], k1 = SHOTS[shot] ?? INTRO_LEN;
-    const k = Math.min(1, Math.max(0, (t - k0) / (k1 - k0)));
-    const fade = t < SHOTS[0] ? 1 : Math.max(0, 1 - (t - SHOTS[0]) / 1.4);
-    $('inFade').style.opacity = Math.min(1, fade + Math.max(0, (t - (INTRO_LEN - 1.2)) / 1.2));
-    if (shot <= 1) {
-      // кадр 1: низко над рельсами, камера ползёт вдоль пути к станции под дождём
-      const x = L(-760, -660, ease(k));
-      cam.position.set(x, 0.55 + k * 0.25, -4.3 + 0.35);
-      cam.lookAt(x + 60, 2.4, -4.6);
-    } else if (shot === 2) {
-      // кадр 2: у самого пути, мимо проносится экспресс
-      const tr = this.express;
-      cam.position.set(CAMX + k * 3, 1.3, 4.3 - 3.4);
-      const lookX = Math.min(CAMX + 24, Math.max(CAMX - 40, tr.x));
-      cam.lookAt(lookX, 2.2, 4.3 + 1);
-    } else if (shot === 3) {
-      // кадр 3: над крышей электрички, вдоль контактного провода к токоприёмнику
-      const tr = this.trains.trains.find((q) => q.typeKey === 'elektrichka' && q.state === 'dwell') || this.trains.trains[0];
-      if (tr) {
-        let ci = tr.cars.findIndex((q) => q.panto && q.panto.length); if (ci < 0) ci = 0;
-        const c = tr.cars[ci];
-        const px = tr.carCenterX(ci) + tr.dir * ((c.panto && c.panto[0]) || 0);
-        cam.position.set(px - tr.dir * L(16, 7, ease(k)), c.roofY + 2.6 - k * 0.5, tr.z + 1.6);
-        cam.lookAt(px, c.roofY + 1.4, tr.z);
-        if (!this.sparked && k > 0.55) { this.sparked = true; this.fx.sparks(new THREE.Vector3(px, 6.3, tr.z), 40, 4, 1); this.audio.zap(); }
-      }
-    } else if (shot === 4) {
-      // кадр 4: герой на платформе, камера обходит его со спины
-      const a = L(2.6, 3.9, ease(k)), r = L(3.4, 2.6, k);
-      g.yaw = Math.PI * 0.5;
-      cam.position.set(g.p.x + Math.sin(a) * r, g.p.y + 1.55 + k * 0.2, g.p.z + Math.cos(a) * r);
-      cam.lookAt(g.p.x - 1.2, g.p.y + 1.35, g.p.z);
-    } else {
-      // кадр 5: кран вверх над станцией — в конце титул
+    const t = this.t, cam = this.camera, X = this.X;
+    const dt = Math.min(rdt, 0.05);
+    // заставка, титул, затемнения на склейках
+    $('inStudio').classList.toggle('show', t > 0.4 && t < T_STUDIO - 0.5);
+    $('inTitle').classList.toggle('show', (t > T_STUDIO + 0.8 && t < T_TITLE - 0.4) || t > T_GROUP + 0.6);
+    let fade = t < T_STUDIO ? 1 : Math.max(0, 1 - (t - T_STUDIO) / 1.0);
+    for (const c of CUTS) fade = Math.max(fade, 1 - Math.abs(t - c) / 0.28);
+    fade = Math.max(fade, (t - (INTRO_LEN - 1.2)) / 1.2);
+    $('inFade').style.opacity = Math.min(1, fade);
+    this.sel = t < T_STUDIO ? 0 : 1;
+    for (const m of Object.values(this.cast)) m.root.visible = false;
+
+    if (t < T_TITLE) {
+      // титул: медленный кран над серой станцией
+      this.caption(-1);
+      const k = ease(Math.max(0, (t - T_STUDIO + 1) / (T_TITLE - T_STUDIO + 1)));
+      this.fov = 50;
+      cam.position.set(X + L(62, 44, k), L(12, 8, k), L(7.5, 6, k));
+      cam.lookAt(X - 40, 2, -1);
+    } else if (t < T_GROUP) {
+      const i = Math.min(CARDS.length - 1, Math.floor((t - T_TITLE) / CARD));
+      const c = CARDS[i], m = this.cast[c.key];
+      const k = (t - T_TITLE - i * CARD) / CARD;
+      this.caption(k > 0.12 && k < 0.92 ? i : -1);
+      const px = X + c.x, pz = c.z;
+      this.stage(m, c, px, pz, c.face, dt, t);
+      // камера: перед лицом, чуть сбоку; медленный наезд
       const e = ease(k);
-      cam.position.set(L(g.p.x + 30, g.p.x + 70, e), L(3, 46, e), L(16, 70, e));
-      cam.lookAt(g.p.x - 40 * e, L(3, 0, e), -4 * e);
+      _f.set(c.face, 0, 0); _r.set(0, 0, c.face);
+      const d = L(c.d0, c.d1, e), o = c.o * (1 - e * 0.25);
+      cam.position.set(px, PLATFORM_H + c.h + (1.3 - c.h) * e * 0.15, pz).addScaledVector(_f, d).addScaledVector(_r, o);
+      _a.set(px, PLATFORM_H + 1.3, pz).addScaledVector(_r, c.aim);
+      cam.lookAt(_a);
+      this.fov = c.fov;
+    } else {
+      // все вместе: строй на платформе, камера отъезжает, титул
+      this.caption(-1);
+      const k = ease(Math.min(1, (t - T_GROUP) / (INTRO_LEN - T_GROUP)));
+      const order = ['guard', 'driver', 'lexa', 'hero', 'vika', 'duty'];
+      order.forEach((key, j) => {
+        const c = CARDS.find((q) => q.key === key), m = this.cast[key];
+        const x = X - 38 + (j - 2.5) * 0.95, z = -1.4 + Math.abs(j - 2.5) * 0.12;
+        const yaw = -(j - 2.5) * 0.06;
+        _p.set(x, PLATFORM_H, z);
+        const sy = Math.sin(yaw), cy = Math.cos(yaw);
+        const hands = [null, null];
+        m.arms.forEach((a, n) => { const q = c.pose[n]; if (q) hands[1 - n] = new THREE.Vector3(x + a.s * -cy * q[0] + sy * q[2], PLATFORM_H + q[1], z + a.s * sy * q[0] + cy * q[2]); });
+        m.root.visible = true;
+        m.update(dt, { pos: _p, yaw, speed: 0, crouch: false, mode: 'walk', air: false, side: 0, windLean: 0, wind: 6, look: 0, hands });
+      });
+      this.fov = L(42, 62, k);
+      cam.position.set(X - 38, PLATFORM_H + L(1.2, 1.9, k), 2.4);
+      cam.lookAt(X - 38, PLATFORM_H + 1.0, -2);
     }
   }
+
+  get timeScale() { return 1; }
 }

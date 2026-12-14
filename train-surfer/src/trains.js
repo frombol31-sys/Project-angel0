@@ -233,6 +233,46 @@ function paintLivery(type, kind, len, half, noseLen) {
       }
     }
   }
+  // --- детали кузова ---
+  const passenger = kind !== 'box' && kind !== 'hopper' && kind !== 'tank';
+  // швы обшивки: вертикальные стыки листов и водосток под крышей
+  for (let m = -len / 2 + 1.1; m < noseStart - 0.4; m += 2.35 + R() * 0.3) {
+    if (doorAt.some((d) => m > d - 0.1 && m < d + 1.45)) continue;
+    rectY(m, m + 0.025, 1.2, 3.85, 'rgba(0,0,0,0.22)', null, 140);
+    rectY(m + 0.025, m + 0.04, 1.2, 3.85, 'rgba(255,255,255,0.06)', null, null);
+  }
+  rectY(-len / 2, noseStart, 3.8, 3.86, 'rgba(0,0,0,0.35)', null, 160);
+  rectY(-len / 2, noseStart, 3.86, 3.9, 'rgba(255,255,255,0.08)', null, null);
+  rectY(-len / 2, len / 2, 1.18, 1.22, 'rgba(0,0,0,0.4)', null, 170);
+  // заклёпки вдоль нижнего пояса
+  for (let m = -len / 2 + 0.3; m < noseStart - 0.2; m += 0.32) rectY(m, m + 0.05, 1.28, 1.32, 'rgba(0,0,0,0.28)', null, 170);
+  if (passenger) {
+    for (const d of doorAt) {
+      // уплотнители и ручки дверей, жёлтая кромка ступени, наклейка «не прислоняться»
+      rectY(d - 0.03, d, 1.3, 3.35, '#0b0b0b', null, 220);
+      rectY(d + 1.35, d + 1.38, 1.3, 3.35, '#0b0b0b', null, 220);
+      rectY(d + 0.5, d + 0.58, 2.0, 2.18, '#b9bcbf', null, 40);
+      rectY(d + 0.77, d + 0.85, 2.0, 2.18, '#b9bcbf', null, 40);
+      rectY(d - 0.05, d + 1.4, 1.22, 1.3, '#e8b800', null, 120);
+      rectY(d + 0.9, d + 1.15, 1.75, 1.95, '#f2f2f2', null, 60);
+      rectY(d + 0.93, d + 1.12, 1.78, 1.92, '#d22b2b', null, 60);
+      rectY(d - 0.45, d - 0.15, 2.55, 2.75, '#1c5fb8', null, 60); // табличка «вход»
+    }
+    // ржавые потёки из-под окон
+    for (let i = 0; i < 26; i++) {
+      const m = -len / 2 + R() * (noseStart + len / 2), y1 = L.win[0] - 0.05, y0 = y1 - 0.4 - R() * 0.9;
+      rectY(m, m + 0.02 + R() * 0.04, y0, y1, `rgba(${110 + R() * 40 | 0},${60 + R() * 20 | 0},30,${0.12 + R() * 0.18})`, null, 190);
+    }
+  }
+  // ящики оборудования под кузовом (тень на юбке)
+  for (let m = -len / 2 + 2.5; m < len / 2 - 3; m += 3.2 + R() * 2) rectY(m, m + 1.2 + R() * 1.5, 1.05, 1.17, '#151617', null, 210);
+  // копоть на крыше
+  for (let i = 0; i < 60; i++) {
+    const x = R() * W, y = vr * H + R() * (1 - 2 * vr) * H;
+    cx.fillStyle = `rgba(25,22,20,${0.04 + R() * 0.08})`; cx.fillRect(x, y, 8 + R() * 40, 2 + R() * 6);
+    rx.fillStyle = 'rgba(220,220,220,0.3)'; rx.fillRect(x, y, 8 + R() * 40, 2 + R() * 6);
+  }
+
   // грязь и потёки
   const gr = cx.createLinearGradient(0, 0, 0, H);
   const vb = vOf(1.9);

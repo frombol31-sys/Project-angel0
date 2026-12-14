@@ -1,12 +1,24 @@
 // Сюжет: цепочка миссий от Лёхи. Реплики приходят субтитрами и в «Сообщения» телефона.
-import { STATION_SPACING, stationIndexAt, stationName } from './config.js';
+import { STATION_SPACING, PLATFORM_H, stationIndexAt, stationName } from './config.js';
+import { stationKind } from './world.js';
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Math.round(n).toLocaleString('ru-RU');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const riding = (g) => (g.mode === 'hang' || g.mode === 'climb') && g.attach ? g.attach.train : g.carrier;
 
+// встречи: Лёха ждёт в месте у ближайшей станции, разговор — сценкой
+const L = (t) => ['Лёха', t], I = (t) => ['Ты', t];
 export const MISSIONS = [
+  {
+    title: 'Знакомство', reward: 50, meet: 'behind',
+    brief: ['Здарова. Это Лёха. Говорят, ты хочешь в зацеп.', 'Не по телефону. Подходи {place}. Я в красной олимпийке.'],
+    talk: [L('О, пришёл. Я Лёха. Снимаю зацеп третий год.'), I('Видел твой канал. Хочу так же.'),
+      L('Так же — это сначала пару раз чуть не сорваться. Шучу. Почти.'),
+      L('Правило одно: провод над головой — три тысячи вольт. Он не прощает.'), I('Понял. С чего начнём?'),
+      L('С поручня. Пошли на платформу, электричка скоро.')],
+    done: [],
+  },
   {
     title: 'Первый зацеп', reward: 100,
     brief: ['Здарова. Это Лёха. Говорят, ты хочешь в зацеп.', 'Начнём с простого. Подойди к поезду на станции, наведи прицел на поручень у двери и зажми кнопку руки.'],
@@ -26,6 +38,15 @@ export const MISSIONS = [
     brief: ['Доедь так до следующей станции. У платформы ноги поджимай, а то зацепишь край.'],
     obj: 'Доедь зацепом до следующей станции', arrive: 300,
     done: ['Живой? Отлично. Дальше будет интереснее.'],
+  },
+  {
+    title: 'Разбор', reward: 100, meet: 'behind',
+    brief: ['Видел, как ты доехал. Надо поговорить. Жду {place}.'],
+    talk: [L('Ну ты дал. Ноги у платформы чуть не оставил.'), I('Да там край близко...'),
+      L('Край всегда близко. Поджимай заранее, а не когда уже скребёт.'),
+      L('Дальше — крыша. Там и кадры, и провод.'), I('Не боишься, что я сорвусь?'),
+      L('Боюсь. Поэтому и говорю. Слушай меня — и будешь жить.')],
+    done: [],
   },
   {
     title: 'Крыша', reward: 300,
@@ -48,6 +69,15 @@ export const MISSIONS = [
     done: ['Двести с лишним в час... Я сам на нём ни разу не решился.', 'Старые зацеперы говорят: кто прокатится на всех составах линии, тот однажды доедет до Конечной. Байки, наверное.'],
   },
   {
+    title: 'Под мостом', reward: 150, meet: 'bridge',
+    brief: ['Двести пятьдесят в час... Приходи {place}. Разговор есть.'],
+    talk: [L('Ты псих, знаешь? Двести пятьдесят.'), I('Ты же сам сказал.'),
+      L('Сказал... Мне вчера мама одного пацана написала. Он мой канал смотрел.'), I('И что с ним?'),
+      L('В ожоговом. Встал на крыше под проводом. Дуга — и всё.'),
+      I('Я так не встану.'), L('Он тоже так говорил. Ладно. Ночная смена — и последний кадр. Потом решим.')],
+    done: [],
+  },
+  {
     title: 'Ночная смена', reward: 500,
     brief: ['Ночью электрички не ходят, только товарняки и экспрессы. Темно, никого.', 'Дождись ночи — после десяти вечера — и проедь на товарняке полтора километра.'],
     obj: 'Ночью проедь на товарняке', dist: 1500, train: 'freight', night: true,
@@ -58,9 +88,27 @@ export const MISSIONS = [
     brief: ['Последнее. Кадр, который никто не снимал: крыша, больше 120 в час, провод над головой.', 'Двадцать секунд. Пригнись и не подходи к токоприёмнику.'],
     obj: 'Продержись на крыше быстрее 120 км/ч', timer: 20,
     cond: (g) => g.mode === 'walk' && !!g.carrier && g.carrier.v * 3.6 > 120,
-    done: ['Есть. Это лучшее, что у нас было.'],
+    done: ['Есть. Это лучшее, что у нас было. Приходи, обсудим.'],
+  },
+  {
+    title: 'Разговор', reward: 0, meet: 'end', choice: true,
+    brief: ['Жду {place}. Это важно.'],
+    talk: [L('Ролик залетел. Миллион за ночь.'), I('Так это же круто?'),
+      L('Вчера на Сортировочной пацан сорвался. Насмерть. Ему было шестнадцать.'),
+      L('Мне пишут рекламщики. Хотят ещё. Жёстче.'), I('А ты что?'),
+      L('Я не знаю, что дальше. Решай сам.')],
+    done: [],
   },
 ];
+// где Лёха ждёт: от вида ближайшей станции
+export function meetPlace(kind, px, world) {
+  const k = stationIndexAt(px), X = k * STATION_SPACING, sk = stationKind(k), nm = stationName(k);
+  const gy = (x, z) => (world && world.heightAt ? world.heightAt(x, z) : 0);
+  if (kind === 'bridge' && sk === 'big') return { x: X + 97, y: PLATFORM_H, z: -0.9, text: `под пешеходный мост на «${nm}»`, at: `под мостом на «${nm}»` };
+  if (kind === 'end' || sk === 'small') return { x: X + 138, y: PLATFORM_H, z: 0.6, text: `в конец платформы «${nm}»`, at: `в конце платформы «${nm}»` };
+  if (sk === 'big') return { x: X - 10, y: gy(X - 10, 34.5), z: 34.5, text: `за вокзал «${nm}», с обратной стороны здания`, at: `за вокзалом «${nm}»` };
+  return { x: X + 22, y: gy(X + 22, 24), z: 24, text: `за кассы на «${nm}» (за путями)`, at: `за кассами на «${nm}»` };
+}
 // После восьмой миссии — выбор. От него и от того, как ты прошёл сюжет, зависит концовка.
 const BEFORE_CHOICE = [
   'Ролик залетел. Миллион за ночь.',
@@ -143,10 +191,11 @@ export class Story {
   load() {
     try {
       const s = JSON.parse(localStorage.getItem('zaceper.story.v1') || 'null');
+      if (s && !s.v) s.idx = [1, 2, 3, 5, 6, 7, 9, 10, 11][s.idx || 0] ?? 11; // старое сохранение: 8 миссий без встреч
       if (s) { this.idx = s.idx || 0; this.log = s.log || []; this.deaths = s.deaths || 0; this.rode = s.rode || []; this.extra = !!s.extra; this.ending = s.ending || null; }
     } catch (e) { /* */ }
   }
-  save() { try { localStorage.setItem('zaceper.story.v1', JSON.stringify({ idx: this.idx, log: this.log.slice(-60), deaths: this.deaths, rode: this.rode, extra: this.extra, ending: this.ending })); } catch (e) { /* */ } }
+  save() { try { localStorage.setItem('zaceper.story.v1', JSON.stringify({ v: 2, idx: this.idx, log: this.log.slice(-60), deaths: this.deaths, rode: this.rode, extra: this.extra, ending: this.ending })); } catch (e) { /* */ } }
   reset() { this.idx = 0; this.log = []; this.phase = 'idle'; this.deaths = 0; this.rode = []; this.extra = false; this.ending = null; this.choiceAsk = false; this.save(); }
 
   say(text, me = false) {
@@ -169,7 +218,8 @@ export class Story {
     const m = this.cur;
     this.phase = 'brief'; this.t = 0; this.prog = 0; this.dist = 0; this.trainRef = null; this.scriptT = 3;
     this.banner(`<small>Миссия ${this.idx + 1}</small>${esc(m.title)}`, 'start');
-    m.brief.forEach((b) => this.say(b));
+    this.meet = m.meet ? meetPlace(m.meet, this.game.p.x, this.game.world) : null;
+    m.brief.forEach((b) => this.say(this.meet ? b.replace('{place}', this.meet.text) : b));
     this.needsAttention = true;
     if (this.game.onMessage) this.game.onMessage('lexa');
   }
@@ -177,6 +227,10 @@ export class Story {
   objectiveText() {
     const m = this.cur;
     if (!m) return '';
+    if (m.meet && this.meet) {
+      const d = Math.hypot(this.meet.x - this.game.p.x, this.meet.z - this.game.p.z);
+      return `Встреться с Лёхой ${this.meet.at || this.meet.text}: ${d < 3 ? 'рядом' : fmt(d) + ' м'}`;
+    }
     if (m.timer) return `${m.obj}: ${Math.min(m.timer, this.prog).toFixed(0)} / ${m.timer} с`;
     if (m.dist) return `${m.obj}: ${fmt(Math.min(m.dist, this.prog))} / ${fmt(m.dist)} м`;
     return m.obj;
@@ -193,20 +247,24 @@ export class Story {
 
   passed() {
     const m = this.cur, g = this.game;
-    g.money += m.reward;
-    g.addLog(`Миссия: ${m.title}`, m.reward);
-    g.save();
-    this.banner(`МИССИЯ ВЫПОЛНЕНА<small>+${fmt(m.reward)} ₽</small>`, 'pass');
+    if (m.reward) { g.money += m.reward; g.addLog(`Миссия: ${m.title}`, m.reward); g.save(); }
+    this.banner(`МИССИЯ ВЫПОЛНЕНА<small>${m.reward ? '+' + fmt(m.reward) + ' ₽' : esc(m.title)}</small>`, 'pass');
     if (this.audio.tone) [523, 659, 784, 1047].forEach((f, i) => this.audio.tone(f, 0.5, 0.09, 'triangle', i * 0.12));
     m.done.forEach((d) => this.say(d));
     if (m.final) { this.phase = 'passed'; this.idx++; this.finish('bad'); return; }
     this.idx++;
     this.phase = 'passed'; this.t = 0;
-    if (this.idx >= this.missions.length) { BEFORE_CHOICE.forEach((d) => this.say(d)); this.choiceAsk = true; }
+    this.meet = null;
+    if (this.idx >= this.missions.length) { if (!m.choice) BEFORE_CHOICE.forEach((d) => this.say(d)); this.choiceAsk = true; }
     this.save();
   }
 
-  // выбор после восьмой миссии
+  // Лёха ждёт на месте встречи (пока миссия-встреча идёт)
+  get waiting() { const m = this.cur; return this.on && m && m.meet && this.meet && (this.phase === 'brief' || this.phase === 'active') ? this.meet : null; }
+  talkLines() { return this.cur && this.cur.talk; }
+  talked() { if (this.cur && this.cur.meet) { this.subs = []; this.subT = 0; this.passed(); } }
+
+  // выбор в конце сюжета
   options() {
     const o = [{ id: 'more', text: 'Ещё один ролик. Самый жёсткий' }, { id: 'quit', text: 'Завязать' }];
     if (ALL_TRAINS.every((k) => this.rode.includes(k))) o.push({ id: 'end', text: 'Поехать на Конечную', secret: true });
@@ -230,7 +288,7 @@ export class Story {
     if (this.on) { this.deaths++; this.save(); }
     // сорвался на последнем трюке — это и есть концовка
     if (this.on && this.cur && this.cur.final && this.phase === 'active') { this.on = false; setTimeout(() => this.finish('vbad'), 4200); return; }
-    if (!this.on || this.phase !== 'active') return;
+    if (!this.on || this.phase !== 'active' || (this.cur && this.cur.meet)) return;
     this.banner('МИССИЯ ПРОВАЛЕНА<small>Начни со станции и попробуй снова</small>', 'fail');
     this.prog = 0; this.dist = 0; this.phase = 'brief'; this.t = 2;
   }
@@ -251,6 +309,7 @@ export class Story {
     // на каких составах уже прокатился (для секретной концовки)
     const rt = riding(g);
     if (rt && rt.v > 2 && !this.rode.includes(rt.typeKey)) { this.rode.push(rt.typeKey); this.save(); }
+    if (this.cur && this.cur.meet && !this.meet && (this.phase === 'brief' || this.phase === 'active')) this.meet = meetPlace(this.cur.meet, g.p.x, g.world);
     if (this.phase === 'brief') {
       this.t += dt;
       if (this.t > 2.5) this.phase = 'active';

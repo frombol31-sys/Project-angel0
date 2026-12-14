@@ -1,6 +1,7 @@
 // Жизнь на станциях: лужи с бликами, люди (в дождь — с зонтами), голуби и табло отправлений.
 import * as THREE from 'three';
-import { PLATFORM_H, STATION_SPACING, stationName } from './config.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { PLATFORM_H, PLATFORM_HALF, PLATFORM_HALF_W, STATION_SPACING, stationName } from './config.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pad = (n) => String(n).padStart(2, '0');
@@ -138,13 +139,22 @@ export function decorateStation(g, i, own, kind, boxes) {
   const L = { people: [], birds: [], puddles: [], board: null, i };
   // лужи на платформе
   const np = kind === 'big' ? 14 : kind === 'small' ? 6 : 10;
+  // маска тех же луж для настоящих отражений: 2048×32 на всю платформу
+  const mc = document.createElement('canvas'); mc.width = 2048; mc.height = 32;
+  const mx = mc.getContext('2d'); mx.fillStyle = '#000'; mx.fillRect(0, 0, 2048, 32);
+  const PL = PLATFORM_HALF * 2, PW = PLATFORM_HALF_W * 2;
   for (let k = 0; k < np; k++) {
     const m = new THREE.Mesh(r.gPuddle, r.mPuddle);
-    m.position.set(rnd(-140, 140), PLATFORM_H + 0.012, rnd(-1.9, 1.9));
-    m.scale.set(rnd(1.2, 3.6), 1, rnd(0.8, 1.8)); m.rotation.y = rnd(0, 3.14);
+    const px = rnd(-140, 140), pz = rnd(-1.9, 1.9), sx = rnd(1.2, 3.6), sz = rnd(0.8, 1.8), ry = rnd(0, 3.14);
+    m.position.set(px, PLATFORM_H + 0.012, pz);
+    m.scale.set(sx, 1, sz); m.rotation.y = ry;
     m.renderOrder = 2; m.receiveShadow = true;
     g.add(m);
+    mx.save(); mx.translate((px / PL + 0.5) * 2048, (pz / PW + 0.5) * 32); mx.rotate(-ry); mx.scale(sx * 2048 / PL * 0.42, sz * 32 / PW * 0.42);
+    const gr = mx.createRadialGradient(0, 0, 0.2, 0, 0, 1); gr.addColorStop(0, '#fff'); gr.addColorStop(0.75, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    mx.fillStyle = gr; mx.beginPath(); mx.arc(0, 0, 1, 0, 7); mx.fill(); mx.restore();
   }
+  const maskTex = own(new THREE.CanvasTexture(mc));
   // люди под навесом
   const canopyLen = kind === 'big' ? 150 : kind === 'small' ? 36 : 72, cx = kind === 'big' ? 5 : 10;
   const nPeople = kind === 'big' ? 9 : kind === 'small' ? 3 : 6;
@@ -183,14 +193,47 @@ export function decorateStation(g, i, own, kind, boxes) {
     f.position.set(bx, PLATFORM_H + 3.1, sz * 0.075); if (sz < 0) f.rotation.y = Math.PI; g.add(f);
   }
   for (const lx of [-1.2, 1.2]) { const rod = new THREE.Mesh(own(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 5)), frame.material); rod.position.set(bx + lx, PLATFORM_H + 3.62, 0); g.add(rod); }
-  L.board = bd; L.boardT = 0;
+  L.board = bd; L.boardT = 0; L.mask = maskTex;
   drawBoard(bd, stationName(i), [], '--:--');
   g.userData.life = L;
 }
 
 // обновление: анимации людей и голубей, табло, вода в лужах
+// настоящие отражения: зеркальная плоскость над платформой ближайшей станции, видна только в лужах
+const ReflShader = {
+  name: 'PuddleReflector',
+  uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, tMask: { value: null }, tRipple: { value: null }, uOp: { value: 0 }, uTime: { value: 0 } },
+  vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec2 vM;
+    void main(){ vUv = textureMatrix * vec4(position, 1.0); vM = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse, tMask, tRipple; uniform float uOp, uTime; varying vec4 vUv; varying vec2 vM;
+    void main(){
+      float m = texture2D(tMask, vM).r * uOp;
+      if (m < 0.03) discard;
+      vec2 rp = texture2D(tRipple, vM * vec2(90.0, 1.4) + vec2(uTime * 0.02, uTime * 0.03)).xy - 0.5;
+      vec4 uv = vUv; uv.xy += rp * 0.035 * uv.w;
+      vec3 c = texture2DProj(tDiffuse, uv).rgb;
+      gl_FragColor = vec4(c * 0.8, m * 0.85);
+    }`,
+};
+
 export class LifeSystem {
-  constructor() { this.t = 0; }
+  constructor() { this.t = 0; this.refl = null; }
+  setReflections(on, renderer) {
+    if (on && !this.refl) {
+      const r = res(), pr = renderer.getPixelRatio();
+      const geo = new THREE.PlaneGeometry(PLATFORM_HALF * 2, PLATFORM_HALF_W * 2);
+      this.refl = new Reflector(geo, { shader: ReflShader, textureWidth: Math.round(innerWidth * pr * 0.5), textureHeight: Math.round(innerHeight * pr * 0.5), clipBias: 0.003, multisample: 0 });
+      this.refl.rotation.x = -Math.PI / 2;
+      this.refl.position.y = PLATFORM_H + 0.016;
+      Object.assign(this.refl.material, { transparent: true, depthWrite: false });
+      this.refl.material.uniforms.tRipple.value = r.mPuddle.normalMap;
+      this.refl.renderOrder = 3;
+      this.refl.visible = false;
+      this.scene.add(this.refl);
+    } else if (!on && this.refl) {
+      this.scene.remove(this.refl); this.refl.dispose(); this.refl = null;
+    }
+  }
   update(dt, { world, trains, player, weather, clock }) {
     this.t += dt;
     const r = res();
@@ -199,13 +242,19 @@ export class LifeSystem {
     r.mPuddle.normalMap.offset.set(this.t * 0.013 * (0.3 + weather.rain), this.t * 0.021 * (0.3 + weather.rain));
     r.mPuddle.normalScale.setScalar(0.15 + weather.rain * 0.45);
     const raining = weather.rain > 0.3;
+    if (this.refl) {
+      const k = Math.round(player.x / STATION_SPACING), st = world.stations.get(k), L = st && st.group.userData.life;
+      const on = !!L && weather.wet > 0.15 && Math.abs(player.x - k * STATION_SPACING) < 400;
+      this.refl.visible = on;
+      if (on) { this.refl.position.x = k * STATION_SPACING; const u = this.refl.material.uniforms; u.tMask.value = L.mask; u.uOp.value = Math.min(1, weather.wet); u.uTime.value = this.t; }
+    }
     for (const st of world.stations.values()) {
       const L = st.group.userData.life; if (!L) continue;
       const X = st.group.position.x;
       if (Math.abs(X - player.x) > 700) continue;
       // люди: дышат, переминаются, поворачивают голову к игроку и к поезду
       for (const u of L.people) {
-        u.p.visible = !(clock.noCommuter && u.night);
+        u.p.visible = !this.quiet && !(clock.noCommuter && u.night);
         if (!u.p.visible) continue;
         u.t += dt;
         u.umb.visible = raining;

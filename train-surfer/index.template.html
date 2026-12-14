@@ -388,6 +388,20 @@ body.touch .mb.start{right:auto;left:50%;transform:translateX(-50%);bottom:auto;
 #inTitle svg{width:clamp(60px,9vw,130px);filter:drop-shadow(0 6px 24px rgba(0,0,0,.6))}
 #inTitle b{display:block;font-family:'Rubik Mono One',Oswald,Impact,sans-serif;font-size:clamp(46px,10vw,150px);line-height:.95;letter-spacing:.02em;text-shadow:0 6px 30px rgba(0,0,0,.7)}
 #inTitle i{display:inline-block;margin-top:.5em;font-style:normal;background:#ffd400;color:#111;font-weight:700;letter-spacing:.3em;padding:.3em .8em;font-size:clamp(12px,1.5vw,20px)}
+#inStudio{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2vh;opacity:0;transition:opacity .9s}
+#inStudio.show{opacity:1}
+#inStudio svg{width:clamp(54px,7vw,96px)}
+#inStudio b{font-size:clamp(22px,3.2vw,44px);letter-spacing:.32em;font-weight:700}
+#inStudio i{font-style:normal;font-size:clamp(11px,1.3vw,16px);letter-spacing:.5em;color:#aaa;text-transform:uppercase}
+body.talking #hud,body.talking #objective,body.talking #prompt,body.talking #touch,body.talking #reticle,body.talking #subs{visibility:hidden}
+#talk{position:fixed;inset:0;z-index:30;pointer-events:none;font-family:Oswald,'Arial Narrow',sans-serif;color:#fff}
+#talk .ibar{position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s cubic-bezier(.2,.7,.2,1)}
+#talk .ibar.t{top:0}#talk .ibar.b{bottom:0}#talk.on .ibar{height:12vh}
+#tkBox{position:absolute;left:50%;bottom:calc(12vh + 16px);transform:translateX(-50%);width:min(820px,88vw);text-align:center;font-size:clamp(16px,2.3vw,25px);line-height:1.35;text-shadow:0 2px 3px #000,0 0 14px rgba(0,0,0,.9);opacity:0;transition:opacity .3s}
+#talk.on #tkBox{opacity:1}
+#tkWho{display:block;font-size:.66em;letter-spacing:.32em;text-transform:uppercase;margin-bottom:.15em}
+#tkWho.lx{color:#ff6a5f}#tkWho.me{color:#ffd400}
+#tkHint{position:absolute;right:3vw;bottom:calc(12vh - 30px);font-size:12px;letter-spacing:.12em;color:rgba(255,255,255,.55);text-transform:uppercase}
 #inSkip{position:absolute;right:3vw;bottom:calc(11vh + 14px);z-index:3;font-size:13px;letter-spacing:.12em;color:rgba(255,255,255,.55);text-transform:uppercase}
 </style>
 </head>
@@ -402,8 +416,10 @@ body.touch .mb.start{right:auto;left:50%;transform:translateX(-50%);bottom:auto;
     <div class="enBtns"><button id="enMenu">В меню</button><button id="enAgain" class="ghost">Пройти сюжет заново</button></div></div>
   <div id="enSkip">Коснись — дальше</div></div>
 <div id="intro" class="hidden"><div class="ibar t"></div><div class="ibar b"></div><div id="inCred"></div>
+  <div id="inStudio"><svg viewBox="0 0 100 88" aria-hidden="true"><path d="M50 4 96 84H4Z" fill="#ffd400" stroke="#111" stroke-width="6" stroke-linejoin="round"/><path d="M55 24 36 54h13l-6 22 21-32H50l7-20Z" fill="#111"/></svg><b>ЛИНИЯ 3 кВ</b><i>представляет</i></div>
   <div id="inTitle"><svg viewBox="0 0 100 88" aria-hidden="true"><path d="M50 4 96 84H4Z" fill="#ffd400" stroke="#111" stroke-width="6" stroke-linejoin="round"/><path d="M55 24 36 54h13l-6 22 21-32H50l7-20Z" fill="#111"/></svg><div><b>ЗАЦЕПЕР</b><i>ЛИНИЯ 3 кВ</i></div></div>
   <div id="inFade"></div><div id="inSkip"></div></div>
+<div id="talk" class="hidden"><div class="ibar t"></div><div class="ibar b"></div><div id="tkBox"><b id="tkWho"></b><span id="tkText"></span></div><div id="tkHint">Тап · E · Пробел — дальше</div></div>
 <div id="subs" class="hidden"></div><div id="objective" class="hidden"></div><div id="mbanner" class="mb"></div>
 
 <div id="hud" class="hidden">
@@ -464,7 +480,7 @@ body.touch .mb.start{right:auto;left:50%;transform:translateX(-50%);bottom:auto;
       <button class="mi" data-panel="pControls" data-sfx>Управление</button>
       <button class="mi" data-panel="pTrains" data-sfx>Составы</button>
     </nav>
-    <div class="mfoot"><span class="ver">v1.0.2</span><span class="plate">Игра. На настоящей железной дороге за такое платят жизнью.</span></div>
+    <div class="mfoot"><span class="ver">v1.1.0</span><span class="plate">Игра. На настоящей железной дороге за такое платят жизнью.</span></div>
   </div>
   <aside class="profile" id="profile"></aside>
 </div>
