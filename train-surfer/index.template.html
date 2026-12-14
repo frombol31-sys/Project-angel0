@@ -44,6 +44,72 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #inv{font-size:12px;color:#b8bec4;margin-top:6px}
 #tr{top:14px;right:14px;text-align:right}
 #weather{font:600 15px Oswald,sans-serif;color:#cfe3ff}
+#clock{display:flex;align-items:baseline;justify-content:flex-end;gap:8px;margin-bottom:2px}
+#clockT{font:700 24px Oswald,sans-serif;color:#fff;letter-spacing:.02em}
+#clockD{font:500 12px Oswald,sans-serif;letter-spacing:.08em;color:#9aa0a6;text-transform:uppercase}
+#phone{position:fixed;right:max(22px,env(safe-area-inset-right));bottom:18px;z-index:16;height:min(600px,calc(100vh - 36px));aspect-ratio:1/2.02;background:#0b0b0c;border-radius:44px;padding:9px;box-shadow:0 0 0 2px #2b2d30,0 0 0 3px #050505,0 30px 60px rgba(0,0,0,.6);animation:phIn .22s ease-out;font-family:Inter,system-ui,sans-serif}
+@keyframes phIn{from{transform:translateY(40px);opacity:0}}
+#phone.buzz{animation:buzz .4s}
+@keyframes buzz{20%,60%{transform:translateX(-4px) rotate(-1deg)}40%,80%{transform:translateX(4px) rotate(1deg)}}
+.ph-screen{position:relative;height:100%;border-radius:36px;overflow:hidden;background:radial-gradient(120% 70% at 20% 0%,#2f3b4a 0,#141a22 55%,#0a0c10 100%);color:#f2f2f2;display:flex;flex-direction:column}
+.ph-screen::before{content:"";position:absolute;top:9px;left:50%;width:84px;height:24px;margin-left:-42px;background:#000;border-radius:14px;z-index:3}
+.ph-status{display:flex;justify-content:space-between;align-items:center;padding:13px 24px 4px 28px;font:600 13px Inter,sans-serif;height:36px;flex:none}
+.ph-ic{display:flex;align-items:center;gap:6px;font-size:11px}
+.ph-ic .sig{display:inline-block;width:16px;height:10px;background:linear-gradient(90deg,#fff 0 20%,transparent 20% 27%,#fff 27% 47%,transparent 47% 54%,#fff 54% 74%,transparent 74% 81%,rgba(255,255,255,.35) 81%);clip-path:polygon(0 100%,100% 0,100% 100%)}
+.ph-bat{position:relative;width:22px;height:11px;border:1.5px solid rgba(255,255,255,.8);border-radius:3px;padding:1px}
+.ph-bat i{display:block;height:100%;background:#fff;border-radius:1px}.ph-bat i.low{background:#ff453a}
+#phBody{flex:1;min-height:0;display:flex;flex-direction:column}
+#phHomeBar{all:unset;cursor:pointer;flex:none;height:22px;display:flex;align-items:center;justify-content:center}
+#phHomeBar::after{content:"";width:110px;height:5px;border-radius:3px;background:rgba(255,255,255,.75)}
+.ph-homeWrap{flex:1;display:flex;flex-direction:column;min-height:0}
+.ph-lock{text-align:center;padding:18px 16px 10px}
+.ph-big{font:200 64px/1 Inter,sans-serif;letter-spacing:-.03em}
+.ph-date{font-size:14px;color:#d6dbe1;margin-top:4px}
+.ph-wid{display:flex;justify-content:space-between;margin:14px 6px 0;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.09);font-size:12.5px;color:#dfe4ea}
+.ph-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 6px;padding:16px 14px;margin-top:auto}
+.ph-icon{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:#e9edf1}
+.ph-icon i{position:relative;width:52px;height:52px;border-radius:15px;display:grid;place-items:center;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.ph-icon svg{width:28px;height:28px}
+.ph-icon em{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;border-radius:10px;background:#ff3b30;color:#fff;font:700 12px/20px Inter,sans-serif;font-style:normal;text-align:center}
+.ph-app{display:flex;flex-direction:column;height:100%;background:#0e1114}
+.ph-app header{display:flex;align-items:center;gap:6px;padding:4px 12px 8px;font:600 17px Inter,sans-serif;border-bottom:1px solid rgba(255,255,255,.07)}
+.ph-back{all:unset;cursor:pointer;font-size:30px;line-height:1;color:#4aa3ff;padding:0 8px 4px 2px}
+.ph-scroll{flex:1;overflow:auto;padding:10px 12px 14px;font-size:13px}
+.ph-scroll .note{color:#9aa0a6;font-size:12px;margin:10px 2px;line-height:1.4}
+.ph-scroll .empty{color:#6d7277;font-size:12.5px;padding:8px 2px}
+.ph-scroll .sh{font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#9aa0a6;margin:14px 2px 6px}
+.ph-chatHead{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.ph-chatHead i{width:36px;height:36px;border-radius:50%;background:linear-gradient(160deg,#3ecf6e,#1d8f45);display:grid;place-items:center;font:700 16px Inter;font-style:normal}
+.ph-chatHead b{display:block;font-size:14px}.ph-chatHead span{font-size:11px;color:#9aa0a6}
+.ph-day{text-align:center;font-size:11px;color:#8d9297;margin:8px 0}
+.msg{max-width:86%;background:#23272d;border-radius:16px 16px 16px 4px;padding:8px 11px;margin:5px 0;line-height:1.35}
+.msg.me{margin-left:auto;background:#1f7aec;border-radius:16px 16px 4px 16px}
+.msg.task .tt{font-weight:600}.msg.task.done .tt{color:#6ee591}
+.msg .pb{height:5px;border-radius:3px;background:rgba(255,255,255,.12);margin:7px 0 5px;overflow:hidden}
+.msg .pb i{display:block;height:100%;background:#ffd400}.msg.done .pb i{background:#3ecf6e}
+.msg .tm{display:flex;justify-content:space-between;font-size:11.5px;color:#aeb4ba}
+.st{display:flex;justify-content:space-between;align-items:baseline;font:600 18px Inter,sans-serif}.st span{font-size:13px;color:#9aa0a6}
+.sr{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.06)}
+.sr i{width:6px;height:30px;border-radius:3px;flex:none}
+.sr b{display:block;font-size:13.5px}.sr span{font-size:11px;color:#9aa0a6}
+.sr em{margin-left:auto;font-style:normal;font-size:12.5px;color:#d6dbe1;text-align:right;white-space:nowrap}.sr em.now{color:#ffd400;font-weight:600}
+#phMap{width:100%;border-radius:12px;display:block}
+.card{border-radius:16px;padding:14px 16px;background:linear-gradient(135deg,#2c3138,#121418);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.card>span{font-size:11px;color:#9aa0a6;letter-spacing:.08em}
+.card>b{display:block;font:700 28px Oswald,sans-serif;color:#ffd400;margin:4px 0 8px}
+.card div{display:flex;justify-content:space-between;font-size:12px;color:#c8ccd0}
+.br{display:flex;justify-content:space-between;gap:8px;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.06)}
+.br b{display:block;font-weight:500;font-size:12.5px}.br span{font-size:11px;color:#8d9297}
+.br em{font-style:normal;color:#6ee591;font-weight:600;white-space:nowrap}.br em.neg{color:#ff7a70}
+.wx{text-align:center;padding:14px 0}.wx b{display:block;font:200 58px/1 Inter,sans-serif}.wx span{display:block;font-size:16px;margin-top:4px}.wx small{display:block;color:#9aa0a6;margin-top:6px;font-size:12px}
+.wh{display:flex;justify-content:space-between;background:rgba(255,255,255,.06);border-radius:14px;padding:10px 12px;margin-top:6px}
+.wh div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:#c8ccd0}.wh b{font-size:18px;font-weight:400}
+.ph-dead{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#9aa0a6;text-align:center;padding:20px;background:#000}
+.ph-dead svg{width:46px;height:46px;color:#ff453a}.ph-dead b{color:#eee;font-size:15px}
+#phoneBtnDot{position:absolute;top:2px;right:4px;width:9px;height:9px;border-radius:50%;background:#ff3b30}
+#ttop button{position:relative}
+body.touch #phone.buzz{animation:none}
+body.touch #phone{right:auto;left:50%;transform:translateX(-50%);bottom:8px;height:calc(100vh - 16px);animation:none}
 #station{font-size:13px;color:#d4d8dc}
 #bl{left:14px;bottom:14px}
 #speed{font:700 54px Oswald,sans-serif;line-height:1}
@@ -215,7 +281,7 @@ body.touch .notouch{display:none}
     <div id="inv"></div><div id="combo" class="hidden"></div>
   </div>
   <div class="box" id="mapWrap"><canvas id="map" width="560" height="74"></canvas></div>
-  <div class="box" id="tr"><div id="weather"></div><div id="station"></div></div>
+  <div class="box" id="tr"><div id="clock"><b id="clockT"></b><span id="clockD"></span></div><div id="weather"></div><div id="station"></div></div>
   <div class="box" id="bl"><span id="speed">0</span> <small>км/ч</small><div id="trainInfo"></div></div>
   <div id="toasts"></div>
   <div id="trick"></div>
@@ -227,13 +293,18 @@ body.touch .notouch{display:none}
 <div id="touch" class="hidden">
   <div id="stickBase"><div id="knob"></div></div>
   <div id="ttop">
-    <button id="btnE" data-key="KeyE" class="hidden">Ларёк</button><button data-key="KeyV">Вид</button><button data-key="KeyQ">Энерг.</button><button data-key="KeyH">Аптечка</button><button data-key="Pause">Пауза</button>
+    <button id="btnE" data-key="KeyE" class="hidden">Ларёк</button><button data-key="Tab">Телефон<i id="phoneBtnDot" class="hidden"></i></button><button data-key="KeyV">Вид</button><button data-key="KeyQ">Энерг.</button><button data-key="KeyH">Аптечка</button><button data-key="Pause">Пауза</button>
   </div>
   <div id="tbtns">
     <button data-hold="ShiftLeft">Бег</button><button data-key="KeyC">Присесть</button><button data-press="KeyR">Селфи</button>
     <button id="btnHandL" data-hold="HandL" class="big">Л</button><button id="btnHandR" data-hold="HandR" class="big">П</button><button data-key="Space" class="big">Прыжок</button>
   </div>
 </div>
+<div id="phone" class="hidden"><div class="ph-screen">
+  <div class="ph-status"><span id="phTime"></span><span class="ph-ic"><i class="sig"></i><span class="ph-bat"><i id="phBatI"></i></span><b id="phBat"></b></span></div>
+  <div id="phBody"></div>
+  <button id="phHomeBar" aria-label="Домой"></button>
+</div></div>
 <div id="hurt"></div><div id="flash"></div>
 
 <div class="ov hidden" id="menu">
@@ -292,6 +363,7 @@ body.touch .notouch{display:none}
     <div><span class="kc w">Пробел</span></div><p>Прыжок, спрыгнуть с поезда</p>
     <div><span class="kc">R</span></div><p>Держать: селфи на ходу, одной рукой</p>
     <div><span class="kc">Q</span><span class="kc">H</span></div><p>Энергетик и аптечка</p>
+    <div><span class="kc w">Tab</span></div><p>Телефон: расписание, карта, банк, погода, задания от Лёхи. На поезде занимает руку</p>
     <div><span class="kc">V</span><span class="kc">M</span><span class="kc s">Esc</span></div><p>Вид, звук, пауза</p>
   </div>
   <div class="kb touchonly">

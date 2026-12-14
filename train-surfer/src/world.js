@@ -28,6 +28,19 @@ export class World {
 
   wetMat(m) { m.userData.baseRough = m.roughness; this.wettable.push(m); return m; }
 
+  // ночь: горят окна домов, на ближайшей станции включаются светильники
+  setNight(n, px) {
+    if (!this.nightLights) {
+      this.nightLights = [-18, 0, 18, 36].map((x) => {
+        const l = new THREE.PointLight(0xffe7c4, 0, 20, 2);
+        l.userData.x = x; this.scene.add(l); return l;
+      });
+    }
+    this.mFacade.emissiveIntensity = 0.35 + n * 1.5;
+    const k = Math.round(px / STATION_SPACING), X = k * STATION_SPACING;
+    for (const l of this.nightLights) { l.position.set(X + l.userData.x, PLATFORM_H + 3.5, 0); l.intensity = n * 12; }
+  }
+
   setWet(w) {
     for (const m of this.wettable) m.roughness = m.userData.baseRough * (1 - 0.6 * w);
   }

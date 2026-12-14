@@ -16,6 +16,7 @@ import { UI } from './ui.js';
 import { FX, Ragdoll, makeBolt } from './fx.js';
 import { CONE_AMT } from './trains.js';
 import { loadSettings, saveSettings, initMenu } from './menu.js';
+import { Phone } from './phone.js';
 
 const loadEl = document.getElementById('loadText');
 const loadBar = document.getElementById('loadBar');
@@ -249,6 +250,7 @@ async function boot() {
     if (!keys[e.code]) pressed[e.code] = true;
     keys[e.code] = true;
     if (e.code === 'Space') e.preventDefault();
+    if (e.code === 'Escape' && state === 'play' && phone.open) { togglePhone(false); return; }
     if (e.code === 'Escape' && state === 'shop') closeShop();
     else if (e.code === 'Escape' && state === 'play' && !document.pointerLockElement) setState('pause');
     else if (e.code === 'Escape' && state === 'pause') { setState('play'); lockPointer(); }
@@ -258,6 +260,7 @@ async function boot() {
   let dragging = false;
   canvas.addEventListener('mousedown', (e) => {
     if (state !== 'play') return;
+    if (phone.open) { togglePhone(false); return; }
     if (e.button === 0) keys.HandR = true;
     if (e.button === 2) keys.HandL = true;
     if (!document.pointerLockElement) {
@@ -265,7 +268,7 @@ async function boot() {
     }
     dragging = true;
   });
-  addEventListener('mouseup', (e) => { dragging = false; if (!TOUCH) { if (e.button === 0) keys.HandR = false; if (e.button === 2) keys.HandL = false; } });
+  addEventListener('mouseup', (e) => { dragging = false; if (!TOUCH && !phone.open) { if (e.button === 0) keys.HandR = false; if (e.button === 2) keys.HandL = false; } });
   addEventListener('contextmenu', (e) => { if (state === 'play') e.preventDefault(); });
   addEventListener('mousemove', (e) => {
     if (state !== 'play' && state !== 'dead') return;
@@ -343,6 +346,13 @@ async function boot() {
   audio.volume = settings.vol;
   const btnE = document.getElementById('btnE'), handBtns = [document.getElementById('btnHandL'), document.getElementById('btnHandR')];
   game.touch = TOUCH;
+  const phone = new Phone({ game, trains, weather, audio });
+  function togglePhone(on = !phone.open) {
+    phone.toggle(on);
+    if (on) { if (document.pointerLockElement) document.exitPointerLock(); }
+    else lockPointer();
+  }
+  const clockT = document.getElementById('clockT'), clockD = document.getElementById('clockD');
   const aimV = new THREE.Vector3(), aimP = new THREE.Vector3(), aimRay = { origin: new THREE.Vector3(), dir: new THREE.Vector3() };
   const reticle = document.getElementById('reticle');
   let shoulder = 0;
@@ -355,11 +365,12 @@ async function boot() {
   let hadLock = false;
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement) hadLock = true;
-    else if (hadLock && state === 'play') setState('pause');
+    else if (hadLock && state === 'play' && !phone.open) setState('pause');
   });
 
   function setState(s) {
     state = s;
+    if (s !== 'play' && phone.open) phone.toggle(false);
     if (menu) menu.closePanel();
     if (s === 'menu') menu.selectFirst('mnav');
     if (s === 'pause') menu.selectFirst('pnav');
@@ -453,6 +464,7 @@ async function boot() {
       hands: [!!keys.HandL, !!keys.HandR],
     };
     if (state === 'play') {
+      if (pressed.Tab) togglePhone();
       if (pressed.KeyE) game.interact();
       if (pressed.KeyQ) game.useDrink();
       if (pressed.KeyH) game.useMedkit();
@@ -484,6 +496,11 @@ async function boot() {
     for (const t of trains.trains) t.flags.arrived = false;
     world.update(game.p.x);
     world.setWet(weather.wet);
+    const C = game.clock;
+    weather.setTime(C.dark, C.dusk);
+    world.setNight(C.dark, game.p.x);
+    trains.noCommuter = C.noCommuter;
+    phone.update(rdt);
 
     // анонсы, гудки, пролёты
     for (const t of trains.trains) {
@@ -657,6 +674,8 @@ async function boot() {
 
     }
     if (state === 'play' || state === 'dead') {
+      clockT.textContent = C.time;
+      clockD.textContent = `${C.weekdayShort} · день ${C.day}`;
       const k = stationIndexAt(game.p.x);
       const dS = Math.round(Math.abs(game.p.x - k * STATION_SPACING));
       let trainLabel = '';
@@ -676,7 +695,7 @@ async function boot() {
     grade.uniforms.uTime.value += dt;
     grade.uniforms.uDrops.value += ((state === 'menu' ? 0.4 : 1) * weather.rain - grade.uniforms.uDrops.value) * Math.min(1, rdt * 0.5);
     grade.uniforms.uBlur.value += (clamp((speedKmh - 70) / 180, 0, 1) - grade.uniforms.uBlur.value) * Math.min(1, rdt * 3);
-    CONE_AMT.value = 0.09 + weather.rain * 0.12;
+    CONE_AMT.value = 0.09 + weather.rain * 0.12 + C.dark * 0.12;
     fx.setScale(renderer.domElement.height, camera.fov);
     grade.uniforms.uAb.value = Math.min(1.5, speedKmh / 140) + (game.arcFx > 0 ? 2 : 0);
     grade.uniforms.uHurt.value = ui.hurtV * 0.7;
@@ -698,7 +717,7 @@ async function boot() {
     if ((state === 'menu' || state === 'pause') && (menuTick -= rdt) <= 0) {
       menuTick = 0.5;
       const k = stationIndexAt(game.p.x);
-      menu.refresh(`о.п. ${stationName(k)} · ${weather.label()} · 3 кВ`);
+      menu.refresh(`о.п. ${stationName(k)} · ${weather.label()} · ${game.clock.time}`);
     }
   }
   frame();

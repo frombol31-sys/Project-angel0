@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   STATION_SPACING, PLATFORM_H, PLATFORM_HALF_W, WIRE_Y, GRAVITY, stationIndexAt, stationName, clamp,
 } from './config.js';
+import { GameClock, makeTasks, doneLine } from './clock.js';
 
 export const CATS = [
   { id: 'hands', name: 'Руки' },
@@ -70,14 +71,83 @@ export class Game {
     this.rate = 0;
     this.hand = false; this.hands = [null, null]; this.hangY = 1; this.handTargets = [null, null]; this.regrabT = 0; this.dropHand = false; this.reachMark = null;
     this.combo = 1; this.comboT = 0; this.selfieT = 0; this.selfieCd = 0; this.surfT = 0; this.passS = new Map();
+    this.clock = new GameClock();
+    this.clock.onNewDay = (d) => this.newDay(d);
+    this.log = [];
+    this.today = this.freshDay();
+    this.tasks = null;
+    this.rideEarn = 0; this.rideName = '';
+    this.battery = 100;
+    this.phoneOpen = false;
     this.load();
+    if (!this.tasks || this.tasks.day !== this.clock.day) this.tasks = makeTasks(this.clock.day);
     this.model.equip(this.owned);
+  }
+
+  // --- день, журнал, задания ---
+  freshDay() { return { earned: 0, tricks: 0, roof: 0, speed: 0, ride: {}, stations: [], night: 0, climb: 0 }; }
+  addLog(text, amount) {
+    this.log.unshift({ t: `${this.clock.weekdayShort} ${this.clock.time}`, text, amount: Math.round(amount) });
+    if (this.log.length > 40) this.log.length = 40;
+    if (amount > 0) this.today.earned += 0; // доход за день считается отдельно
+  }
+  earn(amount, text) {
+    this.money += amount;
+    this.today.earned += amount;
+    if (text) this.addLog(text, amount);
+  }
+  flushRide() {
+    if (this.rideEarn >= 1) this.addLog(`Поездка: «${this.rideName}»`, this.rideEarn);
+    this.rideEarn = 0;
+  }
+  newDay(d) {
+    this.flushRide();
+    this.today = this.freshDay();
+    this.tasks = makeTasks(d);
+    this.ui.toast(`День ${d} · ${this.clock.weekday}. Лёха прислал задания — открой телефон (Tab)`, 'warn');
+    if (this.onMessage) this.onMessage();
+    this.save();
+  }
+  taskProgress(task) {
+    const T = this.today;
+    switch (task.id) {
+      case 'earn': return T.earned;
+      case 'tricks': return T.tricks;
+      case 'roof': return T.roof;
+      case 'speed': return T.speed;
+      case 'sapsan': return T.ride.sapsan || 0;
+      case 'lastochka': return T.ride.lastochka || 0;
+      case 'freight': return T.ride.freight || 0;
+      case 'stations': return T.stations.length;
+      case 'night': return T.night;
+      case 'climb': return T.climb;
+      default: return 0;
+    }
+  }
+  checkTasks() {
+    if (!this.tasks) return;
+    for (const task of this.tasks.list) {
+      if (task.done) continue;
+      task.prog = Math.min(task.goal, this.taskProgress(task));
+      if (task.prog >= task.goal) {
+        task.done = true; task.doneLine = doneLine();
+        this.money += task.reward;
+        this.addLog(`Задание: ${task.text}`, task.reward);
+        this.audio.coin();
+        this.ui.toast(`Задание выполнено: ${task.text} · +${task.reward} ₽`, 'money');
+        if (this.onMessage) this.onMessage();
+        this.save();
+      }
+    }
   }
 
   // --- сохранение ---
   save() {
     try {
-      localStorage.setItem('zaceper.save.v1', JSON.stringify({ money: Math.floor(this.money), owned: [...this.owned], drinks: this.drinks, medkits: this.medkits, best: this.best }));
+      localStorage.setItem('zaceper.save.v1', JSON.stringify({
+        money: Math.floor(this.money), owned: [...this.owned], drinks: this.drinks, medkits: this.medkits, best: this.best,
+        clock: this.clock.dump(), today: this.today, tasks: this.tasks, log: this.log, battery: Math.round(this.battery),
+      }));
     } catch (e) { /* нет хранилища */ }
   }
   load() {
@@ -86,10 +156,17 @@ export class Game {
       if (!s) return;
       this.money = s.money || 0; this.owned = new Set(s.owned || []);
       this.drinks = s.drinks ?? 1; this.medkits = s.medkits ?? 0; this.best = s.best || this.best;
+      this.clock.load(s.clock);
+      if (s.today) this.today = Object.assign(this.freshDay(), s.today);
+      if (s.tasks) this.tasks = s.tasks;
+      if (s.log) this.log = s.log;
+      if (s.battery != null) this.battery = s.battery;
     } catch (e) { /* ignore */ }
   }
   reset() {
     this.money = 0; this.owned = new Set(); this.drinks = 1; this.medkits = 0; this.best = { speed: 0, earned: 0 };
+    this.clock = Object.assign(new GameClock(), { onNewDay: (d) => this.newDay(d) });
+    this.today = this.freshDay(); this.tasks = makeTasks(1); this.log = []; this.battery = 100;
     this.model.equip(this.owned); this.save();
   }
 
@@ -111,6 +188,7 @@ export class Game {
     if (it.req && !this.owned.has(it.req)) { this.audio.denied(); this.ui.toast(`Сначала купи: ${ITEMS.find((i) => i.id === it.req).name}`, 'bad'); return false; }
     if (this.money < it.price) { this.audio.denied(); this.ui.toast('Не хватает денег', 'bad'); return false; }
     this.money -= it.price;
+    this.addLog(`Покупка: ${it.name}`, -it.price);
     if (it.id === 'drink') this.drinks++;
     else if (it.id === 'medkit') this.medkits++;
     else this.owned.add(id);
@@ -154,6 +232,8 @@ export class Game {
     this.hp = 0;
     const lost = Math.floor(this.money * 0.3);
     this.money -= lost;
+    this.flushRide();
+    if (lost > 0) this.addLog('Лечение и штраф', -lost);
     this.carrier = null; this.attach = null; this.ridingTrain = null; this.hands = [null, null];
     this.combo = 1; this.comboT = 0;
     this.save();
@@ -171,7 +251,9 @@ export class Game {
 
   trick(name, base) {
     const bonus = Math.round(base * this.combo * this.moneyMul);
-    this.money += bonus;
+    this.earn(bonus, `Трюк: ${name}`);
+    this.today.tricks++;
+    if (name === 'Залез на крышу' && this.attach && this.attach.train.v > 3) this.today.climb = 1;
     this.combo = Math.min(5, this.combo + 0.5);
     this.comboT = 20;
     this.audio.coin();
@@ -407,6 +489,20 @@ export class Game {
     this.hand = !!(input.hands[0] || input.hands[1]);
     this.regrabT = Math.max(0, this.regrabT - dt);
     this.aim = aim; this.ray = ray;
+    this.clock.update(dt);
+    // телефон: садится за ~16 игровых часов, с открытым экраном — втрое быстрее; у ларька заряжается
+    const nearK = this.mode === 'walk' && !this.carrier && this.world.kioskNear(this.p);
+    this.battery = clamp(this.battery + (nearK ? 4 : -(this.phoneOpen ? 0.3 : 0.1)) * dt, 0, 100);
+    this.taskT = (this.taskT || 0) - dt;
+    if (this.taskT <= 0) {
+      this.taskT = 0.5;
+      if (this.mode === 'walk' && this.onGround && !this.carrier && this.world.inPlatformX(this.p.x) && Math.abs(this.p.z) < PLATFORM_HALF_W && this.p.y > PLATFORM_H - 0.2) {
+        const k = stationIndexAt(this.p.x);
+        if (!this.today.stations.includes(k)) this.today.stations.push(k);
+      }
+      if (this.mode === 'walk' && this.onGround && !this.carrier) this.flushRide();
+      this.checkTasks();
+    }
     const W = this.weather;
 
     if (this.mode === 'hang' || this.mode === 'climb') this.updateHang(dt, input);
@@ -430,16 +526,23 @@ export class Game {
       if (v > 10) {
         this.rate = v * 0.06 * t.type.mult * POS_MULT[kind] * this.moneyMul * this.combo;
         this.money += this.rate * dt;
+        this.today.earned += this.rate * dt;
+        this.rideEarn += this.rate * dt; this.rideName = t.type.name;
         this.best.earned = (this.best.earned || 0) + this.rate * dt;
         if (v > this.best.speed) this.best.speed = v;
+        if (v > this.today.speed) this.today.speed = v;
       }
+      const dd = t.v * dt;
+      if (kind === 'roof') this.today.roof += dd;
+      this.today.ride[t.typeKey] = (this.today.ride[t.typeKey] || 0) + dd;
+      if (this.clock.dark > 0.7) this.today.night += dd;
       // звук стыков
       this.clackDist += t.v * dt;
       if (this.clackDist > 25) { this.clackDist -= 25; this.audio.clack(t.v, 0.45); }
       if (t.flags.arrived) {
         if (this.rideDist > 400) {
           const bonus = Math.round((50 + this.rideDist * 0.04) * t.type.mult * POS_MULT[kind] * this.moneyMul);
-          this.money += bonus;
+          this.earn(bonus, `Доехал до «${stationName(stationIndexAt(t.x))}»`);
           this.audio.coin();
           this.ui.toast(`Доехал до «${stationName(stationIndexAt(t.x))}» ${POS_NAME[kind]}: +${bonus} ₽`, 'money');
           this.rideDist = 0;
@@ -523,7 +626,7 @@ export class Game {
     const one = this.holdCount === 1;
     let drain;
     if (train.v < 1) drain = one ? 3 : -6;
-    else drain = 0.8 * (1 + v / 80) * train.type.grip * GRIP_MULT[ap.kind] * this.gripMul * this.rainGrip * (this.selfieT > 0 ? 2.5 : 1) * (one ? 2 : 1);
+    else drain = 0.8 * (1 + v / 80) * train.type.grip * GRIP_MULT[ap.kind] * this.gripMul * this.rainGrip * (this.selfieT > 0 ? 2.5 : 1) * (one || this.phoneOpen ? 2 : 1);
     this.grip = clamp(this.grip - drain * dt, 0, 100);
     if (this.grip <= 0) {
       this.ui.toast('Руки соскользнули!', 'bad');
@@ -531,6 +634,7 @@ export class Game {
       return;
     }
     if (this.grip < 25) this.warning = 'Хват на исходе! Q — энергетик, Пробел — спрыгнуть';
+    else if (this.phoneOpen && train.v > 3) this.warning = 'Телефон в руке — держишься одной! Хват тает вдвое быстрее';
     else if (one && train.v > 3) this.warning = this.touch ? 'Держишься одной рукой! Хватайся второй' : 'Держишься одной рукой! Хватайся второй';
     // платформа
     if (ap.side !== 0 && Math.abs(tmp.z) < PLATFORM_HALF_W + 0.35) {

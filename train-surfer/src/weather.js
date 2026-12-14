@@ -132,18 +132,28 @@ export class Weather {
     return 'Пасмурно';
   }
 
+  // время суток: dark 0 — день, 1 — ночь; dusk — тёплый оттенок на рассвете и закате
+  setTime(dark, dusk) { this.dark = dark; this.dusk = dusk; }
+
   applyLook(forceEnv = false) {
-    const r = this.rain;
+    const r = this.rain, n = this.dark || 0, du = (this.dusk || 0) * (1 - r * 0.6);
     const top = new THREE.Color(0x76808a).lerp(new THREE.Color(0x3f464e), r);
     const hor = new THREE.Color(0xb0b5b8).lerp(new THREE.Color(0x7f878c), r);
+    // закат за облаками — едва тёплый горизонт
+    hor.lerp(new THREE.Color(0xc08f6e), du * 0.45); top.lerp(new THREE.Color(0x5d5a66), du * 0.3);
+    // ночь: тёмно-синее небо, снизу рыжее зарево города
+    top.lerp(new THREE.Color(0x070a10), n);
+    hor.lerp(new THREE.Color(0x2a2522), n * 0.96);
     this.skyUniforms.uTop.value.copy(top);
     this.skyUniforms.uHor.value.copy(hor);
     this.skyUniforms.uRain.value = r;
     this.scene.fog.color.copy(hor).multiplyScalar(0.97);
     this.scene.fog.density = lerp(0.0021, 0.0052, r);
-    this.hemi.intensity = lerp(1.35, 0.95, r) + this.flash * 3;
-    this.sun.intensity = lerp(1.25, 0.45, r) + this.flash * 2;
-    this.renderer.toneMappingExposure = lerp(1.0, 0.92, r);
+    this.hemi.intensity = lerp(lerp(1.35, 0.95, r), 0.16, n) + this.flash * 3;
+    this.hemi.color.setHex(0xc4ccd4).lerp(new THREE.Color(0x8fa2c8), n);
+    this.sun.intensity = lerp(1.25, 0.45, r) * (1 - n * 0.97) + this.flash * 2;
+    this.sun.color.setHex(0xffffff).lerp(new THREE.Color(0xffc49a), du * 0.6);
+    this.renderer.toneMappingExposure = lerp(1.0, 0.92, r) * lerp(1, 1.12, n);
     if (forceEnv) this.updateEnv();
   }
 
@@ -209,6 +219,6 @@ export class Weather {
 
     this.applyLook(false);
     this.envTimer -= dt;
-    if (this.envTimer <= 0) { this.envTimer = 6; this.updateEnv(); }
+    if (this.envTimer <= 0) { this.envTimer = 4; this.updateEnv(); }
   }
 }

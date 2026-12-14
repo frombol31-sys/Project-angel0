@@ -600,7 +600,8 @@ export class TrainManager {
   }
 
   pickType() {
-    const keys = Object.keys(TYPES);
+    // ночью пригородные электрички и «Ласточки» не ходят
+    const keys = Object.keys(TYPES).filter((k) => !this.noCommuter || (k !== 'elektrichka' && k !== 'lastochka'));
     let tot = 0; for (const k of keys) tot += TYPES[k].weight;
     let r = Math.random() * tot;
     for (const k of keys) { r -= TYPES[k].weight; if (r <= 0) return k; }
