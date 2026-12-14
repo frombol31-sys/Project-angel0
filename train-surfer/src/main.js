@@ -331,9 +331,10 @@ async function boot() {
   touchLayer.addEventListener('touchend', endTouch);
   touchLayer.addEventListener('touchcancel', endTouch);
   // кнопки: data-key — разовое нажатие, data-hold — удержание
+  let lastTouch = -1e9;
   for (const b of document.querySelectorAll('#touch button')) {
     b.addEventListener('touchstart', (e) => {
-      e.preventDefault(); e.stopPropagation(); audio.init();
+      e.preventDefault(); e.stopPropagation(); audio.init(); lastTouch = performance.now();
       if (b.dataset.key === 'Pause') { setState('pause'); return; }
       if (b.dataset.press) { keys[b.dataset.press] = true; b.classList.add('active'); return; }
       if (b.dataset.hold) { keys[b.dataset.hold] = !keys[b.dataset.hold]; b.classList.toggle('active', keys[b.dataset.hold]); return; }
@@ -341,6 +342,7 @@ async function boot() {
     }, { passive: false });
     b.addEventListener('touchend', (e) => { e.preventDefault(); if (b.dataset.press) keys[b.dataset.press] = false; if (!b.dataset.hold) b.classList.remove('active'); });
     b.addEventListener('click', () => {
+      if (performance.now() - lastTouch < 800) return; // после касания браузер шлёт ещё и click — не нажимаем дважды
       if (b.dataset.key === 'Pause') setState('pause');
       else if (b.dataset.press) { /* только удержание пальцем */ }
       else if (b.dataset.hold) { keys[b.dataset.hold] = !keys[b.dataset.hold]; b.classList.toggle('active', keys[b.dataset.hold]); }
@@ -361,7 +363,7 @@ async function boot() {
   game.touch = TOUCH;
   const phone = new Phone({ game, trains, weather, audio });
   const story = new Story({ game, ui, audio });
-  const phoneModel = new PhoneModel(); scene.add(phoneModel.group);
+  const phoneModel = new PhoneModel(); scene.add(phoneModel.group, phoneModel.glow);
   phone.story = story;
   phone.onClose = () => togglePhone(false);
   window.__z.story = story;
@@ -768,7 +770,7 @@ async function boot() {
     if (usePost) composer.render(dt); else renderer.render(scene, camera);
     // в игре тоже следим: если кадр стал чёрным несколько раз подряд — выключаем эффекты
     if ((state === 'play' || state === 'pause') && usePost && (playCheck -= rdt) <= 0) {
-      playCheck = 1.5;
+      playCheck = 6; // редко: чтение пикселей тормозит видеочип
       if (looksBlack()) { if (++playBlack >= 3) { usePost = false; playBlack = 0; ui.toast('Экран темнел — эффекты постобработки выключены'); } } else playBlack = 0;
     }
     // через ~1.5 с в меню убеждаемся, что картинка не чёрная

@@ -224,6 +224,9 @@ export class World {
       if (Math.abs(i - k) > 1) { this.root.remove(st.group); disposeGroup(st.group); this.stations.delete(i); }
     }
     for (let i = k - 1; i <= k + 1; i++) if (!this.stations.has(i)) { const st = this.buildStation(i); this.root.add(st.group); this.stations.set(i, st); }
+    // свет у ларьков — постоянный набор ламп, переставляем к ближайшим станциям (число источников не меняется)
+    if (!this.kioskLights) this.kioskLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffc070, 6, 9, 2); this.scene.add(l); return l; });
+    this.kioskLights.forEach((l, j) => l.position.set((k - 1 + j) * STATION_SPACING - 24, PLATFORM_H + 2.3, 0));
   }
 
   buildChunk(c) {
@@ -468,9 +471,6 @@ export class World {
     kiosk.position.set(-24, PLATFORM_H, 0);
     g.add(kiosk);
     boxes.push(box(X - 24, 0, 2.5, PLATFORM_H + 2.7, 1.05));
-    const kl = new THREE.PointLight(0xffc070, 6, 9, 2);
-    kl.position.set(-24, PLATFORM_H + 2.3, 0);
-    g.add(kl);
 
     if (kind === 'big') { this.buildTerminal(g, own, boxes, X, name); return { group: g, boxes, kind }; }
     if (kind === 'small') {

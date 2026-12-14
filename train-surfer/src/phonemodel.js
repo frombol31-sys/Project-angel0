@@ -38,7 +38,9 @@ export class PhoneModel {
     lens.position.set(-W * 0.33, H * 0.44, -D / 2 - 0.0006); lens.rotation.y = Math.PI; this.group.add(lens);
     // свет экрана на лицо в темноте
     this.glow = new THREE.PointLight(0x9fc4ff, 0, 0.9, 2);
-    this.glow.position.set(0, 0, 0.12); this.group.add(this.glow);
+    // свет держим в сцене всегда (меняем только яркость): иначе при каждом открытии телефона
+    // пересобираются все шейдеры — на телефонах это зависание на несколько секунд
+    this.glowPos = new THREE.Vector3(0, 0, 0.12);
     this.group.visible = false;
     this.lastMin = -1;
     this.k = 0;
@@ -68,7 +70,7 @@ export class PhoneModel {
     this.k = show ? Math.min(1, this.k + dt * 4) : Math.max(0, this.k - dt * 6);
     this.group.visible = this.k > 0.02;
     model.phoneArm = show ? free : -1;
-    if (!this.group.visible) return;
+    if (!this.group.visible) { this.glow.intensity = 0; return; }
     const m = clock.day * 1440 + Math.floor(clock.min);
     if (m !== this.lastMin || unread !== this.lastUnread) { this.lastMin = m; this.lastUnread = unread; this.draw(clock, unread); }
     const arm = model.arms[free < 0 ? 0 : free];
@@ -79,6 +81,8 @@ export class PhoneModel {
     this.group.lookAt(eye);
     this.group.rotateX(-0.15);
     this.group.scale.setScalar(0.4 + 0.6 * this.k);
-    this.glow.intensity = 0.25 + dark * 0.9;
+    this.group.updateMatrixWorld(true);
+    this.glow.position.copy(this.glowPos).applyMatrix4(this.group.matrixWorld);
+    this.glow.intensity = (0.25 + dark * 0.9) * this.k;
   }
 }

@@ -207,7 +207,7 @@ export class Loader {
       <div class="ld-tip"><b>Совет</b><span></span></div>
       <div class="ld-logo"><svg viewBox="0 0 100 88"><path d="M50 4 96 84H4Z" fill="#ffd400" stroke="#111" stroke-width="6" stroke-linejoin="round"/><path d="M55 24 36 54h13l-6 22 21-32H50l7-20Z" fill="#111"/></svg><span>ЗАЦЕПЕР</span></div>
       <div class="ld-bar"><i></i></div>
-      <div class="ld-st">Загрузка…</div>
+      <div class="ld-st">Загрузка… · коснись, чтобы пропустить</div>
       <div class="ld-any hidden">Нажми любую клавишу</div>`;
     this.cv = root.querySelector('canvas');
     this.g = this.cv.getContext('2d');
@@ -220,6 +220,7 @@ export class Loader {
     this.caps = ['Линия 3 кВ', 'Последний на Сортировочную', 'Двести метров до моста', 'Город спит'];
     this.makers = [artRoof, artLights, artHand, artCity];
     this.t0 = performance.now();
+    this.listenSkip();
     this.slide = 0; this.slideT = 0;
     this.tipI = (Math.random() * TIPS.length) | 0;
     this.nextTip();
@@ -232,7 +233,7 @@ export class Loader {
   resize() { const d = Math.min(devicePixelRatio || 1, 1.5); this.cv.width = innerWidth * d; this.cv.height = innerHeight * d; }
   nextTip() { this.tip.textContent = TIPS[this.tipI++ % TIPS.length]; }
   more() { if (this.arts.length < this.makers.length) this.arts.push(this.makers[this.arts.length]()); }
-  set(text, pct) { this.st.textContent = text; if (pct != null) this.bar.style.width = pct + '%'; this.more(); }
+  set(text, pct) { this.st.textContent = text + (this.skip ? ' · сейчас начнём' : ''); if (pct != null) this.bar.style.width = pct + '%'; this.more(); }
   draw(art, t, alpha, dir) {
     const g = this.g, cw = this.cv.width, ch = this.cv.height;
     const s = Math.max(cw / W, ch / H) * (1.08 + t * 0.1);
@@ -254,14 +255,25 @@ export class Loader {
     this.raf = requestAnimationFrame(this.loop);
   }
   // ждать нажатия (не раньше, чем через minMs после старта)
+  // пропуск: нажатие или касание в любой момент — пока грузится, запоминаем и сразу идём в меню, когда готово
+  listenSkip() {
+    this.onSkip = (e) => {
+      if (e.type === 'keydown' && (e.repeat || e.code === 'Tab')) return;
+      if (e.cancelable) e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.type !== 'keydown') { const eat = (c) => { c.stopImmediatePropagation(); c.preventDefault(); }; addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => removeEventListener('click', eat, true), 700); }
+      this.skip = true;
+      if (this.ready) this.ready(); else this.st.textContent = 'Загрузка… сейчас начнём';
+    };
+    for (const t of ['keydown', 'pointerdown', 'touchstart']) addEventListener(t, this.onSkip, { capture: true, passive: false });
+  }
+  stopSkip() { for (const t of ['keydown', 'pointerdown', 'touchstart']) removeEventListener(t, this.onSkip, { capture: true }); }
   waitKey(minMs = 2500) {
     return new Promise((res) => {
-      const go = () => {
-        this.st.textContent = ''; this.any.classList.remove('hidden');
-        const h = (e) => { if (e.type === 'keydown' && (e.repeat || e.code === 'Tab')) return; e.preventDefault?.(); e.stopImmediatePropagation(); if (e.type === 'pointerdown') { const eat = (c) => { c.stopImmediatePropagation(); c.preventDefault(); }; addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => removeEventListener('click', eat, true), 600); } removeEventListener('keydown', h, true); removeEventListener('pointerdown', h, true); res(); };
-        addEventListener('keydown', h, true); addEventListener('pointerdown', h, true);
-      };
-      setTimeout(go, Math.max(0, minMs - (performance.now() - this.t0)));
+      const done = () => { this.ready = null; this.stopSkip(); res(); };
+      if (this.skip) { done(); return; }
+      this.ready = done;
+      setTimeout(() => { if (!this.ready) return; this.st.textContent = ''; this.any.classList.remove('hidden'); }, Math.max(0, minMs - (performance.now() - this.t0)));
     });
   }
   hide() {

@@ -81,6 +81,9 @@ export class Story {
     this.prog = 0;
     this.needsAttention = false;
     this.load();
+    // тап по субтитрам — следующая реплика
+    const sub = $('subs');
+    if (sub) sub.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.subT = Math.min(this.subT, 0.01); });
   }
 
   get cur() { return this.missions[this.idx]; }
