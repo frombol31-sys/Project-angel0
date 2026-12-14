@@ -242,6 +242,7 @@ async function boot() {
   let yaw = Math.PI * 0.5 + 0.4, pitch = -0.18, firstPerson = false;
   let state = 'menu';
   window.__z.cam = (y, pt) => { yaw = y; pitch = pt; };
+  window.__camPos = () => camera.position.clone();
   const canvas = renderer.domElement;
   addEventListener('keydown', (e) => {
     if (e.code === 'Tab') e.preventDefault();
@@ -341,7 +342,7 @@ async function boot() {
   audio.volume = settings.vol;
   const btnE = document.getElementById('btnE'), btnF = document.getElementById('btnF'), btnHand = document.getElementById('btnHand');
   game.touch = TOUCH;
-  const aimV = new THREE.Vector3(), aimP = new THREE.Vector3();
+  const aimV = new THREE.Vector3(), aimP = new THREE.Vector3(), aimRay = { origin: new THREE.Vector3(), dir: new THREE.Vector3() };
   const reticle = document.getElementById('reticle');
   let shoulder = 0;
   // метка поручня, до которого тянется рука
@@ -464,12 +465,15 @@ async function boot() {
       trains.update(dt, game.p.x, carrier);
       if (state === 'play') {
         aimV.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+        aimRay.origin.copy(camera.position); aimRay.dir.copy(aimV);
         if (!firstPerson) {
-          // рука идёт в точку под прицелом (камера за плечом)
-          aimP.copy(camera.position).addScaledVector(aimV, camDist + 1.0);
-          aimV.set(aimP.x - game.p.x, aimP.y - game.p.y - (game.crouch ? 0.95 : 1.42), aimP.z - game.p.z).normalize();
+          // рука идёт в точку под прицелом на глубине плеча (камера за плечом)
+          const shY = game.crouch ? 0.95 : 1.42;
+          const tD = (game.p.x - camera.position.x) * aimV.x + (game.p.y + shY - camera.position.y) * aimV.y + (game.p.z - camera.position.z) * aimV.z;
+          aimP.copy(camera.position).addScaledVector(aimV, Math.max(1, tD + 0.7));
+          aimV.set(aimP.x - game.p.x, aimP.y - game.p.y - shY, aimP.z - game.p.z).normalize();
         }
-        game.update(dt, input, yaw, aimV);
+        game.update(dt, input, yaw, aimV, aimRay);
         if (game.dropHand) {
           game.dropHand = false;
           if (TOUCH) { keys.Hand = false; btnHand.classList.remove('active'); }

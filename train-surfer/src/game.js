@@ -261,7 +261,21 @@ export class Game {
           const di = segDist(q, ga, gb, cp);
           if (di < d) { d = di; }
         }
-        if (d < bd) { bd = d; segDist(hp, ga, gb, cp); best = { train: t, pt, d, mark: cp.clone() }; }
+        let mark = null;
+        // прицел наведён на поручень, и он в пределах руки — тоже хватаем
+        if (this.ray && this.hand) {
+          const o = this.ray.origin, r = this.ray.dir;
+          for (let i = 0; i <= 8; i++) {
+            q.copy(ga).lerp(gb, i / 8);
+            const tt = (q.x - o.x) * r.x + (q.y - o.y) * r.y + (q.z - o.z) * r.z;
+            if (tt < 0) continue;
+            const off = Math.hypot(o.x + r.x * tt - q.x, o.y + r.y * tt - q.y, o.z + r.z * tt - q.z);
+            const far = q.distanceTo(sh) - this.reach - 0.1;
+            const dr = Math.max(off, far);
+            if (dr < d) { d = dr; mark = q.clone(); }
+          }
+        }
+        if (d < bd) { bd = d; if (!mark) { segDist(hp, ga, gb, cp); mark = cp.clone(); } best = { train: t, pt, d, mark }; }
       }
     }
     this.reachMark = best && bd < 4 ? best : null;
@@ -359,12 +373,12 @@ export class Game {
     return null;
   }
 
-  update(dt, input, camYaw, aim) {
+  update(dt, input, camYaw, aim, ray) {
     this.prompt = ''; this.warning = ''; this.rate = 0;
     if (this.mode === 'dead') { this.reachMark = null; return; }
     this.hand = !!input.hand;
     this.regrabT = Math.max(0, this.regrabT - dt);
-    this.aim = aim;
+    this.aim = aim; this.ray = ray;
     const W = this.weather;
 
     if (this.mode === 'hang' || this.mode === 'climb') this.updateHang(dt, input);
