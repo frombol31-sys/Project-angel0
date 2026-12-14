@@ -170,6 +170,16 @@ async function boot() {
   const composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(DPR);
   composer.addPass(new RenderPass(scene, camera));
+  // защита от «битых» пикселей: на некоторых видеочипах (iPhone) яркий блик даёт бесконечность или NaN,
+  // свечение размазывает её на весь кадр — и экран чернеет. Обрезаем такие пиксели до свечения.
+  composer.addPass(new ShaderPass({
+    uniforms: { tDiffuse: { value: null } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `
+      uniform sampler2D tDiffuse; varying vec2 vUv;
+      float fix1(float v){ return v < 24.0 ? max(v, 0.0) : (v >= 24.0 ? 24.0 : 0.0); }
+      void main(){ vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(fix1(c.r), fix1(c.g), fix1(c.b), 1.0); }`,
+  }));
   const bloom = new UnrealBloomPass(new THREE.Vector2(W0(), H0()), 0.5, 0.55, 1.0);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
@@ -448,7 +458,7 @@ async function boot() {
     renderer.setSize(w, h); composer.setSize(w, h);
   }
   // проверка «чёрного экрана»: читаем пиксели после отрисовки
-  let checkFrames = 0, blackChecks = 0;
+  let checkFrames = 0, blackChecks = 0, playCheck = 3, playBlack = 0;
   function looksBlack() {
     const gl = renderer.getContext();
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4);
@@ -465,6 +475,7 @@ async function boot() {
   const camPrev = new THREE.Vector3();
   const camVel = new THREE.Vector3();
   const wv = new THREE.Vector3();
+  const camRay = new THREE.Raycaster(), camDir = new THREE.Vector3(), camCols = []; let camColT = 0;
   let camDist = 4.2, menuT = 0, shake = 0;
   const ped = {};
 
@@ -607,6 +618,7 @@ async function boot() {
     const target = new THREE.Vector3(game.p.x, game.p.y + crouchH, game.p.z);
     game.worldVel(wv);
     const speedKmh = game.mode === 'dead' ? 0 : wv.length() * 3.6;
+    if (!Number.isFinite(yaw) || !Number.isFinite(pitch)) { yaw = 0; pitch = -0.18; }
     const fwd = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
     if (death && ragdoll.active) {
       const ch = ragdoll.center(new THREE.Vector3());
@@ -639,7 +651,18 @@ async function boot() {
       // камера за правым плечом, чтобы персонаж не закрывал поручень
       shoulder += ((game.mode === 'walk' ? 0.6 : 0.2) - shoulder) * Math.min(1, rdt * 4);
       target.x += Math.cos(yaw) * shoulder; target.z -= Math.sin(yaw) * shoulder;
-      camera.position.copy(target).addScaledVector(fwd, -camDist);
+      // камера не проходит сквозь навес, здания и вагоны — иначе вместо картинки видна их крыша или темнота
+      let dist = camDist;
+      if ((camColT -= rdt) <= 0) {
+        camColT = 0.5; camCols.length = 0;
+        for (const st of world.stations.values()) camCols.push(st.group);
+        for (const t of trains.trains) if (Math.abs(t.x - game.p.x) < t.length + 40 && Math.abs(t.z - game.p.z) < 30) camCols.push(t.group);
+      }
+      camRay.set(target, camDir.copy(fwd).negate()); camRay.camera = camera;
+      camRay.far = camDist + 0.3;
+      const hit = camRay.intersectObjects(camCols, true).find((h) => h.object.isMesh && h.object.visible && !(h.object.material && h.object.material.transparent));
+      if (hit) dist = Math.max(0.45, hit.distance - 0.3);
+      camera.position.copy(target).addScaledVector(fwd, -dist);
       const gh = world.heightAt(camera.position.x, camera.position.z) + 0.25;
       if (camera.position.y < gh) camera.position.y = gh;
       camera.lookAt(target);
@@ -743,6 +766,11 @@ async function boot() {
     grade.uniforms.uDead.value += ((state === 'dead' ? 1 : death ? 0.45 : 0) - grade.uniforms.uDead.value) * Math.min(1, rdt * 2);
     if (shaderFail && usePost) { usePost = false; shaderFail = false; console.warn('Постобработка отключена из-за ошибки шейдера'); }
     if (usePost) composer.render(dt); else renderer.render(scene, camera);
+    // в игре тоже следим: если кадр стал чёрным несколько раз подряд — выключаем эффекты
+    if ((state === 'play' || state === 'pause') && usePost && (playCheck -= rdt) <= 0) {
+      playCheck = 1.5;
+      if (looksBlack()) { if (++playBlack >= 3) { usePost = false; playBlack = 0; ui.toast('Экран темнел — эффекты постобработки выключены'); } } else playBlack = 0;
+    }
     // через ~1.5 с в меню убеждаемся, что картинка не чёрная
     if (state === 'menu' && blackChecks < 2 && ++checkFrames === 45) {
       checkFrames = 0;
