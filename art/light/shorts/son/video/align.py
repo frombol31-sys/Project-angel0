@@ -1,8 +1,8 @@
 """Тайминг: начала фраз выставлены вручную по паузам озвучки (STARTS), слова распределяются по отрезкам речи
 внутри фразы (тонкий silencedetect) → timeline.json. Для нового mp3 — переснять STARTS по выводу silencedetect."""
 import json, subprocess, re, sys
-F = 'voice/voice.mp3'
-STARTS = [0.0, 3.40, 5.80, 9.40, 12.30, 15.30, 18.75, 22.70, 25.90, 32.95, 34.65, 37.60, 40.95, 44.20, 50.90]
+F = 'voice/voice_cut.mp3'
+STARTS = [0.0, 3.40, 5.80, 9.40, 12.30, 15.30, 18.75, 22.70, 25.90, 32.95, 34.65, 37.60, 40.95, 44.20]
 out = subprocess.run(['ffmpeg', '-i', F, '-af', 'silencedetect=noise=-32dB:d=0.1', '-f', 'null', '-'], capture_output=True, text=True).stderr
 ss = [float(x) for x in re.findall(r'silence_start: ([\d.]+)', out)]
 se = [float(x) for x in re.findall(r'silence_end: ([\d.]+)', out)]
@@ -31,4 +31,4 @@ OVR = {}
 for b in beats:
     if b['key'] in OVR: b['words'] = [[w[0], *OVR[b['key']][i]] for i, w in enumerate(b['words'])]
 for b in beats: print(f"{b['start']:7.2f} {b['dur']:5.2f} {b['key']:9s} {b['text'][:50]}")
-json.dump(dict(total=round(dur + 0.4, 3), beats=beats), open('timeline.json', 'w'), ensure_ascii=False)
+json.dump(dict(total=round(dur, 3), beats=beats), open('timeline.json', 'w'), ensure_ascii=False)

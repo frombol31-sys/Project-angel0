@@ -30,14 +30,14 @@ def lull(sec):  # музыкальная шкатулка
 def put_sect(a, b, x, g): L = int((b - a) * SR); put(fade(x[:L], .2, .4), a, g)
 put_sect(0, st('problem'), pluck(st('problem') + 1, 112, C, 1), .13)
 put_sect(st('problem'), st('woke'), lull(st('woke') - st('problem') + 1), .10)
-put_sect(st('woke'), total, pluck(total - st('woke') + 1, 112, C, 2), .12)
+L = int((total - st('woke')) * SR); put(fade(pluck(total - st('woke') + 1, 112, C, 2)[:L], .2, .05), st('woke'), .12)
 put(lull(du('pe')), st('pe'), .10)
 for b in tl['beats'][1:]: put(sfx.whoosh(.5), b['start'] - .18, .05)
 def ding(f=1318):
     t = t_(.6); return (np.sin(2 * np.pi * f * t) + .5 * np.sin(2 * np.pi * f * 1.5 * t)) * np.exp(-t / .15)
 def stamp():
     x = lp(sfx.boom(.8), 300); c = .4 * bp(sfx.white(.15), 800, 3000) * np.exp(-t_(.15) / .03); x[:len(c)] += c[:len(x)]; return x
-put(stamp(), B['law']['words'][5][1], .5); put(stamp(), B['quote']['words'][6][1], .5)
+put(stamp(), B['law']['words'][5][1], .5)
 put(sfx.murmur(du('joke'), 12), st('joke'), .10)
 for i in range(6): put(sfx.whoosh(.4), st('pillows') + .3 + i * .35, .08)
 put(lp(sfx.white(du('math') * .8), 1500) * .5, st('math') + .2, .05)
@@ -48,8 +48,7 @@ put(ding(1568), B['grades']['words'][-1][1], .2)
 put(ding(), st('science') + 2.2, .15); put(sfx.riser(1.5), st('science') + 2.0, .06)
 put(sfx.glitch(.5), st('problem'), .2); put(sfx.ticks(du('problem') + du('slept'), .25), st('problem'), .2)
 put(sfx.alarm(1.2), st('woke') + .1, .12)
-put(sfx.boom(1.0), st('q'), .2)
-v = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'voice/voice.mp3', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True).stdout
+v = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'voice/voice_cut.mp3', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True).stdout
 voice = np.frombuffer(v, np.int16).astype(np.float64) / 32768
 env = np.convolve(np.abs(voice), np.ones(SR // 10) / (SR // 10), 'same'); duck = 1 - .5 * np.clip(env / .05, 0, 1)
 mix[:len(duck)] *= duck; mix[:len(voice)] += voice
