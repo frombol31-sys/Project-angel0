@@ -617,7 +617,9 @@ export class Game {
     train.attachWorld(ap, tmp);
     let top = 0;
     for (const h of this.hands) if (h) top = Math.max(top, h.y);
-    const want = ap.side === 0 ? 1.12 : clamp(top - 1.72, 1.0, c.roofY - 1.95);
+    let want = ap.side === 0 ? 1.12 : clamp(top - 1.72, 1.0, c.roofY - 1.95);
+    // у платформы поджимаем ноги выше её края — висеть так безопасно
+    if (ap.side !== 0 && Math.abs(tmp.z) < PLATFORM_HALF_W + 0.35 && this.world.inPlatformX(tmp.x)) want = Math.max(want, Math.min(c.roofY - 1.95, PLATFORM_H + 0.15));
     this.hangY += clamp(want - this.hangY, -2.2 * dt, 2.2 * dt);
     this.p.set(tmp.x, this.hangY, tmp.z);
     this.yaw = ap.side === 0 ? (train.dir > 0 ? -Math.PI / 2 : Math.PI / 2) : (ap.side > 0 ? Math.PI : 0);
@@ -636,19 +638,6 @@ export class Game {
     if (this.grip < 25) this.warning = 'Хват на исходе! Q — энергетик, Пробел — спрыгнуть';
     else if (this.phoneOpen && train.v > 3) this.warning = 'Телефон в руке — держишься одной! Хват тает вдвое быстрее';
     else if (one && train.v > 3) this.warning = this.touch ? 'Держишься одной рукой! Хватайся второй' : 'Держишься одной рукой! Хватайся второй';
-    // платформа
-    if (ap.side !== 0 && Math.abs(tmp.z) < PLATFORM_HALF_W + 0.35) {
-      const inPl = this.world.inPlatformX(tmp.x);
-      if (inPl && train.v > 1.4 && this.p.y < PLATFORM_H + 1.2) {
-        if (v > 15) { this.die({ cause: 'platform', speed: v, obj: train }); return; }
-        this.damage(30 * dt, { cause: 'platform', speed: v });
-        this.warning = 'Тебя трёт о платформу! Лезь выше по поручню или прыгай!';
-      } else if (!inPl) {
-        const k = stationIndexAt(tmp.x);
-        const d = Math.abs(tmp.x - k * STATION_SPACING) - 170;
-        if (d < 300 && (k * STATION_SPACING - tmp.x) * train.dir > 0 && train.v > 4) this.warning = 'Впереди платформа — лезь выше или на крышу!';
-      }
-    }
     const roofOk = ap.side !== 0;
     this.prompt = one
       ? (this.touch ? 'Вторая рука — «Л»/«П» · Отпустишь обе — сорвёшься' : 'Хватайся второй рукой · отпустишь обе — сорвёшься')

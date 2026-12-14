@@ -319,6 +319,26 @@ body.touch .ld-tip{bottom:50px;font-size:13px}
 body.touch #subs{bottom:150px;font-size:15px}
 body.touch #objective{top:max(8px,env(safe-area-inset-top));font-size:13px;padding:5px 12px}
 body.touch #tr #weather,body.touch #tr #station{display:none}
+@media (max-height:440px){
+body.touch #tl{zoom:.66;top:6px;left:6px}
+body.touch #tr{zoom:.6;top:6px;right:6px;padding:6px 10px}
+body.touch #ttop{margin-top:0;top:max(6px,env(safe-area-inset-top));right:auto;left:50%;transform:translateX(-50%);gap:5px}
+body.touch #ttop button{min-height:30px;padding:3px 8px;font-size:11px;border-radius:8px}
+body.touch #objective{top:44px;font-size:12px;padding:4px 10px;border-bottom-width:2px}
+body.touch #toasts{top:112px;zoom:.72}
+body.touch #bl{zoom:.62;top:auto;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 190px);right:8px}
+body.touch #tbtns{grid-template-columns:repeat(3,50px);gap:7px;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom))}
+body.touch #tbtns button{width:50px;height:50px;font-size:10px}
+body.touch #tbtns button.big{font-size:12px}
+body.touch #prompt{zoom:.78;bottom:8px;max-width:44vw}
+body.touch #warning{zoom:.7}
+body.touch #subs{bottom:58px;font-size:13px;max-width:48vw}
+body.touch #trick{zoom:.6}
+body.touch #wire{top:auto;bottom:130px;right:auto;left:50%;transform:translateX(-50%);zoom:.75}
+body.touch #stickBase{width:96px;height:96px;margin:-48px 0 0 -48px;left:80px;top:calc(100% - 92px)}
+.mb{font-size:clamp(22px,4vw,64px)}
+body.touch .mb.start{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:42vh;text-align:center;white-space:nowrap}
+}
 </style>
 </head>
 <body>
