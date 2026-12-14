@@ -27,14 +27,22 @@ C = [[261.6, 329.6, 392], [196, 246.9, 293.7], [220, 261.6, 329.6], [174.6, 220,
 def sect(a, b, x, g):
     L = int((b - a) * SR); y = fade(x[:L], .4, .6); put(y, a, g)
 st = lambda k: B[k]['start']
-sect(0, st('because'), pluck_loop(st('because'), 104, Am, 1), .12)
-sect(st('because'), st('law'), sfx.music(st('law') - st('because') + 1), .20)
-sect(st('law'), st('tolya'), sfx.drone(st('tolya') - st('law') + 1), .10)
-sect(st('tolya'), st('cart'), pluck_loop(st('cart') - st('tolya') + 1, 112, Am, 2), .12)
-sect(st('cart'), st('tum'), pluck_loop(st('tum') - st('cart') + 1, 150, Am, 3, 1.5), .13)
-sect(st('tum'), st('hungry'), sfx.music(st('hungry') - st('tum') + 1) + .4 * sfx.drone(st('hungry') - st('tum') + 1), .20)
-sect(st('hungry'), st('guess'), pluck_loop(st('guess') - st('hungry') + 1, 92, C, 4), .13)
-sect(st('guess'), total, pluck_loop(total - st('guess') + 1, 112, Am, 5), .12)
+import os
+if os.path.exists('music/track.mp3'):  # музыка автора: петля с кроссфейдом 2 с, под длину ролика
+    m = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'music/track.mp3', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True).stdout
+    m = np.frombuffer(m, np.int16).astype(np.float64) / 32768; xf = 2 * SR; track = m.copy()
+    while len(track) < N:
+        r = np.linspace(0, 1, xf); track[-xf:] = track[-xf:] * (1 - r) + m[:xf] * r; track = np.concatenate([track, m[xf:]])
+    track = fade(track[:int(total * SR)], .3, 3.0); put(track / np.abs(track).max(), 0, .32)
+else:
+    sect(0, st('because'), pluck_loop(st('because'), 104, Am, 1), .12)
+    sect(st('because'), st('law'), sfx.music(st('law') - st('because') + 1), .20)
+    sect(st('law'), st('tolya'), sfx.drone(st('tolya') - st('law') + 1), .10)
+    sect(st('tolya'), st('cart'), pluck_loop(st('cart') - st('tolya') + 1, 112, Am, 2), .12)
+    sect(st('cart'), st('tum'), pluck_loop(st('tum') - st('cart') + 1, 150, Am, 3, 1.5), .13)
+    sect(st('tum'), st('hungry'), sfx.music(st('hungry') - st('tum') + 1) + .4 * sfx.drone(st('hungry') - st('tum') + 1), .20)
+    sect(st('hungry'), st('guess'), pluck_loop(st('guess') - st('hungry') + 1, 92, C, 4), .13)
+    sect(st('guess'), total, pluck_loop(total - st('guess') + 1, 112, Am, 5), .12)
 # cuts: soft whoosh
 for b in tl['beats'][1:]: put(sfx.whoosh(.5), max(0, b['start'] - .18), .05)
 # word-based hits
@@ -64,7 +72,7 @@ put(sfx.boom(1.5), st('outro'), .25)
 # voice on top, duck music under voice
 v = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'voice/voice.mp3', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True).stdout
 voice = np.frombuffer(v, np.int16).astype(np.float64) / 32768
-env = np.convolve(np.abs(voice), np.ones(SR // 10) / (SR // 10), 'same'); duck = 1 - .35 * np.clip(env / .05, 0, 1)
+env = np.convolve(np.abs(voice), np.ones(SR // 10) / (SR // 10), 'same'); duck = 1 - .6 * np.clip(env / .05, 0, 1)
 mix[:len(duck)] *= duck
 mix[:len(voice)] += voice * 1.0
 mix = mix[:int(total * SR)]
