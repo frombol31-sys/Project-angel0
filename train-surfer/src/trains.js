@@ -656,14 +656,14 @@ export class TrainManager {
       const onTrack = this.trains.filter((t) => t.track === track);
       if (this.spawnTimer[track] > 0 || onTrack.length >= 3) continue;
       const dir = TRACK_DIR[track];
-      const sx = px - dir * (3200 + Math.random() * 1800);
+      const sx = px - dir * (2300 + Math.random() * 1200);
       const clear = onTrack.every((t) => Math.abs(t.x - sx) > 1800 && Math.abs(t.tailX() - sx) > 1800);
       if (!clear) { this.spawnTimer[track] = 3; continue; }
       const tr = new Train(this.pickType(), track, sx, this.scene);
       tr.v = tr.type.vmax * 0.7;
       tr.stopIdx = tr.findNextStop(sx);
       this.trains.push(tr);
-      this.spawnTimer[track] = 25 + Math.random() * 35;
+      this.spawnTimer[track] = 14 + Math.random() * 18;
     }
   }
 }

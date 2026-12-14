@@ -269,6 +269,12 @@ async function boot() {
     else if (e.code === 'Escape' && state === 'pause') { setState('play'); lockPointer(); }
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
+  // смерть: любое нажатие сразу показывает итог, без долгого замедленного повтора
+  for (const ev of ['keydown', 'mousedown', 'touchstart']) addEventListener(ev, (e) => { if (death && !e.repeat) death.skip = true; }, true);
+  // свернул игру / пришёл звонок — ставим на паузу, чтобы не погибнуть без тебя
+  const autoPause = () => { if (state === 'play') setState('pause'); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+  addEventListener('pagehide', autoPause);
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   let dragging = false;
   canvas.addEventListener('mousedown', (e) => {
@@ -405,7 +411,14 @@ async function boot() {
   const lockPointer = () => { if (TOUCH) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* */ } };
   ui.on('play', () => { story.stop(); audio.init(); setState('play'); lockPointer(); ui.toast(TOUCH ? 'Кнопки «Л» и «П» — руки. Дотянись до поручня поезда' : 'ЛКМ — правая рука, ПКМ — левая. Дотянись до поручня'); });
   ui.on('resume', () => { audio.init(); setState('play'); lockPointer(); });
-  ui.on('respawn', () => { ragdoll.stop(); fx.clearDecals(); audio.deathMuffle(false); timeScale = 1; death = null; deathArc = 0; game.respawn(); setState('play'); lockPointer(); });
+  ui.on('respawn', () => { ragdoll.stop(); fx.clearDecals(); audio.deathMuffle(false); timeScale = 1; death = null; deathArc = 0; game.respawn();
+    const k = Math.round(game.p.x / STATION_SPACING);
+    if (!trains.trains.some((t) => t.state === 'dwell' ? Math.abs(t.x - game.p.x) < 400 : Math.abs(t.x - game.p.x) < 2600)) {
+      let ty = trains.pickType(); for (let n = 0; n < 12 && ((k % TYPES[ty].stopEvery) + TYPES[ty].stopEvery) % TYPES[ty].stopEvery; n++) ty = trains.pickType();
+      const tr = Math.random() < 0.5 ? 0 : 1;
+      if (trains.trains.every((t) => t.track !== tr || Math.abs(t.x - game.p.x) > 900)) trains.spawnAtStation(ty, tr, k, 35);
+    }
+    setState('play'); lockPointer(); });
   ui.on('dead', () => { setState('dead'); if (document.pointerLockElement) document.exitPointerLock(); });
   ui.on('closeShop', () => closeShop());
   ui.on('openShop', () => { });
@@ -501,7 +514,7 @@ async function boot() {
     if (death) {
       death.t += rdt;
       timeScale = death.t < 1.3 ? 0.2 : Math.min(1, 0.2 + (death.t - 1.3) * 0.7);
-      if (death.t > 3.8 && !death.shown) { death.shown = true; ui.showDeath(death.cause, death.lost); }
+      if ((death.t > 3.8 || (death.skip && death.t > 0.8)) && !death.shown) { death.shown = true; ui.showDeath(death.cause, death.lost); }
     }
     const dt = rdt * timeScale;
     const running = state === 'play' || state === 'dead' || state === 'menu';

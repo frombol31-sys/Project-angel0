@@ -273,7 +273,10 @@ export class Loader {
       const done = () => { this.ready = null; this.stopSkip(); res(); };
       if (this.skip) { done(); return; }
       this.ready = done;
-      setTimeout(() => { if (!this.ready) return; this.st.textContent = ''; this.any.classList.remove('hidden'); }, Math.max(0, minMs - (performance.now() - this.t0)));
+      setTimeout(() => {
+        if (!this.ready) return; this.st.textContent = ''; this.any.classList.remove('hidden');
+        setTimeout(() => { if (this.ready) this.ready(); }, 3500); // не заставляем ждать нажатия вечно
+      }, Math.max(0, minMs - (performance.now() - this.t0)));
     });
   }
   hide() {

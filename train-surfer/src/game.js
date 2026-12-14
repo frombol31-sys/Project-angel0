@@ -231,7 +231,7 @@ export class Game {
     const on = this.mode === 'hang' || this.mode === 'climb' ? this.attach.train : this.carrier;
     this.mode = 'dead';
     this.hp = 0;
-    const lost = Math.floor(this.money * 0.3);
+    const lost = Math.floor(this.money * 0.1);
     this.money -= lost;
     this.flushRide();
     if (lost > 0) this.addLog('Лечение и штраф', -lost);
@@ -806,7 +806,15 @@ export class Game {
 
     // подсказки
     if (this.world.kioskNear(this.p) && !this.carrier) this.prompt = this.touch ? 'Магазин — кнопка «Ларёк»' : 'E — магазин снаряжения «Снаряга»';
-    if (input.crouchToggle) this.crouch = !this.crouch;
+    if (input.crouchToggle) {
+      // встать под проводом = мгновенная смерть: просим нажать второй раз
+      const standD = this.carrier ? Math.hypot(this.p.z - this.carrier.z, WIRE_Y - (this.p.y + 1.8)) : 9;
+      if (this.crouch && this.carrier && standD < 0.9 && !(this.standConfirmT > 0)) {
+        this.standConfirmT = 1.5;
+        this.ui.toast('Над головой провод 3000 В! Нажми ещё раз, если точно хочешь встать', 'warn');
+      } else { this.crouch = !this.crouch; this.standConfirmT = 0; }
+    }
+    if (this.standConfirmT > 0) this.standConfirmT -= dt;
   }
 
   landed(hsKmh, vs, cause) {
