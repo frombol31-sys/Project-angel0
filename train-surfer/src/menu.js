@@ -106,7 +106,6 @@ export function initMenu({ settings, game, audio, onView, onSens, onVol, onQuali
         <div class="r"><span>Рекорд скорости</span><span>${Math.round(b.speed || 0)} км/ч</span></div>
         <div class="r"><span>Трюков</span><span>${b.tricks || 0}</span></div>
         <div class="r"><span>Снаряжение</span><span>${gear} из ${ITEMS.filter((i) => !i.consumable).length}</span></div>`;
-      $('btnPlay').textContent = game.money > 0 || gear > 0 ? 'Продолжить' : 'Играть';
     },
     selectFirst(navId) { const f = $(navId).querySelector('.mi'); select(f); },
   };

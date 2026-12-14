@@ -17,10 +17,11 @@ import { FX, Ragdoll, makeBolt } from './fx.js';
 import { CONE_AMT } from './trains.js';
 import { loadSettings, saveSettings, initMenu } from './menu.js';
 import { Phone } from './phone.js';
+import { Story } from './story.js';
+import { Loader } from './loader.js';
 
-const loadEl = document.getElementById('loadText');
-const loadBar = document.getElementById('loadBar');
-const step = (t, pct) => { if (loadEl) loadEl.textContent = t; if (loadBar && pct != null) loadBar.style.width = pct + '%'; return new Promise((r) => setTimeout(r, 16)); };
+const loader = new Loader(document.getElementById('loading'));
+const step = (t, pct) => { loader.set(t, pct); return new Promise((r) => setTimeout(r, 16)); };
 
 // Экран «3D не работает» с понятными шагами вместо чёрного экрана
 function showNoGL(title, text) {
@@ -102,6 +103,7 @@ async function boot() {
   // --- кинематографичная смерть ---
   let timeScale = 1, death = null, deathArc = 0;
   game.onDie = (cause, lost, info) => {
+    story.failed();
     const c = cause.cause, tr = cause.obj;
     const vel = info.vel.clone();
     const impulse = new THREE.Vector3();
@@ -347,6 +349,10 @@ async function boot() {
   const btnE = document.getElementById('btnE'), handBtns = [document.getElementById('btnHandL'), document.getElementById('btnHandR')];
   game.touch = TOUCH;
   const phone = new Phone({ game, trains, weather, audio });
+  const story = new Story({ game, ui, audio });
+  phone.story = story;
+  phone.onClose = () => togglePhone(false);
+  window.__z.story = story;
   function togglePhone(on = !phone.open) {
     phone.toggle(on);
     if (on) { if (document.pointerLockElement) document.exitPointerLock(); }
@@ -383,7 +389,7 @@ async function boot() {
     if (s !== 'play' && document.pointerLockElement && s !== 'dead') document.exitPointerLock();
   }
   const lockPointer = () => { if (TOUCH) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* */ } };
-  ui.on('play', () => { audio.init(); setState('play'); lockPointer(); ui.toast(TOUCH ? 'Кнопки «Л» и «П» — руки. Дотянись до поручня поезда' : 'ЛКМ — правая рука, ПКМ — левая. Дотянись до поручня'); });
+  ui.on('play', () => { story.stop(); audio.init(); setState('play'); lockPointer(); ui.toast(TOUCH ? 'Кнопки «Л» и «П» — руки. Дотянись до поручня поезда' : 'ЛКМ — правая рука, ПКМ — левая. Дотянись до поручня'); });
   ui.on('resume', () => { audio.init(); setState('play'); lockPointer(); });
   ui.on('respawn', () => { ragdoll.stop(); fx.clearDecals(); audio.deathMuffle(false); timeScale = 1; death = null; deathArc = 0; game.respawn(); setState('play'); lockPointer(); });
   ui.on('dead', () => { setState('dead'); if (document.pointerLockElement) document.exitPointerLock(); });
@@ -396,6 +402,12 @@ async function boot() {
     setState('shop');
   };
   ui.on('tick', () => audio.tone && audio.tone(1800, 0.02, 0.04, 'square'));
+  const btnStory = document.getElementById('btnStory');
+  btnStory.onclick = () => {
+    audio.init(); story.start(); setState('play'); lockPointer();
+    if (story.idx < story.missions.length) ui.toast(TOUCH ? 'Сюжет: открой телефон — Лёха пишет' : 'Сюжет: Tab — телефон, Лёха пишет');
+  };
+  ui.on('reset', () => story.reset());
   document.getElementById('btnShop').onclick = () => { audio.init(); ui.openShop('menu'); };
   document.getElementById('btnShop2').onclick = () => ui.openShop('pause');
   function closeShop() {
@@ -434,7 +446,9 @@ async function boot() {
   const ped = {};
 
   await step('Готово', 100);
-  document.getElementById('loading').classList.add('hidden');
+  await loader.waitKey(window.__fastBoot ? 0 : 2500);
+  audio.init();
+  loader.hide();
   setState('menu');
 
   let errCount = 0, menuTick = 0;
@@ -487,6 +501,7 @@ async function boot() {
           aimV.set(aimP.x - game.p.x, aimP.y - game.p.y - shY, aimP.z - game.p.z).normalize();
         }
         game.update(dt, input, yaw, aimV, aimRay);
+        story.update(dt);
         if (game.dropHand) {
           game.dropHand = false;
           if (TOUCH) { keys.HandL = keys.HandR = false; for (const b of handBtns) b.classList.remove('active'); }
@@ -718,6 +733,7 @@ async function boot() {
       menuTick = 0.5;
       const k = stationIndexAt(game.p.x);
       menu.refresh(`о.п. ${stationName(k)} · ${weather.label()} · ${game.clock.time}`);
+      btnStory.textContent = story.idx >= story.missions.length ? 'Сюжет пройден' : story.idx ? `Сюжет · миссия ${story.idx + 1}/${story.missions.length}` : 'Сюжет';
     }
   }
   frame();

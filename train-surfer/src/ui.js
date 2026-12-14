@@ -31,7 +31,7 @@ export class UI {
     $('btnCloseShop').onclick = () => this.emit('closeShop');
     $('btnReset').onclick = () => {
       const b = $('btnReset');
-      if (b.dataset.armed) { game.reset(); this.toast('Прогресс сброшен'); delete b.dataset.armed; b.textContent = 'Сбросить прогресс'; }
+      if (b.dataset.armed) { game.reset(); this.emit('reset'); this.toast('Прогресс сброшен'); delete b.dataset.armed; b.textContent = 'Сбросить прогресс'; }
       else { b.dataset.armed = '1'; b.textContent = 'Точно сбросить? Нажми ещё раз'; }
     };
     this.shopCat = 'hands'; this.shopSel = null;
