@@ -51,7 +51,11 @@ put(sfx.boom(1.0), st('q'), .2)
 v = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'voice/voice.mp3', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True).stdout
 voice = np.frombuffer(v, np.int16).astype(np.float64) / 32768
 env = np.convolve(np.abs(voice), np.ones(SR // 10) / (SR // 10), 'same'); duck = 1 - .5 * np.clip(env / .05, 0, 1)
-mix[:] = 0  # автор попросил: без музыки и звуков, только голос
+# только голос + музыка автора (voice/music.mp3), без звуков
+mu = subprocess.run(['ffmpeg', '-v', 'error', '-ss', '0.54', '-i', 'voice/music.mp3', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True).stdout
+mu = np.frombuffer(mu, np.int16).astype(np.float64) / 32768
+mix[:] = 0; L = min(len(mix), len(mu)); mix[:L] = mu[:L] / max(1e-9, np.abs(mu).max()) * .16
+fo = int(1.5 * SR); E = int(total * SR); mix[E - fo:E] *= np.linspace(1, 0, fo)
 mix[:len(duck)] *= duck; mix[:len(voice)] += voice
 mix = mix[:int(total * SR)]; mix = mix / max(1e-9, np.abs(mix).max()) * .95
 os.makedirs('out', exist_ok=True)
