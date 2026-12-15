@@ -51,6 +51,7 @@ put(sfx.boom(1.0), st('q'), .2)
 v = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'voice/voice.mp3', '-f', 's16le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True).stdout
 voice = np.frombuffer(v, np.int16).astype(np.float64) / 32768
 env = np.convolve(np.abs(voice), np.ones(SR // 10) / (SR // 10), 'same'); duck = 1 - .5 * np.clip(env / .05, 0, 1)
+mix[:] = 0  # автор попросил: без музыки и звуков, только голос
 mix[:len(duck)] *= duck; mix[:len(voice)] += voice
 mix = mix[:int(total * SR)]; mix = mix / max(1e-9, np.abs(mix).max()) * .95
 os.makedirs('out', exist_ok=True)
