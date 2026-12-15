@@ -627,7 +627,7 @@ const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (wind
 const DEV = !!window.GZ_DEV || /[?&]dev=1/.test(location.search); // developer build: extra panel with cheats and stats
 const PLAY = !!window.GZ_PLAY || /[?&]play=1/.test(location.search); // Google Play build: no suicide; children and teens are knocked down, never killed
 const youth = h => PLAY && !!h && (h.kid || h.teen);
-const GZ_VER = '1.0.7'; // the one place the version number lives
+const GZ_VER = '1.0.6'; // the one place the version number lives
 const DEVS = { ts: 1 };
 const ignoreP = () => !!DEVS.invis || (!!settings.ignore && game.mode === 'sandbox' && !game.story); // the AI pretends you are not there
 // on-screen touch buttons are hidden as soon as a mouse is in use (PCs with touchscreens included), and come back on touch

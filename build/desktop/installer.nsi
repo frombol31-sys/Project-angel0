@@ -8,7 +8,7 @@ Unicode true
 !ifndef APPID
   !define APPID "GoreZone"
 !endif
-!define APPVER "1.0.7"
+!define APPVER "1.0.6"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPID}"
 
 Name "${APPNAME}"
