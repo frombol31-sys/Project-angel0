@@ -244,7 +244,7 @@ def street(T, k, mood='calm', walk=True, bag=False, laugh=False):
     bob = abs(math.sin(T * 7)) * 18 if walk else 0
     sw = math.sin(T * 7) * 22 if walk else 0
     arms = ((14 + sw, 10), (40, 50)) if bag else ((14 + sw, 10), (14 - sw, 10))
-    hp = person(540, 1960 - bob, 1.55, mood=mood, look=(0, 0), blink=blink(T) and mood != 'scared', arms=arms, legs=False, talk=talk(T) if laugh else 0, **HERO)
+    hp = person(540, 1830 - bob, 1.22, mood=mood, look=(0, 0), blink=blink(T) and mood != 'scared', arms=arms, legs=True, talk=talk(T) if laugh else 0, **HERO)
     g.append(hp[0])
     if bag:
         hx, hy = hp[1]
@@ -322,8 +322,8 @@ def stairwell(T, k, ring=False, door=0.0, dark=0.0):
     g.append(rect(420, 640, dw, 860, '#5a2e22', extra='stroke="#2a140e" stroke-width="6"') + (f'<circle cx="{420 + dw - 40:.0f}" cy="1080" r="14" fill="#c9a24a"/>' if door < .9 else ''))
     g.append(rect(530, 560, 80, 54, '#d8c070') + f'<text x="570" y="602" {FONT} font-size="40" fill="#222" text-anchor="middle">47</text>')
     if ring or door == 0:
-        ph = person(300 if door == 0 else 230, 2000, 1.55, mood='calm' if ring else 'worried', look=(4, 0), blink=blink(T), legs=False,
-                    arms=((14, 10), (10, 150)) if ring else ((14, 10), (40, 40)), **HERO)
+        ph = person(300 if door == 0 else 230, 1870, 1.22, mood='calm' if ring else 'worried', look=(4, 0), blink=blink(T),
+                    arms=((14, 10), (10, 150)) if ring else ((14, 10), (40, 40)), legs=True, **HERO)
         g.append(ph[0])
         if ring:
             hx, hy = ph[1]; vib = math.sin(T * 60) * 6
@@ -363,7 +363,7 @@ def hotel(T, key, lt):
              f'{rect(20, 120, 180, 14, "#1d3a5a")}<text x="110" y="240" {FONT} font-size="30" fill="#f2c230" text-anchor="middle">КОМАНДИРОВКА</text></g>')
     g.append('<circle cx="300" cy="300" r="600" fill="url(#lamp)" opacity=".45"/>')
     mood = 'oh' if key == 'whatlist' else 'calm'
-    mp = person(430, 2000, 1.5, mood=mood, look=(4, 0), blink=blink(T, .4), talk=talk(T), legs=False, arms=((14, 10), (100, 100)), **MOM)
+    mp = person(430, 1880, 1.25, mood=mood, look=(4, 0), blink=blink(T, .4), talk=talk(T), legs=True, arms=((14, 10), (100, 100)), **MOM)
     g.append(mp[0])
     hx, hy = mp[1]
     g.append(f'<g transform="translate({hx - 14:.0f} {hy:.0f}) rotate(-15)">{rect(-24, -60, 48, 110, "#111", rx=10)}</g>')
@@ -402,15 +402,15 @@ def frame(T):
     key, lt = b['key'], T - b['start']; k = min(1, lt / max(.1, b['dur']))
     dark_vig = False
     if key == 'hook':
-        body = cam(kitchen(T, hero_kw=dict(x=780, y=1960, s=1.15, t=T, mood='calm', look=(-6, -2), legs=False)), lerp(540, 420, ease(k)), lerp(1000, 850, ease(k)), lerp(1.0, 1.9, ease(k)))
+        body = cam(kitchen(T, hero_kw=dict(x=800, y=1720, s=.95, t=T, mood='calm', look=(-6, -2))), lerp(540, 420, ease(k)), lerp(1000, 850, ease(k)), lerp(1.0, 1.9, ease(k)))
     elif key in ['son', 'nodelay'] + IKEYS:
         ks = (T - B['son']['start']) / (B['strange']['start'] - B['son']['start'])
         body = cam(note_close(T, ks), 540, lerp(820, 1030, ease(ks)), lerp(1.6, 1.68, ks))
     elif key == 'strange':
-        body = cam(kitchen(T, hero_kw=dict(x=540, y=2050, s=1.6, t=T, mood='worried', look=(-4, -3), legs=False, arms=((30, 120), (30, 120)))), 540, 1100, lerp(1.0, 1.06, k))
+        body = cam(kitchen(T, hero_kw=dict(x=540, y=1840, s=1.22, t=T, mood='worried', look=(-4, -3), arms=((30, 120), (30, 120)))), 540, 1100, lerp(1.0, 1.06, k))
         body += f'<g transform="translate(330 340) rotate(-6) scale(.62)">{note_paper(T, True)}</g>'
     elif key in ('threads', 'yeast'):
-        body = cam(kitchen(T, hero_kw=dict(x=440, y=2000, s=1.7, t=T, mood='tense' if key == 'yeast' else 'worried', look=(5, -2), legs=False)), 540, 1150, lerp(1.1, 1.16, k))
+        body = cam(kitchen(T, hero_kw=dict(x=440, y=1880, s=1.28, t=T, mood='tense' if key == 'yeast' else 'worried', look=(5, -2))), 540, 1150, lerp(1.1, 1.16, k))
         body += prop_card(key, lt / .35)
     elif key == 'nobake':
         body = oven(T, k)
