@@ -260,6 +260,7 @@ export class Game {
     this.audio.coin();
     this.ui.trick(name, bonus, this.combo);
     this.best.tricks = (this.best.tricks || 0) + 1;
+    if (this.onTrick) this.onTrick(name);
   }
 
   updateTricks(dt, input, t, kind) {

@@ -12,5 +12,8 @@
   "dependencies": {
     "esbuild": "^0.28.2",
     "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "resedit": "^2.0.3"
   }
 }

@@ -427,7 +427,7 @@ async function boot() {
   const phone = new Phone({ game, trains, weather, audio });
   const story = new Story({ game, ui, audio });
   // --- Лёха на месте встречи и разговор сценкой ---
-  const npcs = {}, NPC_WITH = { lexa: 'Лёхой', vika: 'Викой', guard: 'Серёгой' };
+  const npcs = {}, NPC_WITH = { lexa: 'Лёхой', vika: 'Викой', guard: 'Серёгой', driver: 'Петровичем' };
   const npcOf = (k) => npcs[k] || (npcs[k] = makeCast(scene, k));
   let lexaNpc = npcOf('lexa');
   model.root.traverse((o) => { if (o.isMesh) o.layers.enable(2); });

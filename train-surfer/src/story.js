@@ -8,7 +8,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const riding = (g) => (g.mode === 'hang' || g.mode === 'climb') && g.attach ? g.attach.train : g.carrier;
 
 // встречи: Лёха ждёт в месте у ближайшей станции, разговор — сценкой
-const L = (t) => ['Лёха', t], I = (t) => ['Ты', t], V = (t) => ['Вика', t], S = (t) => ['Серёга', t];
+const L = (t) => ['Лёха', t], I = (t) => ['Ты', t], V = (t) => ['Вика', t], S = (t) => ['Серёга', t], P = (t) => ['Петрович', t];
 export const MISSIONS = [
   {
     title: 'Знакомство', reward: 50, meet: 'behind',
@@ -34,10 +34,22 @@ export const MISSIONS = [
     done: ['Вот. Чувствуешь, как тянет? Это ещё медленно.'],
   },
   {
+    title: 'Зацеп на ходу', reward: 200,
+    brief: ['Поезд уже тронулся — не повод стоять. Догони, прыгни и хватайся.', 'Только пока он медленный. Быстрее двадцати даже не пробуй.'],
+    obj: 'Зацепись за поезд, который уже едет', trick: /^Зацеп (на ходу|в прыжке)/,
+    done: ['Вот это уже похоже на зацеп.'],
+  },
+  {
     title: 'До следующей', reward: 250,
     brief: ['Доедь так до следующей станции. У платформы ноги поджимай, а то зацепишь край.'],
     obj: 'Доедь зацепом до следующей станции', arrive: 300,
     done: ['Живой? Отлично. Дальше будет интереснее.'],
+  },
+  {
+    title: 'Перегон', reward: 350,
+    brief: ['Теперь выносливость. Четыре километра на одном составе.', 'На станциях можно перехватиться и выдохнуть, но с поезда не сходи — начнёшь сначала.'],
+    obj: 'Проедь 4 км на одном поезде, не слезая', dist: 4000, oneTrain: true,
+    done: ['Четыре километра. Руки как чужие, да? Привыкнешь.'],
   },
   {
     title: 'Разбор', reward: 100, meet: 'behind',
@@ -56,6 +68,12 @@ export const MISSIONS = [
     done: ['Вид, да? Только не вставай под проводом.'],
   },
   {
+    title: 'Встречный', reward: 300,
+    brief: ['Самый страшный кадр — когда встречный проносится в метре от тебя.', 'Катайся, пока мимо по соседнему пути не пролетит поезд. Голову не высовывай.'],
+    obj: 'Дождись, чтобы встречный пронёсся рядом', trick: /На волоске|Встречный рядом/,
+    done: ['Ветер от встречного чуть не сдул, да? Вот за такое и смотрят.'],
+  },
+  {
     title: 'Камера', reward: 200,
     brief: ['Без камеры это не считается. В ларьке «Снаряга» на станции есть экшн-камера. Подкопи и купи.'],
     obj: 'Купи экшн-камеру в ларьке',
@@ -63,10 +81,32 @@ export const MISSIONS = [
     done: ['Теперь каждый метр — деньги. Монтаж за мной.'],
   },
   {
+    title: 'Селфи', reward: 250,
+    brief: ['Камера есть — теперь лицо. Подписчики хотят видеть тебя, а не рельсы.', 'Сделай два селфи на ходу: держи R, на телефоне — кнопку «Селфи».'],
+    obj: 'Сделай селфи на ходу', trick: /^Селфи/, need: 2,
+    done: ['Балаклава, скорость в кадре. Огонь.'],
+  },
+  {
+    title: 'Машинист', reward: 100, meet: 'end', npc: 'driver',
+    brief: ['Тебя заметил машинист. Петрович, старый. Говорит, ждёт {place}.', 'Не бойся, не сдаст. Наверное.'],
+    talk: [P('Значит, это ты на моей электричке катаешься.'), I('Ну... да.'),
+      P('Тридцать лет вожу. Знаешь, сколько я вас таких видел? И не всех потом на платформе.'),
+      P('Дуга — не искра. Она тебя за полметра достанет, если провод мокрый.'), I('Я пригибаюсь.'),
+      P('Пригибаешься... Увижу у токоприёмника — встану посреди перегона и сдам в полицию. Понял?'), I('Понял.'),
+      P('И ещё. Если когда-нибудь надоест — приходи в депо. Нормальное дело покажу.')],
+    done: ['Петрович? Нормальный мужик. Меня он тоже когда-то гонял.'],
+  },
+  {
     title: 'Сапсан', reward: 600,
     brief: ['Пора по-взрослому. «Сапсан» на малых станциях не тормозит. Лови его на остановке — или на ходу, если псих.', 'Проедь на нём километр.'],
     obj: 'Проедь на «Сапсане»', dist: 1000, train: 'sapsan',
     done: ['Двести с лишним в час... Я сам на нём ни разу не решился.', 'Старые зацеперы говорят: кто прокатится на всех составах линии, тот однажды доедет до Конечной. Байки, наверное.'],
+  },
+  {
+    title: 'Через вагон', reward: 400,
+    brief: ['Классика крыши — перепрыгнуть с вагона на вагон на ходу.', 'Только на прямом, и сразу пригнись после прыжка.'],
+    obj: 'Перепрыгни на крыше с вагона на вагон', trick: /Прыжок через вагон/,
+    done: ['Красиво. Только не увлекайся: зазор больше, чем кажется.'],
   },
   {
     title: 'Под мостом', reward: 150, meet: 'bridge',
@@ -77,6 +117,18 @@ export const MISSIONS = [
       L('Говорят, ему за тот трюк кто-то заплатил. Кто-то из наших.'),
       I('Я так не встану.'), L('Он тоже так говорил. Ладно. Ночная смена — и последний кадр. Потом решим.')],
     done: [],
+  },
+  {
+    title: 'Стриж', reward: 500,
+    brief: ['«Стриж» — короткие вагоны и двести в час. Такого в канале ещё не было.', 'Проедь на нём полтора километра. Он тормозит только на каждой третьей станции.'],
+    obj: 'Проедь на «Стриже»', dist: 1500, train: 'strizh', script: 'Стриж',
+    done: ['Трясёт, да? Маленькие вагоны качает сильнее.'],
+  },
+  {
+    title: 'Вся линия', reward: 300,
+    brief: ['Подписчики спрашивают, где мы снимаем. Покажем всю линию.', 'Побывай на четырёх разных станциях.'],
+    obj: 'Побывай на разных станциях', count: (g) => g.today.stations.length, need: 4,
+    done: ['Карту линии нарисую в описании. Без депо, конечно.'],
   },
   {
     title: 'Ночная смена', reward: 500,
@@ -218,6 +270,7 @@ export class Story {
     this.deaths = 0; this.rode = []; this.extra = false; this.branch = false; this.ending = null;
     this.needsAttention = false;
     this.load();
+    game.onTrick = (name) => { const m = this.cur; if (this.on && this.phase === 'active' && m && m.trick && m.trick.test(name)) this.prog++; };
     // тап по субтитрам — следующая реплика
     const sub = $('subs');
     if (sub) sub.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.subT = Math.min(this.subT, 0.01); });
@@ -234,11 +287,12 @@ export class Story {
   load() {
     try {
       const s = JSON.parse(localStorage.getItem('zaceper.story.v1') || 'null');
-      if (s && !s.v) s.idx = [1, 2, 3, 5, 6, 7, 9, 10, 11][s.idx || 0] ?? 11; // старое сохранение: 8 миссий без встреч
+      if (s && !s.v) { s.idx = [1, 2, 3, 5, 6, 7, 9, 10, 11][s.idx || 0] ?? 11; s.v = 2; } // старое сохранение: 8 миссий без встреч
+      if (s && s.v === 2) { const i = s.idx || 0; s.idx = i < 12 ? [0, 1, 2, 4, 6, 7, 9, 12, 14, 17, 18, 19][i] : i + 8; s.v = 3; } // 12 миссий → 20
       if (s) { this.idx = s.idx || 0; this.log = s.log || []; this.deaths = s.deaths || 0; this.rode = s.rode || []; this.extra = !!s.extra; this.branch = !!s.branch; this.ending = s.ending || null; }
     } catch (e) { /* */ }
   }
-  save() { try { localStorage.setItem('zaceper.story.v1', JSON.stringify({ v: 2, idx: this.idx, log: this.log.slice(-60), deaths: this.deaths, rode: this.rode, extra: this.extra, branch: this.branch, ending: this.ending })); } catch (e) { /* */ } }
+  save() { try { localStorage.setItem('zaceper.story.v1', JSON.stringify({ v: 3, idx: this.idx, log: this.log.slice(-60), deaths: this.deaths, rode: this.rode, extra: this.extra, branch: this.branch, ending: this.ending })); } catch (e) { /* */ } }
   reset() { this.idx = 0; this.log = []; this.phase = 'idle'; this.deaths = 0; this.rode = []; this.extra = false; this.branch = false; this.ending = null; this.choiceAsk = false; this.save(); }
 
   say(text, me = false) {
@@ -259,7 +313,7 @@ export class Story {
 
   begin() {
     const m = this.cur;
-    this.phase = 'brief'; this.t = 0; this.prog = 0; this.dist = 0; this.trainRef = null; this.scriptT = 3;
+    this.phase = 'brief'; this.t = 0; this.prog = 0; this.dist = 0; this.trainRef = null; this.scriptT = 3; this.cbase = null;
     this.banner(`<small>Миссия ${this.idx + 1}</small>${esc(m.title)}`, 'start');
     this.meet = m.meet ? meetPlace(m.meet, this.game.p.x, this.game.world) : null;
     m.brief.forEach((b) => this.say(this.meet ? b.replace('{place}', this.meet.text) : b));
@@ -272,8 +326,9 @@ export class Story {
     if (!m) return '';
     if (m.meet && this.meet) {
       const d = Math.hypot(this.meet.x - this.game.p.x, this.meet.z - this.game.p.z);
-      return `Встреться ${{ vika: 'с Викой', guard: 'с Серёгой' }[this.npc] || 'с Лёхой'} ${this.meet.at || this.meet.text}: ${d < 3 ? 'рядом' : fmt(d) + ' м'}`;
+      return `Встреться ${{ vika: 'с Викой', guard: 'с Серёгой', driver: 'с Петровичем' }[this.npc] || 'с Лёхой'} ${this.meet.at || this.meet.text}: ${d < 3 ? 'рядом' : fmt(d) + ' м'}`;
     }
+    if (m.trick || m.count) return (m.need || 1) > 1 ? `${m.obj}: ${Math.min(m.need, this.prog)} / ${m.need}` : m.obj;
     if (m.timer) return `${m.obj}: ${Math.min(m.timer, this.prog).toFixed(0)} / ${m.timer} с`;
     if (m.dist) return `${m.obj}: ${fmt(Math.min(m.dist, this.prog))} / ${fmt(m.dist)} м`;
     return m.obj;
@@ -365,23 +420,30 @@ export class Story {
       if (this.cur && this.t > 7 && !this.choiceAsk) this.begin();
     } else if (this.phase === 'active') {
       const m = this.cur, t = riding(g);
-      if (m.cond && !m.timer && m.cond(g)) this.passed();
+      if (m.trick) { if (this.prog >= (m.need || 1)) this.passed(); }
+      else if (m.count) {
+        const c = m.count(g);
+        if (this.cbase == null || c < this.cbase) this.cbase = c - this.prog;
+        this.prog = c - this.cbase;
+        if (this.prog >= m.need) this.passed();
+      } else if (m.cond && !m.timer && m.cond(g)) this.passed();
       else if (m.timer) {
         if (m.cond(g)) this.prog += dt; else this.prog = Math.max(0, this.prog - dt * 2);
         if (this.prog >= m.timer) this.passed();
       } else if (m.dist) {
         // миссия «Сапсан»: если поблизости его нет — он сам приходит на твою станцию и ждёт
-        if (m.train === 'sapsan' && (!t || t.typeKey !== 'sapsan') && (this.scriptT = (this.scriptT ?? 3) - dt) <= 0) {
+        if ((m.train === 'sapsan' || m.script) && (!t || t.typeKey !== m.train) && (this.scriptT = (this.scriptT ?? 3) - dt) <= 0) {
           this.scriptT = 20;
-          const near = g.trains.trains.some((q) => q.typeKey === 'sapsan' && Math.min(Math.abs(q.x - g.p.x), Math.abs(q.tailX() - g.p.x)) < 3000);
+          const near = g.trains.trains.some((q) => q.typeKey === m.train && Math.min(Math.abs(q.x - g.p.x), Math.abs(q.tailX() - g.p.x)) < 3000);
           if (!near) {
             const k = stationIndexAt(g.p.x);
-            const tr = g.trains.scriptArrival('sapsan', k, g.p.x);
-            if (tr) this.say(`«Сапсан» идёт на ${stationName(k)}, путь ${tr.track + 1}. Встанет у платформы, ждать будет долго. Беги туда.`);
+            const tr = g.trains.scriptArrival(m.train, k, g.p.x);
+            if (tr) this.say(`«${m.script || 'Сапсан'}» идёт на ${stationName(k)}, путь ${tr.track + 1}. Встанет у платформы${m.train === 'sapsan' ? ', ждать будет долго' : ''}. Беги туда.`);
           }
         }
         const okNight = !m.night || g.clock.dark > 0.6;
-        if (t && t.typeKey === m.train && okNight) this.prog += t.v * dt;
+        if (m.oneTrain && t !== this.trainRef) { this.trainRef = t; this.prog = 0; }
+        if (t && (!m.train || t.typeKey === m.train) && okNight) this.prog += t.v * dt;
         if (this.prog >= m.dist) this.passed();
       } else if (m.arrive) {
         if (t) { if (this.trainRef !== t) { this.trainRef = t; this.dist = 0; } this.dist += t.v * dt; }
