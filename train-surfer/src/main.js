@@ -427,7 +427,9 @@ async function boot() {
   const phone = new Phone({ game, trains, weather, audio });
   const story = new Story({ game, ui, audio });
   // --- Лёха на месте встречи и разговор сценкой ---
-  const lexaNpc = makeCast(scene, 'lexa');
+  const npcs = {}, NPC_WITH = { lexa: 'Лёхой', vika: 'Викой', guard: 'Серёгой' };
+  const npcOf = (k) => npcs[k] || (npcs[k] = makeCast(scene, k));
+  let lexaNpc = npcOf('lexa');
   model.root.traverse((o) => { if (o.isMesh) o.layers.enable(2); });
   let talk = null, nearLexa = false;
   const talkEl = document.getElementById('talk'), tkWho = document.getElementById('tkWho'), tkText = document.getElementById('tkText');
@@ -435,7 +437,7 @@ async function boot() {
   function startTalk() {
     const lines = story.talkLines(), m = story.waiting;
     if (!lines || !m || talk) return;
-    talk = { lines, m, i: -1, lt: 0 };
+    talk = { lines, m, i: -1, lt: 0, npc: story.npc };
     story.subs = []; story.subT = Math.min(story.subT, 0.01);
     game.vel.set(0, 0, 0);
     talkEl.classList.remove('hidden'); requestAnimationFrame(() => talkEl.classList.add('on'));
@@ -449,9 +451,9 @@ async function boot() {
     talk.i++; talk.lt = 0; talk.at = now;
     if (talk.i >= talk.lines.length) { endTalk(); return; }
     const [who, text] = talk.lines[talk.i];
-    tkWho.textContent = who; tkWho.className = who === 'Лёха' ? 'lx' : 'me'; tkText.textContent = text;
+    tkWho.textContent = who; tkWho.className = who !== 'Ты' ? 'lx' : 'me'; tkText.textContent = text;
     talk.dur = 2.6 + text.length * 0.055;
-    if (audio.tone) audio.tone(who === 'Лёха' ? 520 : 700, 0.05, 0.025, 'sine');
+    if (audio.tone) audio.tone(who !== 'Ты' ? 520 : 700, 0.05, 0.025, 'sine');
   }
   function endTalk() {
     talkEl.classList.remove('on'); setTimeout(() => { if (!talk) talkEl.classList.add('hidden'); }, 500);
@@ -462,13 +464,16 @@ async function boot() {
   function updLexa(dt) {
     const W = talk ? talk.m : story.waiting;
     nearLexa = false;
+    const key = talk ? talk.npc : story.npc;
+    for (const k in npcs) if (k !== key) npcs[k].root.visible = false;
+    lexaNpc = npcOf(key);
     if (!W || state === 'intro' || Math.abs(W.x - game.p.x) > 400) { lexaNpc.root.visible = false; return; }
     const dx = game.p.x - W.x, dz = game.p.z - W.z, d = Math.hypot(dx, dz);
     lexaNpc.root.visible = true;
     const yaw = d < 25 ? Math.atan2(dx, dz) : Math.PI / 2 + Math.sin(performance.now() / 4000) * 0.6;
-    lexaNpc.phoneArm = talk ? -1 : 0;
+    lexaNpc.phoneArm = talk || key !== 'lexa' ? -1 : 0;
     let hands = null;
-    if (talk && talk.lines[talk.i] && talk.lines[talk.i][0] === 'Лёха') {
+    if (talk && talk.lines[talk.i] && talk.lines[talk.i][0] !== 'Ты') {
       // жестикулирует, пока говорит
       const sy = Math.sin(yaw), cy = Math.cos(yaw), a = lexaNpc.arms[1], w = Math.sin(talk.lt * 3.2) * 0.06;
       hands = [null, null];
@@ -553,7 +558,7 @@ async function boot() {
       const b = document.createElement('button'); b.textContent = o.text; if (o.secret) b.className = 'secret';
       b.onclick = () => {
         document.getElementById('choice').classList.add('hidden');
-        if (o.id === 'more') { setState('play'); lockPointer(); }
+        if (o.id === 'more' || o.id === 'traitor') { setState('play'); lockPointer(); }
         story.choose(o.id);
       };
       box.appendChild(b);
@@ -729,7 +734,7 @@ async function boot() {
         game.update(dt, input, yaw, aimV, aimRay);
         story.update(dt);
         if (talk) { talk.lt += rdt; if (talk.lt > talk.dur) nextLine(); }
-        if (nearLexa) game.prompt = TOUCH ? 'Кнопка «Говорить» — поговорить с Лёхой' : 'E — поговорить с Лёхой';
+        if (nearLexa) game.prompt = TOUCH ? `Кнопка «Говорить» — поговорить с ${NPC_WITH[story.npc]}` : `E — поговорить с ${NPC_WITH[story.npc]}`;
         if (game.dropHand) {
           game.dropHand = false;
           if (TOUCH) { keys.HandL = keys.HandR = false; for (const b of handBtns) b.classList.remove('active'); }
@@ -880,7 +885,7 @@ async function boot() {
         tC.set((A.x + P.x) / 2, (A.y + P.y) / 2, (A.z + P.z) / 2);
         camera.position.copy(tC).addScaledVector(tB, 3.4 - drift * 0.6); camera.position.y += 1.5;
         camera.lookAt(tC.x, tC.y + 1.3, tC.z); talkFov = 42;
-      } else if (ln[0] === 'Лёха') {
+      } else if (ln[0] !== 'Ты') {
         camera.position.set(P.x, P.y + 1.62, P.z).addScaledVector(tA, 0.6 - drift * 0.15).addScaledVector(tB, 0.5);
         camera.lookAt(A.x - tB.x * 0.15, A.y + 1.45, A.z - tB.z * 0.15); talkFov = 34;
       } else {

@@ -8,7 +8,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const riding = (g) => (g.mode === 'hang' || g.mode === 'climb') && g.attach ? g.attach.train : g.carrier;
 
 // встречи: Лёха ждёт в месте у ближайшей станции, разговор — сценкой
-const L = (t) => ['Лёха', t], I = (t) => ['Ты', t];
+const L = (t) => ['Лёха', t], I = (t) => ['Ты', t], V = (t) => ['Вика', t], S = (t) => ['Серёга', t];
 export const MISSIONS = [
   {
     title: 'Знакомство', reward: 50, meet: 'behind',
@@ -74,6 +74,7 @@ export const MISSIONS = [
     talk: [L('Ты псих, знаешь? Двести пятьдесят.'), I('Ты же сам сказал.'),
       L('Сказал... Мне вчера мама одного пацана написала. Он мой канал смотрел.'), I('И что с ним?'),
       L('В ожоговом. Встал на крыше под проводом. Дуга — и всё.'),
+      L('Говорят, ему за тот трюк кто-то заплатил. Кто-то из наших.'),
       I('Я так не встану.'), L('Он тоже так говорил. Ладно. Ночная смена — и последний кадр. Потом решим.')],
     done: [],
   },
@@ -96,6 +97,7 @@ export const MISSIONS = [
     talk: [L('Ролик залетел. Миллион за ночь.'), I('Так это же круто?'),
       L('Вчера на Сортировочной пацан сорвался. Насмерть. Ему было шестнадцать.'),
       L('Мне пишут рекламщики. Хотят ещё. Жёстче.'), I('А ты что?'),
+      L('И ещё. Вика нашла запись с его камеры. Говорит, там слышно, кто ему заплатил.'),
       L('Я не знаю, что дальше. Решай сам.')],
     done: [],
   },
@@ -124,6 +126,34 @@ export const FINAL_STUNT = {
   cond: (g) => g.mode === 'walk' && !!g.carrier && !g.crouch && g.carrier.v * 3.6 > 90,
   done: [],
 };
+// ветка «Предатель»: кто заплатил пацану на Сортировочной
+export const TRAITOR = [
+  {
+    title: 'Улика', reward: 0, meet: 'behind', npc: 'vika',
+    brief: ['Вика ждёт тебя {place}. Она монтирует мои ролики, ей можно верить.'],
+    talk: [V('Ты от Лёхи? Я Вика. Смотри сюда, это с камеры того пацана. Последние секунды.'),
+      V('Слышишь голос за кадром? «Встань во весь рост — получишь десятку».'), I('Знакомый голос...'),
+      V('Серёга. Охранник с вокзала.'), I('Он же нас всегда в депо пускал.'),
+      V('Пускал. И принимал ставки — на тех, кто сорвётся. На тебя, кстати, тоже ставят.')],
+    done: [],
+  },
+  {
+    title: 'Предатель', reward: 0, meet: 'bridge', npc: 'guard',
+    brief: ['Серёга? Не может быть... Он сейчас {place}, на смене. Будь осторожен.'],
+    talk: [S('О, звезда. Чего хотел?'), I('Сортировочная. Десятка. Это был ты.'),
+      S('Пацан сам полез. Я только деньги держал.'),
+      S('А на тебя знаешь, сколько поставили? Что ты не доедешь до конца сезона.'), I('Доеду.'),
+      S('Посмотрим. Крыша электрички, на ходу. Залезай — поговорим по-взрослому.')],
+    done: [],
+  },
+  {
+    title: 'На ходу', reward: 0, ends: 'traitor',
+    brief: ['Не ходи туда. Он здоровый и он не шутит.', '...Ладно. Я на связи. Пригибайся под проводом.'],
+    obj: 'Жди Серёгу на крыше электрички на ходу', timer: 8,
+    cond: (g) => g.mode === 'walk' && !!g.carrier && g.carrier.typeKey === 'elektrichka' && g.carrier.v * 3.6 > 40,
+    done: [],
+  },
+];
 export const ALL_TRAINS = ['elektrichka', 'lastochka', 'dnipro', 'sapsan', 'ivolga', 'aero', 'strizh', 'passenger', 'freight'];
 export const ENDINGS = {
   vbad: { name: 'Прямой эфир', kind: 'Очень плохая', lines: [
@@ -156,6 +186,13 @@ export const ENDINGS = {
     'На одной станции у края платформы стоял пацан в капюшоне и смотрел на поручень.',
     'Ты дал гудок. Он отошёл от края.',
     'Лучший кадр в твоей жизни. И его никто не снимал.'] },
+  traitor: { name: 'Предатель', kind: 'Месть', lines: [
+    'Он поднялся на крышу на перегоне. Без слов — сразу на тебя.',
+    'Вы сцепились у самого края. Ветер, сто километров в час.',
+    'Ты вывернулся и толкнул его назад. Он выпрямился во весь рост — прямо под провод.',
+    'Вспышка. Электричка шла дальше, как будто ничего не случилось.',
+    'Вика выложила запись с Сортировочной. Ставки закрыли. Про Серёгу написали: «несчастный случай».',
+    'Только ты знаешь, что это был не случай.'] },
   secret: { name: 'Конечная', kind: 'Секретная', lines: [
     'Последняя электричка до Конечной ушла в 23:58. Ты был в ней один.',
     'Станция заброшена лет двадцать. Табло погасло, фонарь мигает.',
@@ -163,7 +200,7 @@ export const ENDINGS = {
     'Ты открыл телефон. Все сообщения от Лёхи на месте. С номера, которого не существует.',
     'Новое сообщение: «Спасибо, что доехал. Теперь — домой. Внутри вагона».'] },
 };
-export const ENDING_ORDER = ['vbad', 'bad', 'normal', 'good', 'best', 'secret'];
+export const ENDING_ORDER = ['vbad', 'bad', 'normal', 'good', 'best', 'traitor', 'secret'];
 export function unlockedEndings() { try { return JSON.parse(localStorage.getItem('zaceper.endings.v1') || '[]'); } catch (e) { return []; } }
 
 export class Story {
@@ -178,7 +215,7 @@ export class Story {
     this.subT = 0;
     this.t = 0;
     this.prog = 0;
-    this.deaths = 0; this.rode = []; this.extra = false; this.ending = null;
+    this.deaths = 0; this.rode = []; this.extra = false; this.branch = false; this.ending = null;
     this.needsAttention = false;
     this.load();
     // тап по субтитрам — следующая реплика
@@ -186,17 +223,23 @@ export class Story {
     if (sub) sub.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.subT = Math.min(this.subT, 0.01); });
   }
 
-  get cur() { return this.idx < this.missions.length ? this.missions[this.idx] : this.extra && !this.ending && this.idx === this.missions.length ? FINAL_STUNT : null; }
+  get cur() {
+    if (this.idx < this.missions.length) return this.missions[this.idx];
+    if (this.ending) return null;
+    if (this.extra) return this.idx === this.missions.length ? FINAL_STUNT : null;
+    if (this.branch) return TRAITOR[this.idx - this.missions.length] || null;
+    return null;
+  }
   get finished() { return !!this.ending; }
   load() {
     try {
       const s = JSON.parse(localStorage.getItem('zaceper.story.v1') || 'null');
       if (s && !s.v) s.idx = [1, 2, 3, 5, 6, 7, 9, 10, 11][s.idx || 0] ?? 11; // старое сохранение: 8 миссий без встреч
-      if (s) { this.idx = s.idx || 0; this.log = s.log || []; this.deaths = s.deaths || 0; this.rode = s.rode || []; this.extra = !!s.extra; this.ending = s.ending || null; }
+      if (s) { this.idx = s.idx || 0; this.log = s.log || []; this.deaths = s.deaths || 0; this.rode = s.rode || []; this.extra = !!s.extra; this.branch = !!s.branch; this.ending = s.ending || null; }
     } catch (e) { /* */ }
   }
-  save() { try { localStorage.setItem('zaceper.story.v1', JSON.stringify({ v: 2, idx: this.idx, log: this.log.slice(-60), deaths: this.deaths, rode: this.rode, extra: this.extra, ending: this.ending })); } catch (e) { /* */ } }
-  reset() { this.idx = 0; this.log = []; this.phase = 'idle'; this.deaths = 0; this.rode = []; this.extra = false; this.ending = null; this.choiceAsk = false; this.save(); }
+  save() { try { localStorage.setItem('zaceper.story.v1', JSON.stringify({ v: 2, idx: this.idx, log: this.log.slice(-60), deaths: this.deaths, rode: this.rode, extra: this.extra, branch: this.branch, ending: this.ending })); } catch (e) { /* */ } }
+  reset() { this.idx = 0; this.log = []; this.phase = 'idle'; this.deaths = 0; this.rode = []; this.extra = false; this.branch = false; this.ending = null; this.choiceAsk = false; this.save(); }
 
   say(text, me = false) {
     const c = this.game.clock;
@@ -229,7 +272,7 @@ export class Story {
     if (!m) return '';
     if (m.meet && this.meet) {
       const d = Math.hypot(this.meet.x - this.game.p.x, this.meet.z - this.game.p.z);
-      return `Встреться с Лёхой ${this.meet.at || this.meet.text}: ${d < 3 ? 'рядом' : fmt(d) + ' м'}`;
+      return `Встреться ${{ vika: 'с Викой', guard: 'с Серёгой' }[this.npc] || 'с Лёхой'} ${this.meet.at || this.meet.text}: ${d < 3 ? 'рядом' : fmt(d) + ' м'}`;
     }
     if (m.timer) return `${m.obj}: ${Math.min(m.timer, this.prog).toFixed(0)} / ${m.timer} с`;
     if (m.dist) return `${m.obj}: ${fmt(Math.min(m.dist, this.prog))} / ${fmt(m.dist)} м`;
@@ -252,26 +295,29 @@ export class Story {
     if (this.audio.tone) [523, 659, 784, 1047].forEach((f, i) => this.audio.tone(f, 0.5, 0.09, 'triangle', i * 0.12));
     m.done.forEach((d) => this.say(d));
     if (m.final) { this.phase = 'passed'; this.idx++; this.finish('bad'); return; }
+    if (m.ends) { this.phase = 'passed'; this.idx++; this.finish(m.ends); return; }
     this.idx++;
     this.phase = 'passed'; this.t = 0;
     this.meet = null;
-    if (this.idx >= this.missions.length) { if (!m.choice) BEFORE_CHOICE.forEach((d) => this.say(d)); this.choiceAsk = true; }
+    if (this.idx >= this.missions.length && !this.branch) { if (!m.choice) BEFORE_CHOICE.forEach((d) => this.say(d)); this.choiceAsk = true; }
     this.save();
   }
 
   // Лёха ждёт на месте встречи (пока миссия-встреча идёт)
   get waiting() { const m = this.cur; return this.on && m && m.meet && this.meet && (this.phase === 'brief' || this.phase === 'active') ? this.meet : null; }
   talkLines() { return this.cur && this.cur.talk; }
+  get npc() { return (this.cur && this.cur.npc) || 'lexa'; }
   talked() { if (this.cur && this.cur.meet) { this.subs = []; this.subT = 0; this.passed(); } }
 
   // выбор в конце сюжета
   options() {
-    const o = [{ id: 'more', text: 'Ещё один ролик. Самый жёсткий' }, { id: 'quit', text: 'Завязать' }];
+    const o = [{ id: 'more', text: 'Ещё один ролик. Самый жёсткий' }, { id: 'quit', text: 'Завязать' }, { id: 'traitor', text: 'Найти того, кто заплатил пацану' }];
     if (ALL_TRAINS.every((k) => this.rode.includes(k))) o.push({ id: 'end', text: 'Поехать на Конечную', secret: true });
     return o;
   }
   choose(id) {
     if (id === 'more') { this.extra = true; this.save(); this.on = true; this.begin(); return; }
+    if (id === 'traitor') { this.branch = true; this.save(); this.on = true; this.begin(); return; }
     if (id === 'end') return this.finish('secret');
     this.finish(this.deaths === 0 ? 'best' : this.deaths <= 3 ? 'good' : 'normal');
   }
