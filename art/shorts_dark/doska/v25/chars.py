@@ -88,6 +88,17 @@ def hair_strands(col, style):
     """Чёлка и виски прядями: каждая прядь — вытянутый лист, блик сверху, тень у корней."""
     hl, dk = shade(col, 1.45), shade(col, .72)
     g = [f'<path d="M-57,-28 C-62,-92 -22,-106 0,-106 C26,-106 64,-92 57,-28 C44,-52 -42,-54 -57,-28Z" fill="{col}"/>']
+    if style == 'long':  # длинные волосы: косой пробор, пряди обрамляют лицо до скул
+        g.append(f'<path d="M-57,-28 C-60,-90 -10,-108 10,-104 C-10,-88 -36,-62 -50,-30Z" fill="{dk}" opacity=".5"/>')
+        for sx in (-1, 1):
+            g.append(f'<path d="M{sx * 52},-40 C{sx * 64},-6 {sx * 62},40 {sx * 56},70 C{sx * 50},40 {sx * 48},0 {sx * 44},-30Z" fill="{col}"/>'
+                     f'<path d="M{sx * 54},-30 C{sx * 60},0 {sx * 58},36 {sx * 55},60" stroke="{dk}" stroke-width="2" fill="none" opacity=".7"/>')
+        for k in range(7):
+            a = -40 + k * 13
+            g.append(f'<path d="M{10 + k * 3},-104 C{a * .5 + 8},-92 {a * .9},-70 {a * 1.1 - 6},-40" stroke="{dk if k % 2 else hl}" '
+                     f'stroke-width="{2.5 if k % 2 else 2.2}" fill="none" opacity="{.8 if k % 2 else .6}" stroke-linecap="round"/>')
+        g.append(f'<path d="M-30,-92 C-10,-102 20,-100 36,-90" stroke="{hl}" stroke-width="4" fill="none" stroke-linecap="round" opacity=".45"/>')
+        return ''.join(g)
     if style == 'neat':  # учитель: зачёс с пробором, короткие виски
         g.append(f'<path d="M-57,-30 C-58,-80 -30,-100 -12,-102 C-30,-80 -40,-60 -44,-40Z" fill="{dk}"/>')
         for k in range(7):
@@ -113,7 +124,9 @@ def head_front(skin='#eab894', hair='#5a3420', style='boy', mood='calm', look=(0
                stubble=False, glasses=False):
     sd, sk2 = shade(skin, .85), shade(skin, .7)
     g = [f'<path d="M-60,-24 C-66,-90 -26,-108 0,-108 C28,-108 66,-90 60,-24 L58,{20 if style == "boy" else 0} L-58,{20 if style == "boy" else 0}Z" fill="{shade(hair, .7)}"/>']
-    for sx in (-1, 1):
+    if style == 'long':
+        g = [f'<path d="M-64,-24 C-72,-98 -26,-112 0,-112 C28,-112 72,-98 64,-24 L74,96 C40,108 -40,108 -74,96Z" fill="{shade(hair, .72)}"/>']
+    for sx in (-1, 1) if style != 'long' else ():
         g.append(f'<g transform="scale({sx},1)"><path d="M49,-14 C63,-24 75,-8 71,10 C69,25 61,34 51,30Z" fill="{sd}"/>'
                  f'<path d="M55,-9 C66,-12 67,6 61,18 C59,22 56,22 55,20" stroke="{sk2}" stroke-width="2.4" fill="none"/>'
                  f'<path d="M57,0 C61,2 61,8 57,10" stroke="{sk2}" stroke-width="1.8" fill="none"/>'
