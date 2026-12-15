@@ -869,7 +869,7 @@ async function boot() {
       model.root.visible = false;
     } else if (state === 'menu') {
       menuT += dt * 0.05;
-      const cx = 10 + Math.sin(menuT) * 30;
+      const cx = game.p.x + Math.sin(menuT) * 30; // вокруг игрока: мир подгружается только рядом с ним
       camera.position.set(cx, 3.2 + Math.sin(menuT * 0.7) * 0.6, 9 + Math.cos(menuT) * 2);
       camera.lookAt(cx - 25, 2.2, -4);
       model.root.visible = true; model.neck.visible = true;
