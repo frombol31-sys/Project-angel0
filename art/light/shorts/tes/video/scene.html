@@ -1,0 +1,493 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+html,body{margin:0;padding:0;background:#000;overflow:hidden;width:720px;height:1280px;font-family:Inter,"DejaVu Sans",sans-serif}
+#c{position:absolute;left:0;top:0}
+#ov{position:absolute;left:0;top:0;width:720px;height:1280px;pointer-events:none}
+.sub{position:absolute;left:50%;top:930px;transform:translate(-50%,-50%);background:rgba(38,38,38,.62);color:#fff;font-weight:700;font-size:27px;line-height:1.22;padding:9px 16px 10px;border-radius:8px;text-align:center;white-space:pre}
+.lab{position:absolute;color:#fff;font-weight:600;font-size:21px;letter-spacing:1.2px;text-transform:uppercase;text-shadow:0 1px 3px rgba(0,0,0,.6),0 0 1px rgba(0,0,0,.6);white-space:nowrap}
+.tag{position:absolute;left:30px;top:118px;color:#fff;font-size:16px;font-weight:600;letter-spacing:1px;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.tag b{color:#f2b821;margin-right:6px}
+.counter{position:absolute;right:60px;top:190px;color:#fff;font-size:62px;font-weight:600;text-shadow:0 2px 6px rgba(0,0,0,.45)}
+.title{position:absolute;left:0;right:0;top:280px;text-align:center;color:rgba(255,255,255,.82);font-size:70px;font-weight:800;line-height:1.02;letter-spacing:2px;text-shadow:0 3px 14px rgba(0,0,0,.4)}
+.gauge{position:absolute;right:46px;top:300px;width:56px;height:330px;border:2px solid rgba(255,255,255,.85);border-radius:28px;background:rgba(20,20,20,.35)}
+.gauge i{position:absolute;left:6px;right:6px;bottom:6px;border-radius:22px}
+.gl{position:absolute;right:30px;top:266px;color:#fff;font-weight:700;font-size:16px;letter-spacing:1px;text-shadow:0 1px 3px rgba(0,0,0,.6);text-align:right;width:220px}
+.gs{position:absolute;right:30px;top:644px;font-weight:800;font-size:24px;letter-spacing:1px;text-shadow:0 1px 3px rgba(0,0,0,.6);text-align:right;width:220px}
+</style></head>
+<body>
+<canvas id="c" width="720" height="1280"></canvas>
+<div id="ov"><svg id="lines" width="720" height="1280" style="position:absolute;left:0;top:0"></svg><div id="html"></div></div>
+<script type="module">
+import * as THREE from '/node_modules/three/build/three.module.js';
+const TL = await (await fetch('/timeline.json')).json();
+const B = {}; TL.beats.forEach(b => B[b.key] = b);
+const T0 = k => B[k].start;
+const W = 720, H = 1280;
+const renderer = new THREE.WebGLRenderer({canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true});
+renderer.setSize(W, H, false);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xdfe3e2, 80, 520);
+const camera = new THREE.PerspectiveCamera(40, W / H, 0.1, 1500);
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeOutBack = x => { x = clamp(x); const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const lerp = (a, b, k) => a + (b - a) * k;
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({color, roughness: o.r ?? .55, metalness: o.m ?? .25, ...o.x});
+const DS = {side: THREE.DoubleSide};
+const M = {
+  yellow: std(0xe0aa1c, {r: .5, m: .15}), steel: std(0x7d8a96, {r: .38, m: .6}), steelD: std(0x7d8a96, {r: .38, m: .6, x: DS}),
+  dark: std(0x2c3a4c, {r: .5, m: .35}), red: std(0xd33a24, {r: .45, m: .2}), blue: std(0x2f6fd6, {r: .4, m: .2}),
+  copper: std(0xc8743a, {r: .3, m: .85}), concrete: std(0xb9b6ae, {r: .9, m: 0}), concreteD: std(0xb9b6ae, {r: .9, m: 0, x: DS}),
+  black: std(0x1b1c1e, {r: .8, m: .1}), white: std(0xeeeeee, {r: .6, m: .05}), coal: std(0x17181a, {r: .5, m: .3}),
+  water: std(0x3a8ee6, {r: .15, m: .1, x: {transparent: true, opacity: .85}}),
+};
+function mkTex(draw, s = 128) { const c = document.createElement('canvas'); c.width = c.height = s; draw(c.getContext('2d'), s); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+const hatch = mkTex((g, s) => { g.fillStyle = '#e2652e'; g.fillRect(0, 0, s, s); g.strokeStyle = 'rgba(90,30,10,.55)'; g.lineWidth = 5; for (let i = -s; i < 2 * s; i += 26) { g.beginPath(); g.moveTo(i, s); g.lineTo(i + s, 0); g.stroke(); } });
+M.hatch = new THREE.MeshStandardMaterial({map: hatch, roughness: .8});
+const bands = mkTex((g, s) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#eeeeee' : '#c8352a'; g.fillRect(0, i * s / 8, s, s / 8); } });
+const soft = mkTex((g, s) => { const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.5, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, s, s); });
+function box(w, h, d, mat) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return m; }
+function cyl(r, h, mat, seg = 32, r2) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r2 ?? r, h, seg), mat); m.castShadow = m.receiveShadow = true; return m; }
+function cylX(r, len, mat, seg = 32) { const m = cyl(r, len, mat, seg); m.rotation.z = Math.PI / 2; return m; }
+function tube(pts, r, mat, closed = false) { const c = new THREE.CatmullRomCurve3(pts, closed, 'catmullrom', 0.05); const m = new THREE.Mesh(new THREE.TubeGeometry(c, Math.max(32, pts.length * 12), r, 12, closed), mat); m.castShadow = true; m.userData.curve = c; return m; }
+function polyCurve(pts) { const cp = new THREE.CurvePath(); for (let i = 0; i < pts.length - 1; i++) cp.add(new THREE.LineCurve3(pts[i], pts[i + 1])); return cp; }
+const v3 = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+
+// ---------- sky, ground, lights
+const skyU = {dusk: {value: 0}};
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.ShaderMaterial({side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
+  vertexShader: 'varying vec3 p; void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: 'uniform float dusk; varying vec3 p; void main(){float y=p.y; vec3 top=mix(vec3(.36,.52,.74),vec3(.10,.13,.28),dusk); vec3 hz=mix(vec3(.86,.89,.90),vec3(.98,.62,.40),dusk); vec3 lo=vec3(.25,.2,.17); vec3 c= y>0.? mix(hz,top,pow(clamp(y*1.6,0.,1.),.6)) : mix(hz,lo,clamp(-y*3.,0.,1.)); gl_FragColor=vec4(c,1.);}'})));
+{
+  const t = mkTex((x, s) => { x.fillStyle = '#c4834e'; x.fillRect(0, 0, s, s); for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(${rnd() > .5 ? '255,220,180' : '90,45,20'},${.05 + rnd() * .08})`; x.fillRect(rnd() * s, rnd() * s, 2 + rnd() * 3, 2 + rnd() * 3); } }, 512);
+  t.repeat.set(80, 80);
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshStandardMaterial({map: t, roughness: .95}));
+  g.rotation.x = -Math.PI / 2; g.receiveShadow = true; scene.add(g);
+  const pad = box(46, .12, 30, std(0x9a9893, {r: .95, m: 0})); pad.position.set(-2, .06, -8); pad.castShadow = false; scene.add(pad);
+  for (let i = 0; i < 60; i++) { const r = 40 + rnd() * 150, a = rnd() * 6.28; const px = Math.cos(a) * r, pz = Math.sin(a) * r; if (px > 45 && pz < -20) continue; if (rnd() < .7) { const p = cyl(.35, .9, M.dark, 12); p.position.set(px, .45, pz); scene.add(p); } else { const k = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 12), std(0xe2652e)); k.position.set(px, .4, pz); scene.add(k); } }
+}
+const hemi = new THREE.HemisphereLight(0xdfeaf5, 0x9a6a45, 1.2); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.6); sun.position.set(20, 40, 28); sun.target.position.set(-2, 0, -4); scene.add(sun, sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 140}); sun.shadow.bias = -0.0006;
+const fireLight = new THREE.PointLight(0xff7a2a, 0, 18, 1.6); fireLight.position.set(-8, 2.5, 1); scene.add(fireLight);
+
+// ---------- particles helpers (stateless)
+const sprites = [];
+function puffPool(n, color, blending = THREE.NormalBlending) { const arr = []; for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({map: soft, color, transparent: true, depthWrite: false, blending, fog: true})); s.visible = false; scene.add(s); arr.push(s); } return arr; }
+function flowPool(n, color, size) { const g = new THREE.SphereGeometry(size, 8, 6); const m = new THREE.InstancedMesh(g, std(color, {r: .3, m: .1, x: {emissive: color, emissiveIntensity: .25}}), n); m.frustumCulled = false; scene.add(m); return m; }
+const _m4 = new THREE.Matrix4();
+function runFlow(mesh, curve, n, t, speed, on, jitter = 0, scaleFn) {
+  for (let i = 0; i < n; i++) {
+    if (!on) { _m4.makeScale(0, 0, 0); mesh.setMatrixAt(i, _m4); continue; }
+    const u = ((t * speed + i / n) % 1 + 1) % 1; const p = curve.getPointAt(u);
+    const s = scaleFn ? scaleFn(u, i) : 1;
+    _m4.makeScale(s, s, s).setPosition(p.x + (hash(i) - .5) * jitter, p.y + (hash(i + 7) - .5) * jitter, p.z + (hash(i + 13) - .5) * jitter); mesh.setMatrixAt(i, _m4);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+}
+function runPlume(pool, t, on, o) { // o: origin, height, spread, rate, size0,size1, opacity, wind
+  pool.forEach((s, i) => {
+    const ph = ((t * o.rate + i / pool.length) % 1);
+    s.visible = on > 0.001 && ph < .98;
+    if (!s.visible) return;
+    const h = o.height * ph, w = o.spread * (0.3 + ph);
+    s.position.set(o.x + (hash(i) - .5) * w + o.wind * ph * ph, o.y + h, o.z + (hash(i + 3) - .5) * w);
+    const sz = lerp(o.size0, o.size1, ph); s.scale.set(sz, sz, 1);
+    s.material.opacity = on * o.opacity * Math.min(1, ph * 6) * (1 - ph);
+  });
+}
+
+// ---------- CITY
+const cityWin = mkTex((g, s) => { g.fillStyle = '#000'; g.fillRect(0, 0, s, s); for (let y = 6; y < s; y += 16) for (let x = 6; x < s; x += 14) { if (rnd() < .78) { g.fillStyle = `rgb(255,${200 + rnd() * 40 | 0},${120 + rnd() * 60 | 0})`; g.fillRect(x, y, 7, 9); } } });
+const cityMat = new THREE.MeshStandardMaterial({color: 0x9aa4ae, roughness: .7, metalness: .2, emissive: 0xffffff, emissiveMap: cityWin, emissiveIntensity: 0});
+const CITY = v3(78, 0, -62);
+for (let i = 0; i < 70; i++) {
+  const gx = (i % 10) - 4.5, gz = Math.floor(i / 10) - 3;
+  const h = 4 + Math.pow(rnd(), 2) * 22 * (1 - Math.hypot(gx, gz) / 9), w = 2.8 + rnd() * 1.6;
+  const b = box(w, h, w, cityMat); b.position.set(CITY.x + gx * 5.2 + rnd(), h / 2, CITY.z + gz * 5.2 + rnd()); b.geometry = b.geometry.clone();
+  const uv = b.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / 6, uv.getY(k) * h / 6);
+  scene.add(b);
+}
+// pylons & wires
+const pylonPts = [v3(15, 0, 4), v3(28, 0, -10), v3(42, 0, -24), v3(56, 0, -38), v3(68, 0, -50)];
+const wireCurves = [];
+{
+  const pm = std(0x9aa3ab, {r: .5, m: .6});
+  pylonPts.slice(1).forEach(p => {
+    const g = new THREE.Group(); g.position.copy(p); scene.add(g);
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = cyl(.08, 13, pm, 6); l.position.set(x * .6, 6.5, z * .6); l.rotation.set(z * .07, 0, -x * .07); g.add(l); }
+    const arm = box(5, .2, .2, pm); arm.position.y = 12; g.add(arm); const arm2 = box(3.6, .2, .2, pm); arm2.position.y = 10; g.add(arm2);
+    g.rotation.y = Math.atan2(-(pylonPts[4].x - pylonPts[0].x), -(pylonPts[4].z - pylonPts[0].z)) + Math.PI / 2;
+  });
+  const dir = pylonPts[4].clone().sub(pylonPts[0]).normalize(); const side = v3(-dir.z, 0, dir.x);
+  for (const off of [-2.3, 2.3]) {
+    const pts = [];
+    for (let i = 0; i < pylonPts.length - 1; i++) {
+      const a = pylonPts[i].clone().addScaledVector(side, i === 0 ? off * .3 : off).setY(i === 0 ? 4 : 12), b = pylonPts[i + 1].clone().addScaledVector(side, off).setY(12);
+      for (let k = 0; k < 12; k++) { const u = k / 12; const p = a.clone().lerp(b, u); p.y -= Math.sin(u * Math.PI) * 1.6; pts.push(p); }
+    }
+    pts.push(pylonPts[4].clone().addScaledVector(side, off).setY(12));
+    const c = new THREE.CatmullRomCurve3(pts); wireCurves.push(c);
+    const m = new THREE.Mesh(new THREE.TubeGeometry(c, 200, .04, 5), M.black); scene.add(m);
+  }
+}
+const pulses = flowPool(60, 0xffd84a, .16);
+const transformer = new THREE.Group(); scene.add(transformer);
+{ const b = box(2.2, 2.2, 2.2, std(0x5f7a5a, {r: .6})); b.position.set(15, 1.1, 4); transformer.add(b); for (const x of [-.6, 0, .6]) { const k = cyl(.12, 1.4, M.white, 10); k.position.set(15 + x, 2.9, 4); transformer.add(k); } }
+
+// ---------- GENERATOR at x 8.5..11.5, axis y=3.6
+const AX = 3.6;
+const gen = new THREE.Group(); scene.add(gen);
+const rotor = new THREE.Group(); rotor.position.set(10, AX, 0); gen.add(rotor);
+{
+  const housing = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 3, 48, 1, true, Math.PI / 2, Math.PI), M.steelD); housing.rotation.z = Math.PI / 2; housing.position.set(10, AX, 0); gen.add(housing);
+  for (const s of [-1, 1]) { const e = box(3, .1, .08, M.hatch); e.position.set(10, AX + s * 1.5, 0); gen.add(e); }
+  const endR = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.55, 48, 1, Math.PI, Math.PI), M.hatch); endR.rotation.y = Math.PI / 2; endR.position.set(11.5, AX, 0); gen.add(endR);
+  for (let i = 0; i < 7; i++) { const g = new THREE.TorusGeometry(1.25, .1, 10, 32, Math.PI); g.rotateZ(-Math.PI / 2); g.rotateY(Math.PI / 2); const m = new THREE.Mesh(g, M.copper); m.position.set(8.8 + i * .4, AX, 0); gen.add(m); }
+  const base = box(3.4, AX - 1.4, 2.6, M.dark); base.position.set(10, (AX - 1.4) / 2, 0); gen.add(base);
+  const n = box(2.4, .9, .9, M.red); n.position.y = .45; rotor.add(n); const s = box(2.4, .9, .9, M.blue); s.position.y = -.45; rotor.add(s);
+  const sh = cylX(.15, 4, M.steel); rotor.add(sh);
+  gen.traverse(o => { if (o.isMesh) o.castShadow = true; });
+}
+// bulb demo
+const bulbG = new THREE.Group(); scene.add(bulbG);
+const bulbMat = new THREE.MeshStandardMaterial({color: 0xfff3c4, emissive: 0xffd36a, emissiveIntensity: 0, roughness: .2, transparent: true, opacity: .9});
+{ const st = cyl(.06, 2.6, M.dark, 8); st.position.set(12.6, 1.3, 2.2); bulbG.add(st); const bb = new THREE.Mesh(new THREE.SphereGeometry(.38, 24, 16), bulbMat); bb.position.set(12.6, 2.95, 2.2); bulbG.add(bb); const cap = cyl(.18, .3, M.steel, 12); cap.position.set(12.6, 2.55, 2.2); bulbG.add(cap);
+  const w = tube([v3(10.8, AX - 1.2, .6), v3(11.8, 1.0, 1.6), v3(12.6, 2.4, 2.2)], .04, M.black); bulbG.add(w); }
+const bulbLight = new THREE.PointLight(0xffd36a, 0, 8); bulbLight.position.set(12.6, 3, 2.6); scene.add(bulbLight);
+
+// ---------- TURBINE x 0.5..6, axis AX
+const turb = new THREE.Group(); scene.add(turb);
+const trotor = new THREE.Group(); trotor.position.set(3.2, AX, 0); turb.add(trotor);
+{
+  const g = new THREE.CylinderGeometry(1.75, 1.15, 5, 48, 1, true, Math.PI / 2, Math.PI); g.rotateZ(-Math.PI / 2);
+  const cas = new THREE.Mesh(g, M.steelD); cas.position.set(3.2, AX, 0); turb.add(cas);
+  for (const s of [-1, 1]) { const e = box(5.1, .1, .08, M.hatch); e.position.set(3.2, AX + s * 1.45, 0); e.rotation.z = -s * Math.atan2(.6, 5); turb.add(e); }
+  trotor.add(cylX(.18, 5.6, M.steel));
+  for (let d = 0; d < 6; d++) {
+    const x = -2.1 + d * .84, r = .55 + d * .17;
+    const hub = cylX(.32, .14, M.steel, 20); hub.position.x = x; trotor.add(hub);
+    for (let k = 0; k < 18; k++) { const bl = box(.05, r, .2, M.steel); const a = k / 18 * Math.PI * 2; bl.position.set(x, Math.cos(a) * (r / 2 + .25), Math.sin(a) * (r / 2 + .25)); bl.rotation.x = -a; bl.rotateY(.3); bl.castShadow = false; trotor.add(bl); }
+  }
+  const ped = box(5.6, 1.1, 2.8, M.dark); ped.position.set(3.2, AX - 2.25, 0); turb.add(ped);
+  for (const x of [.8, 5.6]) { const l = box(.6, AX - 2.8, 2.4, M.dark); l.position.set(x, (AX - 2.8) / 2, 0); turb.add(l); }
+  const inlet = cyl(.32, 1.2, M.steel); inlet.position.set(1.2, AX + 1.6, 0); turb.add(inlet);
+}
+const shaft = cylX(.15, 2.5, M.steel); shaft.position.set(7.25, AX, 0); scene.add(shaft);
+const coupling = cylX(.35, .4, M.yellow); coupling.position.set(7.25, AX, 0); scene.add(coupling);
+
+// ---------- FURNACE / BOILER at x -11..-5, z -2.5..2.5
+const FX = -8;
+const furn = new THREE.Group(); scene.add(furn);
+const walls = new THREE.Group(); furn.add(walls); // scaled in y (height 4.5 -> 15)
+{
+  const back = box(6.4, 1, .4, M.concrete); back.position.set(FX, .5, -2.7); walls.add(back);
+  for (const s of [-1, 1]) { const w = box(.4, 1, 5.8, M.concrete); w.position.set(FX + s * 3.2, .5, 0); walls.add(w); const e = box(.42, 1, .1, M.hatch); e.position.set(FX + s * 3.2, .5, 2.9); walls.add(e); }
+  const grate = box(6, .25, 5, M.black); grate.position.set(FX, .9, 0); furn.add(grate);
+}
+const coalBed = new THREE.Group(); furn.add(coalBed);
+for (let i = 0; i < 70; i++) { const c = new THREE.Mesh(new THREE.DodecahedronGeometry(.18 + rnd() * .15), std(0x2a1a12, {r: .6, x: {emissive: 0xff4a10, emissiveIntensity: 0}})); c.position.set(FX + (rnd() - .5) * 5.2, 1.1 + rnd() * .2, (rnd() - .5) * 4.2); c.rotation.set(rnd() * 3, rnd() * 3, 0); coalBed.add(c); }
+const tubesG = new THREE.Group(); tubesG.position.y = 1.2; furn.add(tubesG);
+const tubeMat = std(0x8f99a3, {r: .4, m: .6, x: {emissive: 0xff5a1a, emissiveIntensity: 0}});
+{ const tg = new THREE.CylinderGeometry(.1, .1, 1, 10); tg.translate(0, .5, 0);
+  for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(tg, tubeMat); m.position.set(FX - 2.85 + i * .228, 0, -2.35); tubesG.add(m); }
+  for (const s of [-1, 1]) for (let i = 0; i < 20; i++) { const m = new THREE.Mesh(tg, tubeMat); m.position.set(FX + s * 2.85, 0, -2.2 + i * .228); tubesG.add(m); } }
+const tank = new THREE.Group(); scene.add(tank);
+{ const c = cyl(2.1, 3.6, M.steel, 40); c.position.set(FX, 6.7, 0); tank.add(c); for (const y of [5.1, 8.3]) { const r = new THREE.Mesh(new THREE.TorusGeometry(2.12, .06, 8, 40), M.dark); r.rotation.x = Math.PI / 2; r.position.set(FX, y, 0); tank.add(r); }
+  const top = new THREE.Mesh(new THREE.SphereGeometry(2.1, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2), M.steel); top.scale.y = .35; top.position.set(FX, 8.5, 0); tank.add(top);
+  const legs = box(4.6, .3, 4.6, M.dark); legs.position.set(FX, 4.75, 0); tank.add(legs); }
+const pipe1 = tube([v3(FX, 9, 0), v3(FX, 10.8, 0), v3(1.2, 10.8, 0), v3(1.2, AX + 1.6, 0)], .3, M.steel); scene.add(pipe1);
+const drum = cylX(1.0, 7, M.steel); drum.position.set(FX, 16.2, 0); scene.add(drum);
+const pipe2 = tube([v3(FX + 3.4, 16.2, 0), v3(1.2, 16.2, 0), v3(1.2, AX + 1.6, 0)], .32, M.steel); scene.add(pipe2);
+const shMat = std(0x9aa0a6, {r: .4, m: .6, x: {emissive: 0xff3a10, emissiveIntensity: 0}});
+const superh = (() => { const pts = []; for (let i = 0; i < 11; i++) { const x = FX - 2.5 + i * .5; pts.push(v3(x, i % 2 ? 12.4 : 14.6, -1.2)); } return tube(pts, .12, shMat); })(); scene.add(superh);
+const roof = box(6.8, .5, 6.2, M.concrete); scene.add(roof);
+// flames
+const flames = puffPool(70, 0xff8a2a, THREE.AdditiveBlending);
+const flames2 = puffPool(30, 0xffd36a, THREE.AdditiveBlending);
+
+// ---------- COAL pile, conveyor, mill
+const pile = new THREE.Group(); scene.add(pile);
+{ const cone = new THREE.Mesh(new THREE.ConeGeometry(3.6, 3.0, 24), M.coal); cone.position.set(-21, 1.5, 4); cone.castShadow = true; pile.add(cone);
+  for (let i = 0; i < 90; i++) { const a = rnd() * 6.28, r = rnd() * 3.4; const h = 3.0 * (1 - r / 3.6); const c = new THREE.Mesh(new THREE.DodecahedronGeometry(.22 + rnd() * .2), M.coal); c.position.set(-21 + Math.cos(a) * r, h + .05, 4 + Math.sin(a) * r); c.rotation.set(rnd() * 3, rnd() * 3, 0); c.castShadow = true; pile.add(c); } }
+const millG = new THREE.Group(); scene.add(millG);
+const drumR = new THREE.Group(); drumR.position.set(-15, 1.6, 1.5); millG.add(drumR);
+{ const d = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.4, 32, 1, true, Math.PI / 2, Math.PI), std(0x6f7c88, {r: .4, m: .6, x: DS})); d.rotation.x = Math.PI / 2; drumR.add(d);
+  for (let i = 0; i < 8; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(1.22, .05, 6, 32), M.yellow); r.position.z = -1.1 + i * .31; if (i % 7 === 0) drumR.add(r); }
+  for (let i = 0; i < 14; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.22, 12, 10), M.steel); const a = rnd() * 3.1 + 3.4; b.position.set(Math.cos(a) * .8, Math.sin(a) * .8, (rnd() - .5) * 1.8); millG.add(b); b.position.add(drumR.position); }
+  const st = box(2.8, .5, 2.8, M.dark); st.position.set(-15, .25, 1.5); millG.add(st);
+  const bk = new THREE.Mesh(new THREE.CircleGeometry(1.2, 32), M.dark); bk.position.set(-15, 1.6, .3); millG.add(bk); }
+const beltCurve = polyCurve([v3(-18.5, 1.2, 3.4), v3(-15.6, 3.1, 1.8)]);
+const belt = tube([v3(-18.6, 1.0, 3.45), v3(-15.5, 2.9, 1.8)], .16, M.black); millG.add(belt);
+const dustPipe = tube([v3(-13.9, 1.6, 1.5), v3(-12.4, 2.4, 1.2), v3(-11.3, 2.2, .8)], .28, M.yellow); millG.add(dustPipe);
+const lumps = flowPool(18, 0x1a1a1a, .2), dust = flowPool(70, 0x3a3532, .07);
+const dustCurve = new THREE.CatmullRomCurve3([v3(-13.9, 1.6, 1.5), v3(-12.4, 2.4, 1.2), v3(-11.2, 2.2, .8), v3(-9.5, 1.9, .6), v3(-8, 2.2, .4)]);
+
+// ---------- condenser + water loops
+const cond = new THREE.Group(); scene.add(cond);
+{ const back = box(4.6, 2.2, .2, M.steel); back.position.set(3.2, 1.25, -1.3); cond.add(back);
+  for (const s of [-1, 1]) { const w = box(.2, 2.2, 2.6, M.steel); w.position.set(3.2 + s * 2.3, 1.25, 0); cond.add(w); const e = box(.22, 2.2, .08, M.hatch); e.position.set(3.2 + s * 2.3, 1.25, 1.3); cond.add(e); }
+  const fl = box(4.6, .2, 2.6, M.steel); fl.position.set(3.2, .25, 0); cond.add(fl);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const tb = cylX(.1, 4.4, M.blue, 10); tb.position.set(3.2, 1.0 + r * .32, -1 + c * .5); cond.add(tb); } }
+const hotwell = box(4.3, 1, 2.4, M.water); hotwell.position.set(3.2, .5, 0); scene.add(hotwell);
+const retCurve = new THREE.CatmullRomCurve3([v3(1.2, .45, 1.0), v3(-2, .45, 1.6), v3(-4.6, .45, 1.6), v3(-5.2, 1.4, 1.6)], false, 'catmullrom', .05);
+const retPipe = new THREE.Mesh(new THREE.TubeGeometry(retCurve, 60, .17, 10), M.blue); scene.add(retPipe);
+const pump = cyl(.45, .7, M.blue, 20); pump.position.set(-2, .7, 1.6); scene.add(pump);
+const steamDown = flowPool(40, 0xffffff, .09), drops = flowPool(40, 0x3a8ee6, .08), retFlow = flowPool(30, 0x6fb6ff, .1);
+const condCurve = new THREE.LineCurve3(v3(3.6, 2.4, .3), v3(3.6, .9, .3));
+// steam flow along pipes
+const steamA = flowPool(60, 0xffffff, .13), steamB = flowPool(80, 0xffffff, .14);
+const exhaustPuffs = puffPool(30, 0xffffff);
+
+// ---------- COOLING TOWER
+const TW = v3(18, 0, -26);
+const towerG = new THREE.Group(); scene.add(towerG);
+const towerFront = new THREE.Group(); towerG.add(towerFront);
+{
+  const prof = []; for (let i = 0; i <= 24; i++) { const y = i / 24 * 26; const r = 5.4 + 3.4 * Math.pow((y - 18) / 18, 2) * (y < 18 ? 1 : .55); prof.push(new THREE.Vector2(r, y)); }
+  const back = new THREE.Mesh(new THREE.LatheGeometry(prof, 64, Math.PI / 2, Math.PI), M.concreteD); back.position.copy(TW); back.castShadow = true; towerG.add(back);
+  const front = new THREE.Mesh(new THREE.LatheGeometry(prof, 64, -Math.PI / 2, Math.PI), M.concreteD); front.position.copy(TW); front.castShadow = true; towerFront.add(front);
+  for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; const leg = cyl(.18, 2.2, M.concrete, 8); leg.position.set(TW.x + Math.cos(a) * 8.4, 1.1, TW.z + Math.sin(a) * 8.4); towerG.add(leg); }
+  const basin = cyl(8.6, .6, M.water, 48); basin.position.set(TW.x, .3, TW.z); towerG.add(basin);
+  const fill = cyl(6.8, .5, std(0xd8d4cc), 48); fill.position.set(TW.x, 5.5, TW.z); towerG.add(fill);
+}
+const coolCurve = new THREE.CatmullRomCurve3([v3(5.5, 1.4, -.5), v3(9, .5, -8), v3(14, .5, -18), v3(TW.x - 3, 5.8, TW.z + 2)], false, 'catmullrom', .1);
+const coolPipe = new THREE.Mesh(new THREE.TubeGeometry(coolCurve, 60, .35, 10), std(0x5e9ad8)); coolPipe.castShadow = true; scene.add(coolPipe);
+const coolFlow = flowPool(40, 0xff9a6a, .16);
+const rain = flowPool(140, 0x6fb6ff, .07);
+const towerPlume = puffPool(46, 0xffffff);
+const warmAir = puffPool(20, 0xffd6b0);
+
+// ---------- CHIMNEY
+const CH = v3(-14, 0, -16);
+const chim = new THREE.Group(); scene.add(chim);
+{ bands.repeat.set(1, 3); const c = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.8, 40, 32), new THREE.MeshStandardMaterial({map: bands, roughness: .7})); c.position.set(CH.x, 20, CH.z); c.castShadow = true; chim.add(c);
+  const flue = tube([v3(FX, 15, -2.6), v3(FX, 17, -9), v3(CH.x, 3, CH.z + 1)], .7, M.dark); chim.add(flue); }
+const smoke = puffPool(40, 0x6d6a68);
+const vent = puffPool(26, 0xffffff);
+
+// ---------- appear schedule
+const AP = {
+  coal: T0('coal') + 2.2, fire: T0('fire') + .1, tank: T0('idea') + .7, turb: T0('turbine') + .4, shaft: T0('connect') + .3,
+  mill: T0('mill') + 2.4, tubes: T0('tubes') + .6, superh: T0('superheat') + .3, cond: T0('condenser') + .4, tower: T0('tower') + .3, chim: T0('chimney') + .3,
+};
+const dropIn = (t, t0, h = 8) => t < t0 ? null : (1 - easeOutBack((t - t0) / 1.0)) * h;
+function place(g, t, t0, h = 8) { const d = dropIn(t, t0, h); g.visible = d !== null; g.position.y = d || 0; return g.visible; }
+
+// ---------- camera
+const CAM = {
+  need: {p0: [130, 42, 20], t0: [78, 8, -62], p: [118, 32, 4], t: [78, 8, -62]},
+  gen: {p: [15.5, 6.2, 12], t: [10.2, 3.2, 0], d: [-.12, 0, 0]},
+  spin: {p: [17, 7, 14], t: [10.8, 3.0, 0], d: [-.15, 0, 0]},
+  coal: {p: [-13, 6, 18], t: [-20, 1.6, 3.5], d: [-.12, 0, 0]},
+  fire: {p: [-4.5, 5, 16], t: [-8, 2.6, 0], d: [-.08, 0, 0]},
+  idea: {p: [-4, 7, 18], t: [-8, 5, 0], d: [-.05, 0, 0]},
+  boiler: {p: [-1, 9, 25], t: [-6.5, 6.5, 0], d: [-.12, 0, 0]},
+  turbine: {p: [9, 7, 14], t: [3.6, 3.4, 0], d: [-.12, 0, 0]},
+  connect: {p0: [12, 7, 16], t0: [7, 3.4, 0], p: [34, 16, 30], t: [18, 6, -6]},
+  mill: {p0: [-9, 6.5, 16], t0: [-15.5, 2, 1.5], p: [-7, 6.5, 17], t: [-11.5, 2.6, 1]},
+  tubes: {p: [-1, 11, 30], t: [-8, 8.6, 0], d: [-.12, .05, 0]},
+  superheat: {p: [-4, 15, 14], t: [-8, 13.4, 0], d: [-.1, 0, 0]},
+  exhaust: {p: [11, 7, 14], t: [4.8, 4.4, 0], d: [-.1, 0, 0]},
+  condenser: {p: [8, 4.4, 11.5], t: [3.2, 1.8, 0], d: [-.12, 0, 0]},
+  tower: {p0: [-4, 15, 12], t0: [18, 13, -26], p: [-9, 21, 14], t: [18, 18, -26]},
+  chimney: {p0: [-32, 6, 10], t0: [-14, 14, -16], p: [-36, 10, 14], t: [-14, 36, -16]},
+  cycle: {p: [50, 36, 58], t: [-1, 6, -8], d: [-.7, .05, 0]},
+  city: {p0: [70, 26, 14], t0: [72, 8, -50], p: [118, 32, 4], t: [78, 8, -62]},
+  final: {p0: [-52, 18, 52], t0: [0, 10, -8], p: [-62, 22, 64], t: [0, 10, -8]},
+};
+function camFor(t) {
+  const bs = TL.beats; let i = 0; for (let k = 0; k < bs.length; k++) if (t >= bs[k].start - .35) i = k;
+  const b = bs[i], key = CAM[b.key], next = bs[i + 1];
+  const end = next ? next.start - .35 : TL.total; const st = b.start - .35, k = clamp((t - st) / (end - st));
+  let p, tg;
+  if (key.p0) { const e = ease(k); p = key.p0.map((v, j) => lerp(v, key.p[j], e)); tg = key.t0.map((v, j) => lerp(v, key.t[j], e)); }
+  else { const d = key.d || [0, 0, 0]; p = key.p.map((v, j) => v + d[j] * (t - st)); tg = key.t; }
+  if (i > 0) {
+    const prevB = bs[i - 1], pk = CAM[prevB.key]; const far = new THREE.Vector3(...p).distanceTo(new THREE.Vector3(...(pk.p))) > 40; const tr = far ? 1.6 : 1.3;
+    const kk = ease((t - st) / tr);
+    if (kk < 1) { let pp, pt; if (pk.p0) { pp = pk.p; pt = pk.t; } else { const d = pk.d || [0, 0, 0]; const dt = st - (prevB.start - .35); pp = pk.p.map((v, j) => v + d[j] * dt); pt = pk.t; }
+      p = pp.map((v, j) => lerp(v, p[j], kk)); tg = pt.map((v, j) => lerp(v, tg[j], kk)); }
+  }
+  return {p, tg, key: b.key, local: t - b.start, beat: b};
+}
+
+// ---------- overlay
+const ovHtml = document.getElementById('html'), svg = document.getElementById('lines');
+const proj = v => { const p = v.clone().project(camera); return {x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H, z: p.z}; };
+function subtitleChunks(text) {
+  const words = text.split(' '); const ch = []; let cur = '';
+  for (const w of words) { if ((cur + ' ' + w).trim().length > 30 && cur) { ch.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); if (/[.!:]$/.test(w) && cur.length > 8) { ch.push(cur); cur = ''; } }
+  if (cur) ch.push(cur);
+  return ch.map(c => { if (c.length <= 17) return c; const ws = c.split(' '); let best = c, bd = 1e9; for (let i = 1; i < ws.length; i++) { const a = ws.slice(0, i).join(' '), b = ws.slice(i).join(' '); const d = Math.abs(a.length - b.length); if (d < bd) { bd = d; best = a + '\n' + b; } } return best; });
+}
+TL.beats.forEach(b => { const ch = subtitleChunks(b.text); const tot = ch.reduce((s, c) => s + c.length + 6, 0); let acc = b.start; b.chunks = ch.map(c => { const d = (c.length + 6) / tot * b.dur; const o = {text: c, s: acc, e: acc + d}; acc += d; return o; }); });
+const LAB = (k, text, anchor, dx, dy, opt = {}) => ({k, text, anchor, dx, dy, ...opt});
+const V = (x, y, z = 0) => () => v3(x, y, z);
+const ST = {};
+const LABELS = [
+  LAB('need', '0 W', V(78, 24, -62), 0, 0, {from: 1.2, plain: true}),
+  LAB('gen', 'MAGNET', () => v3(9.2, AX + .5 * Math.cos(ST.rot), .5 * Math.sin(ST.rot) + .5), -120, -130, {from: 2.0}),
+  LAB('gen', 'COPPER COIL', V(8.8, AX + 1.15, -.3), -40, -190, {from: 3.0}),
+  LAB('gen', 'GENERATOR', V(11.2, AX - 1.6, 1.3), 40, 110, {from: 4.6}),
+  LAB('coal', 'COAL', V(-21, 3.2, 4), 60, -90, {from: 2.6}),
+  LAB('fire', 'HEAT', V(-8, 2.6, 1), 80, -120, {from: .6}),
+  LAB('fire', 'NO MOTION', V(10, 3.6, 0), 0, 0, {from: 99}),
+  LAB('boiler', 'BOILER', V(-6, 7.4, 2), 80, -60, {from: .8}),
+  LAB('boiler', 'HIGH PRESSURE', V(-2, 10.8, .3), 40, -90, {from: 3.4}),
+  LAB('turbine', 'TURBINE', V(4.4, AX + 1.2, -.5), 50, -150, {from: 1.6}),
+  LAB('turbine', 'BLADES', V(3.0, AX - .6, .5), -80, 120, {from: 3.0}),
+  LAB('connect', 'SHAFT', V(7.25, AX + .3, .3), 40, -120, {from: .8}),
+  LAB('mill', 'COAL MILL', V(-15, 2.8, 1.5), -60, -120, {from: 2.8}),
+  LAB('mill', 'COAL DUST', V(-11.6, 2.4, 1), 60, -120, {from: 4.6}),
+  LAB('tubes', 'WATER TUBES', V(-10.6, 7, -2.1), -40, -140, {from: 1.8}),
+  LAB('superheat', 'SUPERHEATER', V(-7.4, 14.4, -1.1), 30, -160, {from: .8}),
+  LAB('exhaust', '✕ WATER LOST', V(6.2, 6.5, 0), 0, 0, {from: 1.0, plain: true, color: '#ff8a7a'}),
+  LAB('condenser', 'CONDENSER', V(5.4, 2.2, .8), -60, -160, {from: .8}),
+  LAB('condenser', 'STEAM → WATER', V(3.6, 1.4, .4), -60, 110, {from: 2.2}),
+  LAB('tower', 'COOLING TOWER', V(TW.x - 4, 22, TW.z + 2), -40, -80, {from: .9}),
+  LAB('tower', '↑ WARM AIR', V(TW.x, 14, TW.z), 0, 0, {from: 3.4, plain: true}),
+  LAB('tower', 'WATER VAPOR', V(TW.x, 34, TW.z), 40, -60, {from: 6.0}),
+  LAB('chimney', 'CHIMNEY', V(CH.x + 1.4, 30, CH.z), 60, -40, {from: 1.0}),
+  LAB('cycle', 'COAL', V(-21, 4, 4), 0, 0, {from: .0, plain: true, small: true}),
+  LAB('cycle', 'FIRE', V(-8, 5, 3), 0, 0, {from: .7, plain: true, small: true}),
+  LAB('cycle', 'STEAM', V(-3, 17.5, 0), 0, 0, {from: 1.3, plain: true, small: true}),
+  LAB('cycle', 'TURBINE', V(3.2, 6.6, 0), 0, 0, {from: 1.9, plain: true, small: true}),
+  LAB('cycle', 'POWER ⚡', V(15, 6, 4), 0, 0, {from: 2.5, plain: true, small: true}),
+  LAB('cycle', '↺ WATER', V(-2, -.4, 2.6), 0, 0, {from: 3.4, plain: true, small: true, color: '#8fc9ff'}),
+  LAB('city', '≈ 1 000 000 HOMES', V(78, 30, -62), 0, 0, {from: .8, plain: true}),
+];
+function overlay(t, cam) {
+  let h = '', l = '';
+  for (const bb of TL.beats) for (const c of bb.chunks) if (t >= c.s && t < c.e + (c === bb.chunks[bb.chunks.length - 1] ? .3 : 0)) h += `<div class="sub">${c.text}</div>`;
+  for (const lb of LABELS) {
+    const beat = B[lb.k]; const nb = TL.beats[TL.beats.indexOf(beat) + 1];
+    const s = beat.start + lb.from, e = nb ? nb.start - .2 : TL.total;
+    if (t < s || t > e) continue;
+    const txt = typeof lb.text === 'function' ? lb.text() : lb.text; if (!txt) continue;
+    const op = Math.min(clamp((t - s) / .3), clamp((e - t) / .3));
+    const a = proj(lb.anchor()); if (a.z > 1) continue;
+    const col = lb.color || '#fff';
+    if (lb.plain) { h += `<div class="lab" style="left:${a.x}px;top:${a.y}px;transform:translate(-50%,-50%);opacity:${op};color:${col};font-size:${lb.small ? 19 : 25}px">${txt}</div>`; continue; }
+    const lx = a.x + lb.dx, ly = a.y + lb.dy, grow = clamp((t - s) / .35), left = lb.dx < 0;
+    l += `<g opacity="${op}"><circle cx="${a.x}" cy="${a.y}" r="3.2" fill="#fff"/><line x1="${a.x}" y1="${a.y}" x2="${lerp(a.x, lx, grow)}" y2="${lerp(a.y, ly, grow)}" stroke="#fff" stroke-width="1.5"/></g>`;
+    h += `<div class="lab" style="left:${lx}px;top:${ly}px;transform:translate(${left ? '-100%' : '0'},-50%) translateX(${left ? -6 : 6}px);opacity:${op * grow};color:${col}">${txt}</div>`;
+  }
+  const k = cam.key, b = cam.beat;
+  if (['gen', 'turbine', 'condenser', 'tubes'].includes(k)) h += `<div class="tag"><b>//</b>CUTAWAY</div>`;
+  if (k === 'spin') h += `<div class="counter" style="opacity:${clamp((cam.local - 1.2) / .4)}">24/7</div>`;
+  if (k === 'tubes') { const n = Math.max(1, Math.round(Math.pow(clamp((t - b.start - .8) / (b.dur - 1)), 1.5) * 3000)); h += `<div class="counter">×${n.toLocaleString('ru-RU')}</div>`; }
+  if (k === 'superheat' && cam.local > .5) { const v = ease((cam.local - .8) / 2.5); const temp = Math.round(lerp(100, 540, v)); const op = Math.min(clamp((cam.local - .5) / .4), clamp((b.dur + .3 - cam.local) / .4));
+    h += `<div style="opacity:${op}"><div class="gl">STEAM TEMP</div><div class="gauge"><i style="height:${(lerp(.15, .95, v) * 316).toFixed(1)}px;background:linear-gradient(#ff3a1a,#ffb02a)"></i></div><div class="gs" style="color:#ffb02a">${temp} °C</div></div>`; }
+  if (k === 'final') { const o = clamp((cam.local - 1.2) / .8); h += `<div class="title" style="opacity:${o};transform:scale(${lerp(1.08, 1, ease(o))})">COAL<br>POWER PLANT</div>`; }
+  ovHtml.innerHTML = h; svg.innerHTML = l;
+}
+
+// ---------- frame
+let lastT = null, rot = 0, trot = 0, mrot = 0;
+const on = (t, a, b = 1e9, f = .6) => Math.min(clamp((t - a) / f), clamp((b - t) / f));
+window.renderAt = (t) => {
+  const dt = lastT === null ? 0 : t - lastT; lastT = t;
+  // dusk
+  const dusk = Math.max(1 - clamp((t - T0('gen') + .3) / 1.4), clamp((t - T0('city') + .4) / 1.6));
+  skyU.dusk.value = dusk * .85; hemi.intensity = lerp(1.2, .45, dusk); sun.intensity = lerp(2.6, .9, dusk); sun.color.setHSL(lerp(.1, .06, dusk), .8, lerp(.93, .7, dusk));
+  scene.fog.color.setRGB(lerp(.87, .85, dusk), lerp(.89, .55, dusk), lerp(.89, .42, dusk));
+  // generator speed: hand-turned in gen/spin, stopped until steam, then driven by turbine
+  const genHand = on(t, T0('gen') + .8, T0('coal') + .2, .8);
+  const steamOn = on(t, T0('boiler') + 1.5, 1e9, 1.2);
+  const turbSpin = steamOn * (t > AP.turb ? 1 : 0);
+  const powerOn = clamp((t - T0('connect') - .6) / 1.0);
+  const genSpeed = Math.max(genHand * 4, powerOn * 9);
+  rot += genSpeed * dt; ST.rot = rot; rotor.rotation.x = rot;
+  const tspeed = turbSpin * (2.5 + 4 * clamp((t - T0('superheat') - 1) / 2));
+  trot += Math.max(tspeed, powerOn * 9) * dt; trotor.rotation.x = trot;
+  shaft.rotation.x = trot; coupling.rotation.x = trot;
+  const current = Math.max(genHand * .9, powerOn);
+  bulbMat.emissiveIntensity = genHand * (1.6 + .3 * Math.sin(t * 20)) ; bulbLight.intensity = genHand * 6;
+  bulbG.visible = t < T0('coal') + .5;
+  // city lights & pulses
+  const cityL = clamp((t - T0('connect') - 1.4) / 2.0) * lerp(.35, 1, dusk) * 1.8;
+  cityMat.emissiveIntensity = cityL * .6;
+  runFlow(pulses, wireCurves[0], 30, t, .25, powerOn > .5, 0); // first 30
+  for (let i = 0; i < 30; i++) { const u = ((t * .25 + i / 30 + .5) % 1); const p = wireCurves[1].getPointAt(u); _m4.makeScale(powerOn > .5 ? 1 : 0, powerOn > .5 ? 1 : 0, powerOn > .5 ? 1 : 0).setPosition(p.x, p.y, p.z); pulses.setMatrixAt(30 + i, _m4); }
+  pulses.instanceMatrix.needsUpdate = true;
+  // placements
+  place(pile, t, AP.coal, 10);
+  turb.visible = t > AP.turb; turb.position.y = dropIn(t, AP.turb, 8) || 0; trotor.position.y = AX;
+  shaft.visible = coupling.visible = t > AP.shaft; if (shaft.visible) { const d = dropIn(t, AP.shaft, 5); shaft.position.y = AX + d; coupling.position.y = AX + d; }
+  transformer.visible = t > T0('connect');
+  place(millG, t, AP.mill, 8);
+  place(cond, t, AP.cond, 6);
+  towerG.visible = t > AP.tower; towerG.position.y = dropIn(t, AP.tower, 30) || 0;
+  towerFront.visible = !(t > T0('tower') + 2.2 && t < T0('chimney') + .3);
+  coolPipe.visible = t > AP.tower + .6;
+  place(chim, t, AP.chim, 40);
+  // furnace growth
+  const tubesK = ease((t - AP.tubes) / 1.6);
+  const hF = lerp(4.5, 15.6, tubesK);
+  walls.scale.y = hF; tubesG.visible = t > AP.tubes; tubesG.scale.y = Math.max(.01, lerp(.0, 14.2, tubesK));
+  roof.visible = tubesK > .98; roof.position.set(FX, 17.1, -.1);
+  tank.visible = t > AP.tank && t < AP.tubes + .4; if (tank.visible) { tank.position.y = dropIn(t, AP.tank, 9) || 0; if (t > AP.tubes - .2) tank.position.y = (t - AP.tubes + .2) * 25; }
+  pipe1.visible = t > T0('turbine') + .2 && t < AP.tubes + .3;
+  drum.visible = pipe2.visible = t > AP.tubes + 1.2;
+  superh.visible = t > AP.tubes + 1.2;
+  const shHeat = clamp((t - AP.superh) / 2.5); shMat.emissiveIntensity = shHeat * 1.4;
+  // fire
+  const fireOn = on(t, AP.fire, 1e9, 1.0);
+  const fireH = lerp(2.2, 9.5, Math.max(clamp((t - AP.mill - 1.5) / 2) * .45, tubesK));
+  const fireI = fireOn * (1 + clamp((t - AP.mill - 1.5) / 2) * .6);
+  coalBed.children.forEach((c, i) => c.material.emissiveIntensity = fireOn * (.6 + .4 * Math.sin(t * 3 + i)));
+  coalBed.visible = t > AP.fire - .3;
+  fireLight.intensity = fireI * (28 + 6 * Math.sin(t * 13)); fireLight.position.y = 1.5 + fireH * .4;
+  tubeMat.emissiveIntensity = fireOn * .12;
+  [flames, flames2].forEach((pool, pi) => pool.forEach((s, i) => {
+    const ph = ((t * (1.1 + hash(i + pi * 50) * .8) + hash(i * 3 + pi)) % 1); s.visible = fireOn > .01;
+    const x = FX + (hash(i + 21 + pi * 9) - .5) * 5, z = (hash(i + 41 + pi * 9) - .5) * 3.6;
+    s.position.set(x + Math.sin(t * 5 + i) * .15, 1.2 + ph * fireH * (pi ? .6 : 1), z);
+    const sz = (pi ? .9 : 1.5) * (1 - ph * .6) * (fireH > 5 ? 1.5 : 1); s.scale.set(sz, sz * 1.3, 1);
+    s.material.opacity = fireI * (1 - ph) * (pi ? .45 : .28);
+  }));
+  // steam flows
+  const sA = pipe1.visible && steamOn > .5, sB = pipe2.visible;
+  const spA = .22, spB = .35 + .4 * shHeat;
+  runFlow(steamA, pipe1.userData.curve, 60, t, spA, sA, .25);
+  runFlow(steamB, pipe2.userData.curve, 80, t, spB, sB, .28);
+  steamB.material.color.setRGB(1, 1 - shHeat * .25, 1 - shHeat * .45); steamB.material.emissive.setRGB(shHeat * .9, shHeat * .35, 0);
+  // boiler steam vent at "idea"/boiler before turbine (puff from tank)
+  runPlume(vent, t, on(t, T0('idea') + 1.0, T0('turbine') + .6, .5), {x: FX, y: 9.2, z: 0, height: 7, spread: 1.6, rate: .7, size0: 1.0, size1: 3.2, opacity: .9, wind: 1.5});
+  // exhaust escape before condenser
+  runPlume(exhaustPuffs, t, on(t, T0('exhaust') + .4, AP.cond + .5, .5), {x: 5.9, y: AX, z: 0, height: 6, spread: 1.5, rate: .8, size0: 1.0, size1: 3.5, opacity: .85, wind: 3});
+  // condenser
+  const condOn = t > AP.cond + .8;
+  runFlow(steamDown, condCurve, 40, t, .6, condOn, 1.6, u => 1 - u);
+  for (let i = 0; i < 40; i++) { if (!condOn) { _m4.makeScale(0, 0, 0); } else { const u = ((t * .9 + i / 40) % 1); _m4.makeScale(1, 1, 1).setPosition(2 + hash(i) * 2.6, lerp(1.0, .55, u * u), -.6 + hash(i + 2) * 1.4); } drops.setMatrixAt(i, _m4); } drops.instanceMatrix.needsUpdate = true;
+  hotwell.visible = t > AP.cond + .6; hotwell.scale.y = clamp((t - AP.cond - .6) / 2.5) * .5 + .02; hotwell.position.y = .35 + hotwell.scale.y / 2;
+  retPipe.visible = pump.visible = t > AP.cond + 1.5;
+  runFlow(retFlow, retCurve, 30, t, .35, retPipe.visible, .05);
+  // cooling tower water & plume
+  const twOn = t > AP.tower + 1.0;
+  runFlow(coolFlow, coolCurve, 40, t, .3, twOn && coolPipe.visible, .1);
+  for (let i = 0; i < 140; i++) { if (!twOn || !towerG.visible) { _m4.makeScale(0, 0, 0); } else { const u = ((t * 1.3 + hash(i)) % 1); const a = hash(i + 5) * 6.28, r = Math.sqrt(hash(i + 9)) * 6.2; _m4.makeScale(1, 2.2, 1).setPosition(TW.x + Math.cos(a) * r, lerp(5.2, .6, u), TW.z + Math.sin(a) * r); } rain.setMatrixAt(i, _m4); } rain.instanceMatrix.needsUpdate = true;
+  runPlume(warmAir, t, (twOn && !towerFront.visible) ? 1 : 0, {x: TW.x, y: 6, z: TW.z, height: 20, spread: 6, rate: .45, size0: 1.5, size1: 3, opacity: .35, wind: 0});
+  runPlume(towerPlume, t, twOn ? clamp((t - AP.tower - 1) / 2) : 0, {x: TW.x, y: 25, z: TW.z, height: 30, spread: 9, rate: .12, size0: 9, size1: 22, opacity: .85, wind: -12});
+  runPlume(smoke, t, chim.visible ? clamp((t - AP.chim - .8) / 1.5) : 0, {x: CH.x, y: 40, z: CH.z, height: 26, spread: 3, rate: .16, size0: 3, size1: 12, opacity: .55, wind: -16});
+  // mill
+  drumR.rotation.z = t * 2.2 * (millG.visible ? 1 : 0);
+  runFlow(lumps, beltCurve, 18, t, .35, millG.visible && t > AP.mill + 1, .1);
+  runFlow(dust, dustCurve, 70, t, .55, millG.visible && t > AP.mill + 1.5, .35);
+  // camera
+  const cam = camFor(t);
+  camera.position.set(...cam.p); camera.lookAt(v3(...cam.tg));
+  renderer.render(scene, camera);
+  overlay(t, cam);
+  return true;
+};
+window.TOTAL = TL.total; window.ready = true;
+</script>
+</body></html>

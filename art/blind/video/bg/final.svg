@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080"><defs>
+<radialGradient id="vig" cx="50%" cy="50%" r="75%">
+ <stop offset="45%" stop-color="#000" stop-opacity="0"/>
+ <stop offset="100%" stop-color="#000" stop-opacity="0.8"/></radialGradient>
+<radialGradient id="glow" cx="50%" cy="50%" r="50%">
+ <stop offset="0" stop-color="#ffd27a" stop-opacity="0.55"/>
+ <stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+<radialGradient id="greenglow" cx="50%" cy="50%" r="50%">
+ <stop offset="0" stop-color="#7dffb0" stop-opacity="0.75"/>
+ <stop offset="1" stop-color="#7dffb0" stop-opacity="0"/></radialGradient>
+<linearGradient id="greensky" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#062014"/><stop offset="0.6" stop-color="#1f7a4a"/><stop offset="1" stop-color="#9dffc6"/></linearGradient>
+<linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#0b1630"/><stop offset="1" stop-color="#1d2f52"/></linearGradient>
+<linearGradient id="grey" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#8f979c"/><stop offset="1" stop-color="#c7c3b6"/></linearGradient>
+<linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#1c2340"/><stop offset="1" stop-color="#b0604a"/></linearGradient>
+<linearGradient id="dawn" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="#2b3a66"/><stop offset="0.55" stop-color="#c97a6a"/><stop offset="1" stop-color="#f2c27e"/></linearGradient>
+<filter id="blur"><feGaussianBlur stdDeviation="16"/></filter>
+<filter id="blur2"><feGaussianBlur stdDeviation="5"/></filter>
+<filter id="shadow" x="-20%" y="-20%" width="140%" height="170%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-opacity="0.4"/></filter>
+</defs>
+<g filter="url(#blur)"><rect x="0" y="0" width="1920" height="1080" rx="0" fill="url(#dawn)" /><circle cx="1500" cy="640" r="90" fill="#ffe2a3"/><circle cx="1500" cy="640" r="380" fill="url(#glow)"/><rect x="-50" y="413" width="161" height="227" rx="0" fill="#3a3550" opacity="0.7"/><rect x="121" y="494" width="134" height="146" rx="0" fill="#3a3550" opacity="0.7"/><rect x="265" y="427" width="88" height="213" rx="0" fill="#3a3550" opacity="0.7"/><rect x="363" y="402" width="169" height="238" rx="0" fill="#3a3550" opacity="0.7"/><rect x="542" y="509" width="127" height="131" rx="0" fill="#3a3550" opacity="0.7"/><rect x="679" y="350" width="157" height="290" rx="0" fill="#3a3550" opacity="0.7"/><rect x="846" y="369" width="101" height="271" rx="0" fill="#3a3550" opacity="0.7"/><rect x="0" y="640" width="1920" height="440" rx="0" fill="#4f5a3a" /><polygon points="0,1080 700,640 900,640 1920,1080" fill="#7a6f5c"/><rect x="0" y="0" width="1920" height="1080" rx="0" fill="#1c1030" opacity="0.12"/><rect x="0" y="0" width="1920" height="1080" rx="0" fill="url(#vig)" /></g><rect x="0" y="0" width="1920" height="1080" rx="0" fill="#0b0710" opacity="0.3"/><rect x="0" y="0" width="1920" height="1080" rx="0" fill="url(#vig)" />
+</svg>
