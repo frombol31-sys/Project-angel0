@@ -312,7 +312,12 @@ def room(T, screen, glow=1.0, gcol='#9ec4ff', hero_mood='calm', hero_on=True, wa
     # клавиатура
     g.append(poly([(360, 1140), (720, 1140), (740, 1190), (340, 1190)], '#2a2c33') + poly([(780, 1150), (840, 1150), (845, 1185), (778, 1185)], '#2a2c33', extra='rx="10"'))
     if hero_on:
-        g.append(person(330, 2150, 1.55, view='back', legs=False, arms=hero_arms, **HERO)[0])
+        # стул: ножка-газлифт и крестовина с колёсиками, ноги героя видны под сиденьем
+        g.append(rect(318, 1850, 24, 230, '#2a2c33', extra='stroke="#0b0b10" stroke-width="4"')
+                 + ''.join(f'<path d="M330,2085 L{330 + dx},{2100 + dy}" stroke="#2a2c33" stroke-width="22" stroke-linecap="round"/>'
+                           f'<circle cx="{330 + dx}" cy="{2112 + dy}" r="16" fill="#111"/>' for dx, dy in ((-150, 10), (150, 10), (-80, 40), (80, 40))))
+        g.append(person(330, 2150, 1.55, view='back', legs=True, arms=hero_arms, **HERO)[0])
+        g.append(rect(170, 1790, 320, 58, '#24262d', rx=22, extra='stroke="#0b0b10" stroke-width="6"'))
     if dark:
         g.insert(-1, rect(-600, -600, 2280, 3200, '#000', extra=f'opacity="{dark:.2f}"'))
     return ''.join(g)
@@ -373,7 +378,7 @@ def s_class(T, lt, k):
     for x in (230, 610):
         g.append(poly([(x - 110, 1240), (x + 110, 1240), (x + 95, 1110), (x - 95, 1110)], '#2a2c33')
                  + f'<svg x="{x - 88}" y="1118" width="176" height="114" viewBox="0 0 800 500" preserveAspectRatio="none">{scr_game(T + x)}</svg>')
-    g.append(person(930, 2250, 1.75, mood='worried', look=(-7, 1), blink=blinking(T, 2), legs=False, arms=((6, 4), (6, 4)), **HERO)[0])
+    g.append(person(900, 1900, 1.3, mood='worried', look=(-7, 1), blink=blinking(T, 2), legs=True, arms=((6, 4), (6, 4)), **HERO)[0])
     g.append(sticker('СЕРВЕР КЛАССА · 27 ИГРОКОВ', 440, 840, ease(lt / .4), 40, '#5fbf4a', '#fff', rot=-3))
     return cam(''.join(g), lerp(560, 600, k), 1100, lerp(1.0, 1.05, k))
 
