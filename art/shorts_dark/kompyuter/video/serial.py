@@ -37,6 +37,13 @@ DEFS = ('<defs><style>' + ''.join(f'@font-face{{font-family:Caveat;font-weight:7
         '<radialGradient id="scrglow" cx=".5" cy=".4" r=".5"><stop offset="0" stop-color="#cfe0ff" stop-opacity=".9"/><stop offset="1" stop-color="#cfe0ff" stop-opacity="0"/></radialGradient>'
         '<radialGradient id="redv" cx=".5" cy=".5" r=".7"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>'
         '<radialGradient id="redglow" cx=".5" cy=".4" r=".5"><stop offset="0" stop-color="#ff5a4a" stop-opacity=".8"/><stop offset="1" stop-color="#ff5a4a" stop-opacity="0"/></radialGradient>'
+        '<filter id="grain0"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="1"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.2 0"/></filter>'
+        '<filter id="grain1"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="8"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.2 0"/></filter>'
+        '<filter id="grain2"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="15"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.2 0"/></filter>'
+        '<filter id="grain3"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="22"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.2 0"/></filter>'
+        '<filter id="grain4"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="29"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.2 0"/></filter>'
+        '<filter id="grain5"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="36"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.2 0"/></filter>'
+        '<filter id="worn"><feTurbulence type="fractalNoise" baseFrequency=".08" numOctaves="2" seed="3" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.3 1.55" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>'
         '<pattern id="plank" width="120" height="40" patternUnits="userSpaceOnUse"><rect width="120" height="40" fill="#8a5d3b"/>'
         '<path d="M0,39 H120 M60,0 V20" stroke="#6e4629" stroke-width="3"/></pattern></defs>')
 
@@ -673,7 +680,7 @@ def s_want(T, lt, k):
     g = [wallpaper('#3a3a52', '#42425c'), rect(80, 280, 560, 330, '#22402f', extra=OL), f'<text x="130" y="380" {HAND} font-size="50" fill="#fff" opacity=".8">Тема: дроби</text>']
     g.append(bust(T, 'worried', (5, -5), top='#2c3448'))
     g.append(thought(800, 460, 380, 238, scr_game(T), ease(lt / .5)))
-    g.append(namecard('АРТЁМ, 12', '7 «Б» · ХОЧЕТ МАЙНКРАФТ', ease((lt - .2) / .4)))
+    g.append(namecard('АРТЁМ, 12', 'хочет: майнкрафт', ease((lt - .2) / .4)))
     return cam(''.join(g), 540, 960, lerp(1.0, 1.05, k))
 
 
@@ -775,11 +782,11 @@ def scene(T, key, lt, k):
         vig = True
     extra = ''
     if key == 'late':
-        extra += namecard('АРТЁМ, 12', 'КВ. 34 · ТРЕТИЙ ЭТАЖ', ease((lt - .2) / .4))
+        extra += namecard('АРТЁМ, 12', 'кв. 34 · 3 этаж · 7 «Б»', ease((lt - .2) / .4))
     if key == 'load' and lt > B['load']['dur'] - 1.2:
         extra += stamp('99%', 540, 1640, ease((lt - (B['load']['dur'] - 1.2)) / .3), -5, 90)
     if key == 'line1':
-        extra += stamp('ПРАВИЛО №1', 330, 360, ease(lt / .35), -6, 58)
+        extra += stamp('ПРАВИЛО №1', 330, 400, ease(lt / .35), -6, 58)
     if key == 'voice' and T >= wt('voice', 6):
         extra += stamp('ОТКУДА ОНО ЗНАЕТ?', 540, 1620, ease((T - wt('voice', 6) - .6) / .3), 4, 50)
     return body + extra, vig
@@ -794,6 +801,145 @@ def frame(T):
     if lt < .1:
         body += rect(0, 0, VW, VH, '#000', extra=f'opacity="{.5 * (1 - lt / .1):.2f}"')
     body += hud(T, key, lt) + subtitle(T)
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{VW}" height="{VH}" viewBox="0 0 {VW} {VH}">{DEFS}{body}</svg>'
+
+
+
+
+
+# ================================================================ ФИРМЕННЫЕ ЭЛЕМЕНТЫ AI PROTOCOL («изюминка», отличает от референса)
+PROTO = 'НЕ ОТВЕЧАЙ'; PART, PARTS = 1, 3
+
+
+def brackets():
+    g = []
+    for x, y, sx, sy in ((40, 230, 1, 1), (1040, 230, -1, 1), (40, 1860, 1, -1), (1040, 1860, -1, -1)):
+        g.append(f'<path d="M{x},{y + sy * 70} V{y} H{x + sx * 70}" stroke="#fff" stroke-width="6" fill="none" opacity=".65"/>')
+    return ''.join(g)
+
+
+def namecard(a, b, k):
+    """Досье «ДЕЛО №34» со скрепкой вместо красной плашки."""
+    if k <= 0:
+        return ''
+    x = lerp(-560, 60, ease(k))
+    return (f'<g transform="translate({x:.0f} 300) rotate(-3)" filter="url(#sh)">'
+            f'<rect x="0" y="0" width="440" height="190" fill="#efe8d6" stroke="#0b0b10" stroke-width="5"/>'
+            f'<rect x="0" y="0" width="440" height="44" fill="#d0262a"/><text x="18" y="33" {MONO} font-size="28" fill="#fff">ДЕЛО №34</text>'
+            f'<text x="20" y="104" {FONT} font-size="52" fill="#141218">{a}</text>'
+            f'<text x="20" y="160" {MONO} font-size="24" fill="#4a4a50">{b}</text>'
+            f'<path d="M380,-24 v70 q0,16 16,16 q16,0 16,-16 v-60" stroke="#8a8f99" stroke-width="7" fill="none"/></g>')
+
+
+def stamp(text, x, y, k, rot=-6, size=64):
+    """Резиновая печать: красный контур, потёртости."""
+    if k <= 0:
+        return ''
+    sc = 1.8 - .8 * ease(k)
+    w = len(text) * size * .7 + 70
+    return (f'<g transform="translate({x} {y}) rotate({rot}) scale({sc:.3f})" opacity="{min(.92, k * 2.5):.2f}">'
+            f'<g filter="url(#worn)"><rect x="{-w / 2:.0f}" y="{-size * .95:.0f}" width="{w:.0f}" height="{size * 1.45:.0f}" rx="10" fill="none" stroke="#e0262a" stroke-width="9"/>'
+            f'<rect x="{-w / 2 + 12:.0f}" y="{-size * .95 + 12:.0f}" width="{w - 24:.0f}" height="{size * 1.45 - 24:.0f}" rx="6" fill="none" stroke="#e0262a" stroke-width="3"/>'
+            f'<text y="{size * .32:.0f}" {FONT} font-size="{size}" fill="#e0262a" text-anchor="middle">{text}</text></g></g>')
+
+
+def hud(T, key, lt):
+    if key == 'q':
+        return ''
+    tm = TIMES.get(key)
+    g = [brackets()]
+    # лента «ПРОТОКОЛ»
+    g.append(f'<g transform="translate(70 140)"><rect x="0" y="-46" width="470" height="66" fill="#0b0b10" opacity=".88"/><rect x="0" y="-46" width="14" height="66" fill="#e0262a"/>'
+             f'<text x="32" y="-8" {MONO} font-size="20" fill="#8a8f99">ПРОТОКОЛ</text><text x="32" y="14" {FONT} font-size="26" fill="#fff">«{PROTO}»</text>'
+             f'<text x="330" y="-8" {MONO} font-size="20" fill="#8a8f99">ЧАСТЬ {PART}/{PARTS}</text>'
+             + ''.join(f'<rect x="{330 + i * 40}" y="0" width="32" height="12" fill="{"#e0262a" if i < PART else "#3a3f50"}"/>' for i in range(PARTS)) + '</g>')
+    # время справа, как на записи
+    if tm:
+        if key == 'load':
+            p = min(1, ease(lt / (B['load']['dur'] - .6))); val = f'{int(p * 99)}%'
+        elif key in ('nowait', 'site', 'readme'):
+            val = '0%'
+        else:
+            val = '99%'
+        rec = (T * 1.2) % 1 < .6
+        g.append(f'<g transform="translate(1010 140)" text-anchor="end"><text x="0" y="0" {MONO} font-size="52" fill="#ff4a3a" stroke="#000" stroke-width="6" paint-order="stroke">{tm}</text>'
+                 f'<circle cx="-190" cy="-18" r="10" fill="#ff4a3a" opacity="{1 if rec else .2}"/>'
+                 f'<text x="0" y="40" {MONO} font-size="24" fill="#cfd3dc" stroke="#000" stroke-width="5" paint-order="stroke">загрузка {val}</text></g>')
+    else:
+        g.append(f'<g transform="translate(1010 140)" text-anchor="end"><text x="0" y="0" {MONO} font-size="40" fill="#cfd3dc" stroke="#000" stroke-width="6" paint-order="stroke">АРХИВ</text>'
+                 f'<text x="0" y="40" {MONO} font-size="24" fill="#cfd3dc" stroke="#000" stroke-width="5" paint-order="stroke">−4 месяца · до ДР 122 дн</text></g>')
+    return ''.join(g)
+
+
+CW = {'Ё': .8, 'Ж': 1.05, 'Ш': 1.05, 'Щ': 1.08, 'Ы': 1.0, 'М': .95, 'Ю': 1.05, 'Ф': .95, ' ': .3, '.': .3, ',': .3, '«': .5, '»': .5, ':': .3, '—': .7, '…': .8, '?': .6, '!': .35, 'І': .35}
+
+
+def tw(w, size):
+    return sum(CW.get(c, .75) for c in w) * size
+
+
+def subtitle(T):
+    cur = [b for b in BEATS if b['start'] <= T < b['start'] + b['dur'] + .01]
+    if not cur or cur[0]['key'] == 'q':
+        return ''
+    ws = cur[0]['words']
+    i = max([j for j, (w, s, e) in enumerate(ws) if s <= T] or [0])
+    a = (i // 3) * 3
+    ch = [w.upper() for w, _, _ in ws[a:a + 3]]
+    size = 76
+    gap = size * .3
+    tot = sum(tw(w, size) for w in ch) + gap * (len(ch) - 1)
+    if tot > 960:
+        size = int(size * 960 / tot); gap = size * .3; tot = sum(tw(w, size) for w in ch) + gap * (len(ch) - 1)
+    x = 540 - tot / 2; y = 1400
+    g = []
+    for j, w in enumerate(ch):
+        ww = tw(w, size)
+        if a + j == i:
+            g.append(f'<rect x="{x - 12:.0f}" y="{y - size * .92:.0f}" width="{ww + 24:.0f}" height="{size * 1.15:.0f}" fill="#e0262a" transform="rotate(-2 {x + ww / 2:.0f} {y})"/>')
+        g.append(f'<text x="{x + ww / 2:.0f}" y="{y}" {FONT} font-size="{size}" fill="#fff" text-anchor="middle" stroke="#000" stroke-width="{0 if a + j == i else 11}" paint-order="stroke" stroke-linejoin="round">{w}</text>')
+        x += ww + gap
+    return '<g filter="url(#sh)">' + ''.join(g) + '</g>'
+
+
+def glitch(T, lt):
+    if lt >= .16:
+        return ''
+    k = 1 - lt / .16
+    rnd = lambda n: (math.sin(n * 12.9898 + int(T * 30) * 78.233) * 43758.5453) % 1
+    g = []
+    for i in range(7):
+        y = rnd(i) * 1920; h = 8 + rnd(i + 20) * 60; dx = (rnd(i + 40) - .5) * 160
+        c = '#ff2a3a' if i % 2 else '#2ae0ff'
+        g.append(f'<rect x="{dx:.0f}" y="{y:.0f}" width="1080" height="{h:.0f}" fill="{c}" opacity="{.35 * k:.2f}" style="mix-blend-mode:screen"/>')
+    g.append(rect(0, 0, 1080, 1920, '#fff', extra=f'opacity="{.12 * k:.2f}"'))
+    return ''.join(g)
+
+
+def grain(T):
+    return f'<rect width="1080" height="1920" filter="url(#grain{int(T * 30) % 6})" opacity=".09"/>'
+
+
+def s_q(T, lt):
+    g = [rect(0, 0, 1080, 1920, '#000'), brackets()]
+    g.append(f'<g opacity="{ease(lt / .3):.2f}"><text x="540" y="560" {FONT} font-size="74" fill="#fff" text-anchor="middle">ПРОТОКОЛ</text>'
+             f'<text x="540" y="650" {FONT} font-size="74" fill="#e0262a" text-anchor="middle">НЕ ЗАВЕРШЁН</text>'
+             f'<text x="540" y="730" {MONO} font-size="30" fill="#8a8f99" text-anchor="middle">«{PROTO}» · часть {PART} из {PARTS}</text>'
+             + ''.join(f'<rect x="{390 + i * 104}" y="760" width="92" height="16" fill="{"#e0262a" if i < PART else "#3a3f50"}"/>' for i in range(PARTS)) + '</g>')
+    g.append(f'<g opacity="{ease((lt - .5) / .4):.2f}"><text x="540" y="1060" {FONT} font-size="70" fill="#fff" text-anchor="middle">А ТЫ БЫ <tspan fill="#e0262a">ОТВЕТИЛ</tspan>?</text>'
+             f'<text x="540" y="1140" {FONT} font-size="38" fill="#ccc" text-anchor="middle">пиши в комментариях ↓</text></g>')
+    g.append(f'<svg x="390" y="1300" width="300" height="188" viewBox="0 0 800 500" opacity="{ease((lt - .9) / .4):.2f}">{scr_face(T, 1.3)}</svg>')
+    g.append(f'<image x="480" y="1560" width="120" height="117" opacity="{ease((lt - 1.1) / .4):.2f}" href="data:image/png;base64,{LOGO}"/>')
+    return ''.join(g)
+
+
+def frame(T):
+    b = next((x for x in reversed(BEATS) if T >= x['start']), BEATS[0])
+    key, lt = b['key'], T - b['start']; k = min(1, lt / max(.1, b['dur']))
+    body, vig = scene(T, key, lt, k)
+    if vig:
+        body += rect(0, 0, VW, VH, 'url(#vig)', extra='opacity=".9"')
+    body += grain(T) + glitch(T, lt) + hud(T, key, lt) + subtitle(T)
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{VW}" height="{VH}" viewBox="0 0 {VW} {VH}">{DEFS}{body}</svg>'
 
 
