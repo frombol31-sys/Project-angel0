@@ -516,7 +516,7 @@
 ---
 
 ## Шортс: если компьютер заговорил с тобой — не отвечай. Часть 1 (AI Protocol, 2.5D Ремастер)
-Файл: `videos/short_Kompyuter_chast1.mp4` (1:24)
+Файл: `videos/short_Kompyuter_chast1_TemnySerial.mp4` (1:24, стиль «Тёмный сериал»; старая 2.5D-версия — `short_Kompyuter_chast1.mp4`)
 
 **Название:** Если компьютер заговорил с тобой — НЕ ОТВЕЧАЙ 😶 Часть 1 #shorts
 
