@@ -414,6 +414,7 @@ let NEXT_ID = 1;
 export class Train {
   constructor(typeKey, track, x, scene, seed = Math.random() * 1e9) {
     this.id = NEXT_ID++;
+    this.seed = seed;
     this.typeKey = typeKey;
     this.type = TYPES[typeKey];
     this.track = track;
@@ -663,6 +664,7 @@ export class Train {
 }
 
 export class TrainManager {
+  static prefix = 0; // у каждого игрока свой диапазон номеров поездов, чтобы после смены хоста не было совпадений
   constructor(scene) {
     this.scene = scene;
     this.trains = [];
@@ -733,6 +735,39 @@ export class TrainManager {
   }
 
   // страховка: два состава на одном пути не могут пересекаться. Задний отводим назад и останавливаем.
+  // --- мультиплеер: снимок у хоста и применение у гостя ---
+  // сетевой номер поезда: у хоста — свой, у гостя — номер, присланный хостом
+  static nid(t) { return t.netId ?? TrainManager.prefix + t.id; }
+  clearAll() { for (const t of this.trains) t.dispose(); this.trains.length = 0; }
+  snapshot() {
+    return this.trains.map((t) => [TrainManager.nid(t), t.typeKey, t.track, Math.round(t.x * 100) / 100, Math.round(t.v * 100) / 100,
+      t.state === 'dwell' ? 1 : 0, Math.round(t.dwell * 10) / 10, t.stopIdx ?? null, Math.floor(t.seed)]);
+  }
+  applySnapshot(list, lag = 0) {
+    const seen = new Set();
+    for (const [id, typeKey, track, x, v, dwell, dw, stopIdx, seed] of list) {
+      if (!TYPES[typeKey] || (track !== 0 && track !== 1)) continue;
+      seen.add(id);
+      let t = this.trains.find((q) => TrainManager.nid(q) === id);
+      const hx = x + (dwell ? 0 : v * TRACK_DIR[track] * lag); // где поезд хоста сейчас, с учётом задержки
+      if (!t) {
+        t = new Train(typeKey, track, hx, this.scene, seed);
+        t.netId = id; this.trains.push(t);
+      }
+      const err = hx - t.x;
+      // мелкое расхождение догоняем плавно, крупное — сразу
+      if (Math.abs(err) > 25) t.x = hx; else t.x += err * 0.35;
+      t.group.position.x = t.x;
+      if (dwell && t.state !== 'dwell') { t.flags.arrived = true; }
+      if (!dwell && t.state === 'dwell') t.flags.departed = true;
+      t.v = v; t.state = dwell ? 'dwell' : 'run'; t.dwell = dw; t.stopIdx = stopIdx;
+    }
+    for (let i = this.trains.length - 1; i >= 0; i--) {
+      const t = this.trains[i];
+      if (!seen.has(TrainManager.nid(t)) && !t.ridden) { t.dispose(); this.trains.splice(i, 1); }
+    }
+  }
+
   separate() {
     const L = this.trains;
     for (let i = 0; i < L.length; i++) for (let j = 0; j < L.length; j++) {
@@ -749,21 +784,28 @@ export class TrainManager {
   update(dt, px, carrier) {
     for (const t of this.trains) t.update(dt, this.trains);
     this.separate();
-    // удаление далёких
+    // в мультиплеере у гостя поезда ведёт хост: появление и удаление — только по его снимкам
+    if (this.remote) return;
+    const xs = [px, ...(this.others || [])];
+    // удаление далёких (от всех игроков в комнате)
     for (let i = this.trains.length - 1; i >= 0; i--) {
       const t = this.trains[i];
-      const d = Math.min(Math.abs(t.x - px), Math.abs(t.tailX() - px));
-      if (t !== carrier && d > 7500) { t.dispose(); this.trains.splice(i, 1); }
+      const d = Math.min(...xs.map((x) => Math.min(Math.abs(t.x - x), Math.abs(t.tailX() - x))));
+      if (t !== carrier && !t.ridden && d > 7500) { t.dispose(); this.trains.splice(i, 1); }
     }
+    // поезда появляются по очереди возле каждого игрока
+    this.spawnFor = ((this.spawnFor || 0) + 1) % xs.length;
+    px = xs[this.spawnFor];
     // появление новых
     for (let track = 0; track < 2; track++) {
       this.spawnTimer[track] -= dt;
       const onTrack = this.trains.filter((t) => t.track === track);
-      if (this.spawnTimer[track] > 0 || onTrack.length >= 3) continue;
+      if (this.spawnTimer[track] > 0 || onTrack.length >= 3 * xs.length) continue;
       const dir = TRACK_DIR[track];
       const sx = px - dir * (2300 + Math.random() * 1200);
       const type = this.pickType();
-      const clear = onTrack.every((t) => Math.abs(t.x - sx) > 1800 && Math.abs(t.tailX() - sx) > 1800) && this.spanFree(type, track, sx, 400);
+      const clear = onTrack.every((t) => Math.abs(t.x - sx) > 1800 && Math.abs(t.tailX() - sx) > 1800) && this.spanFree(type, track, sx, 400)
+        && onTrack.filter((t) => Math.abs(t.x - px) < 7500).length < 3;
       if (!clear) { this.spawnTimer[track] = 3; continue; }
       const tr = new Train(type, track, sx, this.scene);
       tr.v = tr.type.vmax * 0.7;

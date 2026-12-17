@@ -21,6 +21,7 @@ import { Phone } from './phone.js';
 import { Story, ENDINGS, ENDING_ORDER, unlockedEndings } from './story.js';
 import { Intro } from './intro.js';
 import { makeCast } from './cast.js';
+import { Net } from './net.js';
 import { LifeSystem } from './life.js';
 import { setTrainWet } from './trains.js';
 import { Loader } from './loader.js';
@@ -399,6 +400,7 @@ async function boot() {
     b.addEventListener('touchstart', (e) => {
       e.preventDefault(); e.stopPropagation(); audio.init(); lastTouch = performance.now();
       if (b.dataset.key === 'Pause') { setState('pause'); return; }
+      if (b.dataset.key === 'Chat') { net.openChat(); return; }
       if (b.dataset.press) { keys[b.dataset.press] = true; b.classList.add('active'); return; }
       if (b.dataset.hold) { keys[b.dataset.hold] = !keys[b.dataset.hold]; b.classList.toggle('active', keys[b.dataset.hold]); return; }
       pressed[b.dataset.key] = true; b.classList.add('active');
@@ -407,6 +409,7 @@ async function boot() {
     b.addEventListener('click', () => {
       if (performance.now() - lastTouch < 800) return; // после касания браузер шлёт ещё и click — не нажимаем дважды
       if (b.dataset.key === 'Pause') setState('pause');
+      else if (b.dataset.key === 'Chat') net.openChat();
       else if (b.dataset.press) { /* только удержание пальцем */ }
       else if (b.dataset.hold) { keys[b.dataset.hold] = !keys[b.dataset.hold]; b.classList.toggle('active', keys[b.dataset.hold]); }
       else pressed[b.dataset.key] = true;
@@ -419,13 +422,47 @@ async function boot() {
     onSens: () => {},
     onVol: (v) => audio.setVolume(v),
     onQuality: (v) => applyQuality(v),
-    onToMenu: () => setState('menu'),
+    onToMenu: () => { net.leave(); setState('menu'); },
   });
   audio.volume = settings.vol;
-  const btnE = document.getElementById('btnE'), btnUp = document.getElementById('btnUp'), handBtns = [document.getElementById('btnHandL'), document.getElementById('btnHandR')];
+  const btnChat = document.getElementById('btnChat'), btnE = document.getElementById('btnE'), btnUp = document.getElementById('btnUp'), handBtns = [document.getElementById('btnHandL'), document.getElementById('btnHandR')];
   game.touch = TOUCH;
   const phone = new Phone({ game, trains, weather, audio });
   const story = new Story({ game, ui, audio });
+  // --- мультиплеер ---
+  const net = new Net({ scene, game, trains, weather, ui, audio });
+  window.__z.net = net;
+  { const storyTrick = game.onTrick; game.onTrick = (n) => { if (storyTrick) storyTrick(n); net.trick(n); }; }
+  const MPKEY = 'zaceper.mp.v1';
+  let mpSet = {}; try { mpSet = JSON.parse(localStorage.getItem(MPKEY) || '{}') || {}; } catch (e) { /* */ }
+  const mpName = document.getElementById('mpName'), mpServer = document.getElementById('mpServer'), mpCode = document.getElementById('mpCode'), mpStatus = document.getElementById('mpStatus');
+  mpName.value = mpSet.name || ''; mpServer.value = mpSet.server || '';
+  for (const el of [mpName, mpServer, mpCode]) { el.addEventListener('keydown', (e) => e.stopPropagation()); el.addEventListener('keyup', (e) => e.stopPropagation()); }
+  mpCode.addEventListener('input', () => { mpCode.value = mpCode.value.replace(/\D/g, '').slice(0, 4); });
+  const mpSay = (t, err) => { mpStatus.textContent = t; mpStatus.classList.toggle('err', !!err); };
+  async function mpGo(create) {
+    const name = mpName.value.trim() || 'Игрок', server = mpServer.value.trim(), code = mpCode.value.trim();
+    if (!server) { mpSay('Укажи адрес сервера', true); mpServer.focus(); return; }
+    if (!create && code.length !== 4) { mpSay('Код комнаты — 4 цифры', true); mpCode.focus(); return; }
+    try { localStorage.setItem(MPKEY, JSON.stringify({ name, server })); } catch (e) { /* */ }
+    mpSay('Подключаюсь…');
+    try {
+      const w = await net.connect(server, name, create ? null : code);
+      mpSay('');
+      story.stop(); audio.init();
+      if (!net.isHost) net.needTeleport = true; // гостя — к хосту
+      setState('play'); lockPointer();
+      ui.toast(create ? `Комната ${w.room} создана — скажи код друзьям` : `Ты в комнате ${w.room}`);
+    } catch (e) { mpSay(e.message || 'Ошибка подключения', true); }
+  }
+  document.getElementById('mpCreate').onclick = () => mpGo(true);
+  document.getElementById('mpJoin').onclick = () => mpGo(false);
+  net.onTeleport = (x) => {
+    const k = stationIndexAt(x);
+    game.p.set(k * STATION_SPACING + 8 + Math.random() * 8, PLATFORM_H, (Math.random() - 0.5) * 2);
+    game.vel.set(0, 0, 0); game.mode = 'walk'; game.carrier = null; game.attach = null; game.hands = [null, null];
+    ui.toast(`Ты на станции «${stationName(k)}», рядом с хостом`);
+  };
   // --- Лёха на месте встречи и разговор сценкой ---
   const npcs = {}, NPC_WITH = { lexa: 'Лёхой', vika: 'Викой', guard: 'Серёгой', driver: 'Петровичем' };
   const npcOf = (k) => npcs[k] || (npcs[k] = makeCast(scene, k));
@@ -527,13 +564,13 @@ async function boot() {
   ui.on('resume', () => { audio.init(); setState('play'); lockPointer(); });
   ui.on('respawn', () => { ragdoll.stop(); fx.clearDecals(); audio.deathMuffle(false); timeScale = 1; death = null; deathArc = 0; game.respawn();
     const k = Math.round(game.p.x / STATION_SPACING);
-    if (!trains.trains.some((t) => t.state === 'dwell' ? Math.abs(t.x - game.p.x) < 400 : Math.abs(t.x - game.p.x) < 2600)) {
+    if (!trains.remote && !trains.trains.some((t) => t.state === 'dwell' ? Math.abs(t.x - game.p.x) < 400 : Math.abs(t.x - game.p.x) < 2600)) {
       let ty = trains.pickType(); for (let n = 0; n < 12 && ((k % TYPES[ty].stopEvery) + TYPES[ty].stopEvery) % TYPES[ty].stopEvery; n++) ty = trains.pickType();
       const tr = Math.random() < 0.5 ? 0 : 1;
       if (trains.trains.every((t) => t.track !== tr || Math.abs(t.x - game.p.x) > 900)) trains.spawnAtStation(ty, tr, k, 35);
     }
     setState('play'); lockPointer(); });
-  ui.on('dead', () => { setState('dead'); if (document.pointerLockElement) document.exitPointerLock(); });
+  ui.on('dead', () => { net.died(); setState('dead'); if (document.pointerLockElement) document.exitPointerLock(); });
   ui.on('closeShop', () => closeShop());
   ui.on('openShop', () => { });
   let shopFrom = 'play';
@@ -545,6 +582,7 @@ async function boot() {
   ui.on('tick', () => audio.tone && audio.tone(1800, 0.02, 0.04, 'square'));
   const btnStory = document.getElementById('btnStory');
   btnStory.onclick = () => {
+    net.leave();
     audio.init(); story.start(); setState('play'); lockPointer();
     if (story.idx < story.missions.length) ui.toast(TOUCH ? 'Сюжет: открой телефон — Лёха пишет' : 'Сюжет: Tab — телефон, Лёха пишет');
   };
@@ -697,7 +735,8 @@ async function boot() {
       if ((death.t > 3.8 || (death.skip && death.t > 0.8)) && !death.shown) { death.shown = true; ui.showDeath(death.cause, death.lost); }
     }
     const dt = rdt * timeScale * (state === 'intro' ? intro.timeScale : 1);
-    const running = state === 'play' || state === 'dead' || state === 'menu' || state === 'intro';
+    // в мультиплеере мир не останавливается на паузе: поезда должны идти у всех
+    const running = state === 'play' || state === 'dead' || state === 'menu' || state === 'intro' || (net.active && (state === 'pause' || state === 'shop'));
     const input = {
       f: keys.KeyW || keys.ArrowUp, b: keys.KeyS || keys.ArrowDown, l: keys.KeyA || keys.ArrowLeft, r: keys.KeyD || keys.ArrowRight,
       jx: stick.jx, jy: stick.jy,
@@ -709,6 +748,7 @@ async function boot() {
     if (talk) { for (const k in input) input[k] = 0; input.hands = [false, false]; }
     if (state === 'play') {
       if (talk) { if (pressed.KeyE || pressed.Space || pressed.Enter) nextLine(); for (const k in pressed) delete pressed[k]; }
+      if (net.active && (pressed.Enter || pressed.KeyT) && !talk) { for (const k in keys) keys[k] = false; net.openChat(); for (const k in pressed) delete pressed[k]; }
       if (pressed.Tab) togglePhone();
       if (pressed.KeyE) { if (nearLexa) startTalk(); else game.interact(); }
       if (pressed.KeyQ) game.useDrink();
@@ -720,7 +760,9 @@ async function boot() {
 
     const carrier = game.mode === 'hang' || game.mode === 'climb' ? game.attach.train : game.carrier;
     if (running) {
+      for (const t of trains.trains) t.ridden = t === carrier;
       trains.update(dt, game.p.x, carrier);
+      net.update(dt, carrier);
       if (state === 'play') {
         aimV.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
         aimRay.origin.copy(camera.position); aimRay.dir.copy(aimV);
@@ -991,6 +1033,7 @@ async function boot() {
     // HUD
     if (TOUCH) {
       btnUp.classList.toggle('hidden', !(game.mode === 'hang' && game.attach && game.attach.pt.side !== 0));
+      btnChat.classList.toggle('hidden', !net.active);
       btnE.classList.toggle('hidden', !(nearLexa || (game.mode === 'walk' && !game.carrier && world.kioskNear(game.p))));
       btnE.textContent = nearLexa ? 'Говорить' : 'Ларёк';
 

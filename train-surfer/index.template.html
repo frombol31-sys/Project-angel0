@@ -217,6 +217,19 @@ body.touch #toasts{top:70px}
 .seg{display:flex;grid-column:2/4;border:1px solid rgba(255,255,255,.18)}
 .seg button{flex:1;background:none;color:#c8ccd0;border-radius:0;font:500 14px Oswald,sans-serif;padding:8px 6px;min-height:40px}
 .seg button.on{background:#ffd400;color:#111}
+input.tin{grid-column:2/4;width:100%;box-sizing:border-box;background:#1b1d20;border:1px solid rgba(255,255,255,.2);color:#fff;font:16px Inter,system-ui,sans-serif;padding:9px 12px;outline:none}
+input.tin:focus{border-color:#ffd400}
+#mpCode{grid-column:2/3}.mpj{grid-column:3/4 !important;justify-self:stretch !important}
+#mpStatus{min-height:1.4em;color:#ffd400}#mpStatus.err{color:#ff6a5f}
+#chatWrap{position:fixed;left:16px;top:200px;width:min(420px,60vw);z-index:23;font:14px/1.35 Inter,system-ui,sans-serif;color:#fff;pointer-events:none}
+#mpInfo{font-size:12px;color:rgba(255,255,255,.75);background:rgba(0,0,0,.45);padding:4px 8px;margin-bottom:4px;display:inline-block}
+#chatLog{max-height:180px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
+#chatWrap.typing #chatLog{overflow:auto;pointer-events:auto}
+.cl{background:rgba(0,0,0,.5);padding:3px 8px;transition:opacity 1.2s;word-wrap:break-word}
+.cl.sys{color:#cfd3d8;font-style:italic;border-left:3px solid #888}
+.cl.old{opacity:0}#chatWrap.typing .cl.old{opacity:1}
+#chatIn{pointer-events:auto;width:100%;box-sizing:border-box;margin-top:4px;background:rgba(0,0,0,.75);border:1px solid #ffd400;color:#fff;font:15px Inter,system-ui,sans-serif;padding:8px 10px;outline:none}
+body.touch #chatWrap{top:118px;width:44vw;font-size:12px}body.touch #chatLog{max-height:110px}
 input[type=range]{width:100%;accent-color:#ffd400;height:28px}
 .hint{font-size:12.5px;color:#ffb84d;min-height:16px;margin:-6px 0 6px 142px}
 .side .back{margin-top:22px;background:none;color:#fff;border:1px solid rgba(255,255,255,.3)}
@@ -420,6 +433,7 @@ body.talking #hud,body.talking #objective,body.talking #prompt,body.talking #tou
   <div id="inTitle"><svg viewBox="0 0 100 88" aria-hidden="true"><path d="M50 4 96 84H4Z" fill="#ffd400" stroke="#111" stroke-width="6" stroke-linejoin="round"/><path d="M55 24 36 54h13l-6 22 21-32H50l7-20Z" fill="#111"/></svg><div><b>ЗАЦЕПЕР</b><i>ЛИНИЯ 3 кВ</i></div></div>
   <div id="inFade"></div><div id="inSkip"></div></div>
 <div id="talk" class="hidden"><div class="ibar t"></div><div class="ibar b"></div><div id="tkBox"><b id="tkWho"></b><span id="tkText"></span></div><div id="tkHint">Тап · E · Пробел — дальше</div></div>
+<div id="chatWrap" class="hidden"><div id="mpInfo"></div><div id="chatLog"></div><input id="chatIn" class="hidden" maxlength="200" autocomplete="off" placeholder="Сообщение… Enter — отправить, Esc — закрыть"></div>
 <div id="subs" class="hidden"></div><div id="objective" class="hidden"></div><div id="mbanner" class="mb"></div>
 
 <div id="hud" class="hidden">
@@ -442,7 +456,7 @@ body.talking #hud,body.talking #objective,body.talking #prompt,body.talking #tou
 <div id="touch" class="hidden">
   <div id="stickBase"><div id="knob"></div></div>
   <div id="ttop">
-    <button id="btnE" data-key="KeyE" class="hidden">Ларёк</button><button id="btnUp" data-key="KeyF" class="hidden">Наверх ↑</button><button data-key="Tab">Телефон<i id="phoneBtnDot" class="hidden"></i></button><button data-key="KeyV">Вид</button><button data-key="KeyQ">Энерг.</button><button data-key="KeyH">Аптечка</button><button data-key="Pause">Пауза</button>
+    <button id="btnE" data-key="KeyE" class="hidden">Ларёк</button><button id="btnUp" data-key="KeyF" class="hidden">Наверх ↑</button><button data-key="Tab">Телефон<i id="phoneBtnDot" class="hidden"></i></button><button data-key="KeyV">Вид</button><button data-key="KeyQ">Энерг.</button><button data-key="KeyH">Аптечка</button><button data-key="Chat" id="btnChat" class="hidden">Чат</button><button data-key="Pause">Пауза</button>
   </div>
   <div id="tbtns">
     <button data-hold="ShiftLeft">Бег</button><button data-key="KeyC">Присесть</button><button data-press="KeyR">Селфи</button>
@@ -476,11 +490,12 @@ body.talking #hud,body.talking #objective,body.talking #prompt,body.talking #tou
     <nav class="mnav" id="mnav">
       <button class="mi" id="btnStory" data-sfx>Сюжет</button>
       <button class="mi" id="btnPlay" data-sfx>Свободная езда</button>
+      <button class="mi" data-panel="pMulti" data-sfx>Мультиплеер</button>
       <button class="mi" data-panel="pSettings" data-sfx>Настройки</button>
       <button class="mi" data-panel="pControls" data-sfx>Управление</button>
       <button class="mi" data-panel="pTrains" data-sfx>Составы</button>
     </nav>
-    <div class="mfoot"><span class="ver">v1.3.0</span><span class="plate">Игра. На настоящей железной дороге за такое платят жизнью.</span></div>
+    <div class="mfoot"><span class="ver">v1.4.0</span><span class="plate">Игра. На настоящей железной дороге за такое платят жизнью.</span></div>
   </div>
   <aside class="profile" id="profile"></aside>
 </div>
@@ -496,6 +511,17 @@ body.talking #hud,body.talking #objective,body.talking #prompt,body.talking #tou
     </nav>
   </div>
 </div>
+
+<section class="side hidden" id="pMulti">
+  <h3>Мультиплеер</h3>
+  <div class="set"><label for="mpName">Ник</label><input class="tin" id="mpName" maxlength="16" autocomplete="off" placeholder="Как тебя звать"></div>
+  <div class="set"><label for="mpServer">Сервер</label><input class="tin" id="mpServer" autocomplete="off" spellcheck="false" placeholder="например: zaceper.onrender.com"></div>
+  <div class="set"><label>Новая</label><button class="ghost" id="mpCreate">Создать комнату</button></div>
+  <div class="set"><label for="mpCode">Код</label><input class="tin" id="mpCode" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="1234"><button class="ghost mpj" id="mpJoin">Войти</button></div>
+  <div class="hint" id="mpStatus"></div>
+  <p class="hint">До 4 игроков в комнате. Тот, кто создал комнату, — хост: у него идут поезда, время и погода. Сюжет в мультиплеере выключен — это совместная свободная езда.<br><br>Чат: <b>Enter</b> или <b>T</b>, на телефоне — кнопка «Чат».<br><br>Сервер запускает кто-то из вас: инструкция в файле <code>server/README.md</code>.</p>
+  <button class="back" data-sfx>Назад</button>
+</section>
 
 <section class="side hidden" id="pSettings">
   <h3>Настройки</h3>
