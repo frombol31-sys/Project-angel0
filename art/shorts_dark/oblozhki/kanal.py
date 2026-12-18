@@ -66,7 +66,7 @@ def k_blind():
     for x, y, s in ((860, 640, .24), (960, 660, .28), (1060, 700, .36), (800, 720, .4)):
         g.append(gen.blind_person(x, y, s, mouth='open', brows='worried'))
     g += [spot(1400, 520, 900, .6), glow(1400, 470, 460, 520, '#5dff9a', .45),
-          gen.blind_person(1420, 1560, 1.85, mouth='open', brows='worried'), eyes([(1358, 570), (1470, 570)], '#d9ffe6', 16),
+          gen.blind_person(1420, 1560, 1.85, mouth='open', brows='worried'),
           hero(500, 2060, 2.6, mouth='line', brows='worried', look=(16, 0), arms=(8, (0, -495)), extras=('zip', 'backpack', 'sweat')),
           note(600, 975, '10 ПРАВИЛ'), o.vig(.85),
           title('НЕ ДЫШИ', 'ОНИ ТЕБЯ СЛЫШАТ', '#5dff8a'), chip('ДЕНЬ 1', '#1f9a4a'), tag('ПРАВИЛО №1'), logo()]
@@ -97,7 +97,7 @@ def k_office(subj):
         g.append(poly([(lerp(800, 1140, k), lerp(40, 225, k)), (lerp(1600, 1260, k), lerp(40, 225, k)),
                        (lerp(1570, 1250, k), lerp(70, 236, k)), (lerp(830, 1150, k), lerp(70, 236, k))], '#e8f4ff', extra='opacity=".9"'))
     g += [spot(1420, 520, 900, .7), glow(1420, 560, 520, 560, '#ff7a1a', .6),
-          subj.subject0(1420, 1240, 1.25, smile=.9), eyes([(1388, 318), (1460, 318)], '#ff8a1a', 12),
+          subj.subject0(1420, 1240, 1.25, smile=.9),
           hero(500, 2070, 2.6, mouth='o', brows='worried', look=(18, -4), arms=(8, -8), extras=('zip', 'sweat')),
           note(600, 975, '6 ПРАВИЛ', col='#e8701a'), o.vig(.85),
           title('НЕ ЕШЬ', 'ЕГО ТОРТ', '#ffa31a'), chip('03:33', '#e8701a'), tag('ПРАВИЛО №4'), logo()]
@@ -112,7 +112,7 @@ def k_train(E):
         x0, x1 = lerp(0, 1040, k), lerp(0, 1040, k + .16)
         g.append(poly([(x0, lerp(120, 310, k)), (x1, lerp(120, 310, k + .16)), (x1, lerp(1080, 640, k + .16)), (x0, lerp(1080, 640, k))], '#8a6a44', extra='stroke="#3a2416" stroke-width="8"'))
     g += [spot(1420, 480, 900, .72), glow(1420, 480, 520, 600, '#ff3c8c', .5),
-          E.mimic(1420, 1160, 1.55, reveal=1.0), eyes([(1381, 318), (1461, 318)], '#ff3c8c', 12),
+          E.mimic(1420, 1160, 1.55, reveal=1.0),
           hero(500, 2070, 2.6, mouth='o', brows='worried', look=(18, -2), arms=(8, -8), extras=('zip', 'sweat')),
           note(600, 975, '12 ПРАВИЛ', col='#c81e6a'), o.vig(.85),
           title('ЭТО НЕ ТВОЯ', 'СЕСТРА', '#ff4f9a'), chip('03:00', '#b0175a'), tag('ВАГОН 13'), logo()]
@@ -130,7 +130,7 @@ def k_taiga(B):
         y = lerp(vy + 300, H - 40, k ** 1.2); x = lerp(1380, 1160, k) + (1 if i % 2 else -1) * lerp(20, 60, k)
         g.append(f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{lerp(22, 50, k):.0f}" ry="{lerp(10, 24, k):.0f}" fill="#6a7a86"/>')
     g += [spot(1420, 480, 900, .6), glow(1420, 480, 500, 520, '#8ec4ff', .5),
-          B.bear(1420, 1090, 1.35, rear=True), eyes([(1374, 240), (1464, 240)], '#ffd23a', 14), B.snowfall(2.0, 160, 300, 400, size=4),
+          B.bear(1420, 1090, 1.35, rear=True), B.snowfall(2.0, 160, 300, 400, size=4),
           B.me(500, 2000, 2.5, mouth='o', brows='worried', look=(16, -4), arms=(60, -20), extras=('zip', 'sweat')),
           note(600, 975, '10 ПРАВИЛ', col='#1f6fc8'), o.vig(.85),
           title('ОН ИДЁТ', 'ПО ТВОИМ СЛЕДАМ', '#8fd4ff'), chip('−40°', '#1f6fc8'), tag('ДЕНЬ 7'), logo()]
