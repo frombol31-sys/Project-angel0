@@ -15,7 +15,7 @@ def title(l1, l2, col, x=46):
         return min(mx, int(1060 / (len(t) * .66)))
     s1, s2 = sz(l1, 150), sz(l2, 150)
     return (f'<text x="{x}" y="{24 + s1 * .78:.0f}" {FONT} {STK} font-size="{s1}" fill="#fff">{l1}</text>'
-            f'<text x="{x}" y="{40 + s1 * .78 + s2 * .86:.0f}" {FONT} {STK} font-size="{s2}" fill="{col}">{l2}</text>')
+            f'<text x="{x}" y="{40 + s1 * .78 + s2 * .86:.0f}" {FONT} {STK} font-size="{s2}" fill="#ff2a2a">{l2}</text>')
 
 
 def chip(text, col, x=1880, y=36):
@@ -34,7 +34,7 @@ def note(x, y, text, rot=-8, col='#d8282a'):
     for i in range(3):
         w = random.randint(150, 290)
         g.append(f'<path d="M-130,{20 + i * 38} q{w / 4},-10 {w / 2},0 t{w / 2},0" stroke="#3b4a7a" stroke-width="5" fill="none" opacity=".7"/>')
-    g.append(f'<text x="10" y="-62" {FONT} font-size="58" fill="{col}" text-anchor="middle">{text}</text></g>')
+    g.append(f'<text x="10" y="-62" {FONT} font-size="58" fill="#d8282a" text-anchor="middle">{text}</text></g>')
     return ''.join(g)
 
 
