@@ -403,9 +403,20 @@ body.touch .mb.start{right:auto;left:50%;transform:translateX(-50%);bottom:auto;
 #inTitle i{display:inline-block;margin-top:.5em;font-style:normal;background:#ffd400;color:#111;font-weight:700;letter-spacing:.3em;padding:.3em .8em;font-size:clamp(12px,1.5vw,20px)}
 #inStudio{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2vh;opacity:0;transition:opacity .9s}
 #inStudio.show{opacity:1}
-#inStudio svg{width:clamp(54px,7vw,96px)}
-#inStudio b{font-size:clamp(22px,3.2vw,44px);letter-spacing:.32em;font-weight:700}
-#inStudio i{font-style:normal;font-size:clamp(11px,1.3vw,16px);letter-spacing:.5em;color:#aaa;text-transform:uppercase}
+#inStudio svg{width:clamp(90px,13vw,170px);overflow:visible}
+#inStudio b{font-family:Montserrat,'Arial Black',Arial,sans-serif;font-weight:900;font-size:clamp(24px,3.6vw,50px);letter-spacing:.6em;margin-right:-.6em;opacity:0;transition:letter-spacing 1.6s cubic-bezier(.2,.7,.2,1) .7s,opacity 1s .7s}
+#inStudio.show b{letter-spacing:.08em;margin-right:-.08em;opacity:1}
+#inStudio i{font-style:normal;font-size:clamp(11px,1.3vw,16px);letter-spacing:.5em;color:#aaa;text-transform:uppercase;opacity:0;transition:opacity 1s 1.5s}
+#inStudio.show i{opacity:1}
+#inStudio .ap{transform-box:fill-box;transform-origin:center;opacity:0;transform:scale(.4)}
+#inStudio.show .ap{animation:apIn .45s cubic-bezier(.3,1.5,.5,1) calc(var(--i)*.07s) forwards}
+#inStudio .apd{transform-box:fill-box;transform-origin:center;transform:scale(0)}
+#inStudio.show .apd{animation:apDot .6s cubic-bezier(.3,1.6,.5,1) .65s forwards,apPulse 1.4s ease-in-out 1.3s infinite}
+@keyframes apIn{to{opacity:1;transform:scale(1)}}
+@keyframes apDot{to{transform:scale(1)}}
+@keyframes apPulse{50%{transform:scale(1.18);filter:drop-shadow(0 0 10px #fff)}}
+.mfoot .apc{display:inline-flex;align-items:center;gap:.4em;opacity:.7;font-weight:800;letter-spacing:.12em;font-size:11px}
+.mfoot .apc svg{width:16px;height:16px}
 body.talking #hud,body.talking #objective,body.talking #prompt,body.talking #touch,body.talking #reticle,body.talking #subs{visibility:hidden}
 #talk{position:fixed;inset:0;z-index:30;pointer-events:none;font-family:Oswald,'Arial Narrow',sans-serif;color:#fff}
 #talk .ibar{position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s cubic-bezier(.2,.7,.2,1)}
@@ -429,7 +440,7 @@ body.talking #hud,body.talking #objective,body.talking #prompt,body.talking #tou
     <div class="enBtns"><button id="enMenu">В меню</button><button id="enAgain" class="ghost">Пройти сюжет заново</button></div></div>
   <div id="enSkip">Коснись — дальше</div></div>
 <div id="intro" class="hidden"><div class="ibar t"></div><div class="ibar b"></div><div id="inCred"></div>
-  <div id="inStudio"><svg viewBox="0 0 100 88" aria-hidden="true"><path d="M50 4 96 84H4Z" fill="#ffd400" stroke="#111" stroke-width="6" stroke-linejoin="round"/><path d="M55 24 36 54h13l-6 22 21-32H50l7-20Z" fill="#111"/></svg><b>ЛИНИЯ 3 кВ</b><i>представляет</i></div>
+  <div id="inStudio"><svg class="apl" viewBox="262 168 500 500" aria-hidden="true"><defs><clipPath id="apC"><circle cx="512" cy="418" r="247"/></clipPath></defs><g clip-path="url(#apC)" fill="#fff"><rect class="ap" style="--i:7" x="270" y="175" width="143" height="145" rx="30"/><rect class="ap" style="--i:0" x="447" y="175" width="130" height="145" rx="30"/><rect class="ap" style="--i:1" x="611" y="175" width="144" height="145" rx="30"/><rect class="ap" style="--i:6" x="270" y="355" width="143" height="130" rx="30"/><rect class="ap" style="--i:2" x="611" y="355" width="144" height="130" rx="30"/><rect class="ap" style="--i:5" x="270" y="517" width="143" height="145" rx="30"/><rect class="ap" style="--i:4" x="447" y="517" width="130" height="145" rx="30"/><rect class="ap" style="--i:3" x="611" y="517" width="144" height="145" rx="30"/></g><circle class="apd" cx="512" cy="420" r="43" fill="#fff"/></svg><b>AI&nbsp;PROTOCOL</b><i>представляет</i></div>
   <div id="inTitle"><svg viewBox="0 0 100 88" aria-hidden="true"><path d="M50 4 96 84H4Z" fill="#ffd400" stroke="#111" stroke-width="6" stroke-linejoin="round"/><path d="M55 24 36 54h13l-6 22 21-32H50l7-20Z" fill="#111"/></svg><div><b>ЗАЦЕПЕР</b><i>ЛИНИЯ 3 кВ</i></div></div>
   <div id="inFade"></div><div id="inSkip"></div></div>
 <div id="talk" class="hidden"><div class="ibar t"></div><div class="ibar b"></div><div id="tkBox"><b id="tkWho"></b><span id="tkText"></span></div><div id="tkHint">Тап · E · Пробел — дальше</div></div>
@@ -495,7 +506,7 @@ body.talking #hud,body.talking #objective,body.talking #prompt,body.talking #tou
       <button class="mi" data-panel="pControls" data-sfx>Управление</button>
       <button class="mi" data-panel="pTrains" data-sfx>Составы</button>
     </nav>
-    <div class="mfoot"><span class="ver">v1.4.0</span><span class="plate">Игра. На настоящей железной дороге за такое платят жизнью.</span></div>
+    <div class="mfoot"><span class="ver">v1.5.0</span><span class="apc"><svg  viewBox="262 168 500 500" aria-hidden="true"><defs><clipPath id="apC2"><circle cx="512" cy="418" r="247"/></clipPath></defs><g clip-path="url(#apC2)" fill="#fff"><rect x="270" y="175" width="143" height="145" rx="30"/><rect x="447" y="175" width="130" height="145" rx="30"/><rect x="611" y="175" width="144" height="145" rx="30"/><rect x="270" y="355" width="143" height="130" rx="30"/><rect x="611" y="355" width="144" height="130" rx="30"/><rect x="270" y="517" width="143" height="145" rx="30"/><rect x="447" y="517" width="130" height="145" rx="30"/><rect x="611" y="517" width="144" height="145" rx="30"/></g><circle cx="512" cy="420" r="43" fill="#fff"/></svg>AI PROTOCOL</span><span class="plate">Игра. На настоящей железной дороге за такое платят жизнью.</span></div>
   </div>
   <aside class="profile" id="profile"></aside>
 </div>
