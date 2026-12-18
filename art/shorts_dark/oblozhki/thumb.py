@@ -16,6 +16,8 @@ W, H = 1280, 720
 DEFS = S.DEFS.replace('</defs>', '<radialGradient id="redwall" cx=".55" cy=".45" r=".75"><stop offset="0" stop-color="#d8442a"/>'
                       '<stop offset=".6" stop-color="#8a1c12"/><stop offset="1" stop-color="#2a0806"/></radialGradient>'
                       '<radialGradient id="eyeglow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff2a1a" stop-opacity=".9"/><stop offset="1" stop-color="#ff2a1a" stop-opacity="0"/></radialGradient>'
+                      '<radialGradient id="warmglow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffb040" stop-opacity=".9"/><stop offset="1" stop-color="#ffb040" stop-opacity="0"/></radialGradient>'
+                      '<radialGradient id="coldglow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#9ec4ff" stop-opacity=".9"/><stop offset="1" stop-color="#9ec4ff" stop-opacity="0"/></radialGradient>'
                       '<linearGradient id="dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16131c"/><stop offset="1" stop-color="#050408"/></linearGradient></defs>')
 OLT = 'stroke="#0b0b10" stroke-width="14" paint-order="stroke" stroke-linejoin="round"'
 
@@ -199,31 +201,115 @@ def crossed(icon, x, y, size=90):
             f'<path d="M{-size * .6:.0f},{-size * .6:.0f} L{size * .6:.0f},{size * .6:.0f}" stroke="#e8262a" stroke-width="14" stroke-linecap="round"/></g>')
 
 
-BG = rect(0, 0, W, H, 'url(#redwall)')
-LONG = {
-    '1_Vse_oslepli_NEW': svg(BG + city() + creature(820, 420, .62, skin='#d9b08c', eye='#f4f8ff', hair='#3a2416', mouth='flat', body='#3a4a6a', arms_up=True)
-                             + creature(1120, 400, .75, skin='#e3b890', eye='#f4f8ff', hair='#6a3a20', mouth='flat', body='#6a3a4a', arms_up=True)
-                             + hero(440, 540, .46) + paper('10 ПРАВИЛ', 190, 600, -8) + vign()
-                             + title('ТОЛЬКО ТЫ', 'ВСЁ ВИДИШЬ') + clock('ДЕНЬ 1') + rule_tag()),
-    '2_Otklyuchili_vsyo_NEW': svg(BG + city() + rect(760, 130, 460, 470, 'url(#dark)', extra='stroke="#4a2a1a" stroke-width="22"') + rect(980, 130, 20, 470, '#4a2a1a')
-                                  + creature(990, 420, .5, skin='#2a2a30', eye='#ff2a1a', mouth='flat', body='#141218', glow=True)
-                                  + crossed('💡', 820, 640, 70) + crossed('🚿', 990, 640, 70) + crossed('🔥', 1160, 640, 70)
-                                  + hero(440, 540, .46) + paper('10 ПРАВИЛ', 190, 600, -8) + vign()
-                                  + title('ОТКЛЮЧИЛИ', 'ВСЁ СРАЗУ') + clock('00:00')),
-    '3_Nochnoy_obhodchik_NEW': svg(BG + city() + blocky(1000, 390, .72) + cake(780, 600, .7)
-                                   + hero(430, 540, .46) + paper('6 ПРАВИЛ', 190, 600, -8) + vign()
-                                   + title('НЕ ЕШЬ', 'ЕГО ТОРТ') + clock('03:33') + rule_tag('ПРАВИЛО №2')),
-    '4_Nochnoy_poezd_NEW': svg(BG + rect(0, 0, W, H, '#2a0a08', extra='opacity=".35"') + train_window(740, 120, 500, 470)
-                               + f'<svg x="740" y="120" width="500" height="470"><g>{creature(250, 260, .85, skin="#e8e0d4", eye="#ff2a1a", mouth="teeth", body="#1c2030")}</g></svg>'
-                               + hero(430, 540, .46) + paper('10 ПРАВИЛ', 190, 600, -8) + vign()
-                               + title('НЕ ОГЛЯДЫВАЙСЯ', 'НА СТАНЦИЮ', 80) + clock('03:00') + rule_tag()),
-    '5_Taiga_NEW': svg(BG + rect(0, 520, W, 200, '#e8e4ee') + spruce(720, 560, 420) + spruce(1240, 560, 460) + spruce(640, 560, 300)
-                       + creature(1000, 380, .8, skin='#2a1a12', eye='#ffb020', mouth='teeth', body='#20140e', arms_up=True)
-                       + rect(0, 560, W, 160, '#e8e4ee', extra='opacity=".9"') + snow()
-                       + hero(430, 540, .46) + paper('10 ПРАВИЛ', 190, 600, -8) + vign()
-                       + title('ОН ЗОВЁТ', 'ТЕБЯ ПО ИМЕНИ') + clock('−40°') + rule_tag()),
-}
-THUMBS.update(LONG)
+
+# ================================================================ версия 2.5D (по замечанию автора: перспектива, свои палитры, не всё красное)
+person = S.person
+
+
+def persp(b, wall, left, right, floor, ceil, lines=None):
+    x0, y0, x1, y1 = b
+    g = [poly([(0, 0), (W, 0), (x1, y0), (x0, y0)], ceil), poly([(0, 0), (x0, y0), (x0, y1), (0, H)], left),
+         poly([(W, 0), (x1, y0), (x1, y1), (W, H)], right), poly([(0, H), (x0, y1), (x1, y1), (W, H)], floor), rect(x0, y0, x1 - x0, y1 - y0, wall)]
+    if lines:
+        for i in range(1, 9):
+            k = i / 9
+            g.append(f'<path d="M{lerp(0, x0, 0):.0f},{H} L{lerp(x0, x1, k):.0f},{y1}" stroke="{lines}" stroke-width="3" opacity=".5"/>'.replace(f'M0,{H}', f'M{W * k:.0f},{H}'))
+        for j in range(1, 6):
+            t = (j / 6) ** 1.8
+            yy = lerp(y1, H, t); xl = lerp(x0, 0, t); xr = lerp(x1, W, t)
+            g.append(f'<path d="M{xl:.0f},{yy:.0f} H{xr:.0f}" stroke="{lines}" stroke-width="3" opacity=".5"/>')
+    return ''.join(g)
+
+
+def lerp(a, b, k):
+    return a + (b - a) * k
+
+
+GLOWID = {'#ff3a2a': 'eyeglow', '#ffb040': 'warmglow', '#9ec4ff': 'coldglow'}
+
+
+def glow(x, y, r, col, op=.5):
+    return f'<circle cx="{x}" cy="{y}" r="{r}" fill="url(#{GLOWID[col]})" opacity="{min(1, op * 2):.2f}"/>'
+
+
+def hero25(x=330, y=1110, s=1.32, top='#3a5a8a', label='10 ПРАВИЛ', mood='scared', look=(6, 0)):
+    body, hand = person(x, y, s, mood=mood, look=look, arms=((18, 140), (18, 140)), top=top, hair='#4a2c1a', skin='#eab894')
+    hx, hy = hand
+    return body + paper(label, hx - 40, hy + 30, -8)
+
+
+def tint(col, op):
+    return rect(0, 0, W, H, col, extra=f'opacity="{op}"')
+
+
+def shopwin(x0, y0, x1, y1, col):
+    return poly([(x0, y0), (x1, y0 + 30), (x1, y1 - 30), (x0, y1)], col, extra='stroke="#0b0b10" stroke-width="6"')
+
+
+TH = {}
+# 1. Все ослепли — день, серо-голубая улица
+TH['1_Vse_oslepli_NEW'] = svg(
+    persp((760, 170, 1020, 470), '#bcd4e8', '#7a8898', '#8a96a6', '#6a6e78', '#bcd4e8', '#555a66')
+    + ''.join(shopwin(60 + i * 130, 90 + i * 40, 150 + i * 120, 560 - i * 30, '#2a3a4a') for i in range(5))
+    + ''.join(rect(1080 + i * 50, 110 + i * 30, 34, 300 - i * 50, '#2a3a4a') for i in range(3))
+    + creature(890, 400, .34, skin='#d9b08c', eye='#f4f8ff', hair='#3a2416', mouth='flat', body='#4a5a7a', arms_up=True, glow=False)
+    + creature(1100, 440, .55, skin='#e3b890', eye='#f4f8ff', hair='#6a3a20', mouth='flat', body='#7a4a5a', arms_up=True, glow=False)
+    + hero25(320, 1110, 1.32) + vign() + title('ТОЛЬКО ТЫ', 'ВСЁ ВИДИШЬ') + clock('ДЕНЬ 1') + rule_tag())
+# 2. Отключили всё — тёмная синяя квартира, свеча
+TH['2_Otklyuchili_vsyo_NEW'] = svg(
+    persp((740, 190, 1000, 470), '#1a2238', '#141a2c', '#161e32', '#1e1a24', '#10141f', '#2a2a3a')
+    + rect(810, 230, 120, 240, '#05060a', extra='stroke="#3a2a1a" stroke-width="10"')
+    + creature(870, 360, .3, skin='#1a1a20', eye='#ff3a2a', mouth='flat', body='#0a0a10')
+    + rect(1060, 150, 160, 260, '#0a1020', extra='stroke="#2a3050" stroke-width="12"')
+    + crossed('💡', 1150, 520, 60) + crossed('🚿', 1050, 600, 60) + crossed('🔥', 1180, 640, 60)
+    + glow(560, 560, 260, '#ffb040', .35) + rect(548, 560, 22, 70, '#f4ecd8') + '<ellipse cx="559" cy="548" rx="10" ry="18" fill="#ffc040"/>'
+    + hero25(320, 1110, 1.32, top='#4a4a5a') + tint('#ffb040', .05) + vign() + title('ОТКЛЮЧИЛИ', 'ВСЁ СРАЗУ') + clock('00:00'))
+# 3. Ночной обходчик — зелёный офисный коридор с лампами
+TH['3_Nochnoy_obhodchik_NEW'] = svg(
+    persp((780, 200, 1000, 440), '#6a7a5a', '#4a5a40', '#56664a', '#3a4030', '#c8d8b0', '#2a3020')
+    + ''.join(rect(lerp(300, 860, k), lerp(10, 190, k), lerp(300, 60, k), lerp(26, 8, k), '#f4ffe8') for k in (0, .45, .75))
+    + ''.join(rect(1040 + i * 70, 230 + i * 20, 46, 330 - i * 40, '#4a3a2a', extra='stroke="#0b0b10" stroke-width="5"') for i in range(2))
+    + blocky(890, 330, .4) + cake(1080, 600, .6)
+    + hero25(320, 1110, 1.32, top='#3a5a6a', label='6 ПРАВИЛ') + tint('#a0ff80', .06) + vign()
+    + title('НЕ ЕШЬ', 'ЕГО ТОРТ') + clock('03:33') + rule_tag('ПРАВИЛО №2'))
+# 4. Ночной поезд — коридор вагона, жёлто-коричневый
+win = ''.join(train_window(lerp(1030, 1170, k), lerp(140, 70, k), lerp(90, 120, k), lerp(170, 300, k)) for k in (0,))
+TH['4_Nochnoy_poezd_NEW'] = svg(
+    persp((760, 190, 960, 450), '#8a6a3a', '#a07a44', '#6a4a2a', '#5a3a22', '#d8c090', '#3a2416')
+    + ''.join(poly([(lerp(960, W, k), lerp(230, 140 - 20 * k, k)), (lerp(960, W, k + .2), lerp(230, 100, k + .2)),
+                    (lerp(960, W, k + .2), lerp(400, 560, k + .2)), (lerp(960, W, k), lerp(400, 520 - 10 * k, k))], '#0a0e18', extra='stroke="#c8b080" stroke-width="10"') for k in (.05, .45))
+    + f'<svg x="1060" y="150" width="190" height="380" viewBox="-200 -260 400 800">{creature(0, 0, 1, skin="#e8e0d4", eye="#ff2a1a", mouth="teeth", body="#1c2030")}</svg>'
+    + ''.join(rect(lerp(380, 820, k), lerp(20, 180, k), lerp(160, 40, k), 18, '#fff4c8') for k in (0, .5))
+    + hero25(320, 1110, 1.32, top='#6a3a3a') + tint('#ffc060', .06) + vign()
+    + title('НЕ ОГЛЯДЫВАЙСЯ', 'НА СТАНЦИЮ', 80) + clock('03:00') + rule_tag())
+# 5. Тайга — ночь, синий снег
+TH['5_Taiga_NEW'] = svg(
+    rect(0, 0, W, H, '#1a2a4a') + '<circle cx="1050" cy="120" r="50" fill="#eef"/>' + glow(1050, 120, 160, '#9ec4ff', .4)
+    + poly([(0, 470), (W, 420), (W, H), (0, H)], '#dfe8f4')
+    + ''.join(spruce(x, y, h, '#0e1a2e') for x, y, h in ((620, 470, 260), (760, 450, 340), (1240, 470, 420), (900, 440, 200)))
+    + rect(160, 360, 200, 120, '#4a3020', extra='stroke="#0b0b10" stroke-width="6"') + poly([(140, 370), (260, 290), (380, 370)], '#e8eef8', extra='stroke="#0b0b10" stroke-width="6"')
+    + rect(230, 400, 50, 40, '#ffb040')
+    + creature(1000, 400, .55, skin='#20140e', eye='#ffb020', mouth='teeth', body='#20140e', arms_up=True)
+    + poly([(0, 540), (W, 500), (W, H), (0, H)], '#e8eef8', extra='opacity=".85"') + snow(90)
+    + hero25(320, 1110, 1.32, top='#7a2a2a') + vign() + title('ОН ЗОВЁТ', 'ТЕБЯ ПО ИМЕНИ') + clock('−40°') + rule_tag())
+# Манекены — ночной ТЦ, фиолетово-бирюзовый
+TH['manekeny_A'] = svg(
+    persp((760, 200, 1000, 450), '#2a2a4a', '#22224a', '#26264e', '#3a3a5c', '#1a1a34', '#5a5a80')
+    + shopwin(30, 120, 220, 560, '#4ae0e0') + shopwin(240, 170, 360, 520, '#e04ac0')
+    + rect(820, 240, 120, 210, '#05060a', extra='stroke="#8a8ab0" stroke-width="8"') + f'<text x="880" y="230" {FONT} font-size="26" fill="#cfe" text-anchor="middle">WC</text>'
+    + mannequin(880, 380, .33) + mannequin(1120, 420, .6, arm=False)
+    + hero25(320, 1110, 1.32) + vign() + title('ИХ ВСЕГДА', 'ШЕСТЬ…') + clock('03:00') + rule_tag())
+TH['manekeny_B'] = svg(
+    persp((760, 200, 1000, 450), '#2a2a4a', '#22224a', '#26264e', '#3a3a5c', '#1a1a34', '#5a5a80')
+    + shopwin(1050, 150, 1260, 560, '#4ae0e0')
+    + mannequin(820, 380, .3, arm=False) + mannequin(960, 390, .4, arm=False) + f'<g opacity=".5">{mannequin(1080, 400, .5, arm=False)}</g>' + mannequin(1180, 430, .62)
+    + hero25(320, 1110, 1.32) + vign() + title('НЕ ПЕРЕСЧИТЫВАЙ', 'МАНЕКЕНОВ', 78) + clock('03:33') + rule_tag())
+# Компьютер — синяя комната, красный экран
+TH['kompyuter_A'] = svg(
+    persp((700, 180, 1080, 470), '#232a46', '#1a2038', '#1c223a', '#2a2030', '#1b2034', '#3a3050')
+    + glow(930, 330, 260, '#ff3a2a', .35) + monitor_face(800, 220, 270)
+    + hero25(320, 1110, 1.32, label='ПРОЧТИ МЕНЯ') + tint('#ff2a1a', .05) + vign() + title('НЕ ОТВЕЧАЙ', 'КОМПЬЮТЕРУ') + clock('03:00') + rule_tag())
+THUMBS = TH
 
 RJS = r"""
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
