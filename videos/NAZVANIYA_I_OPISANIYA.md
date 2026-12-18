@@ -6,7 +6,7 @@
 ---
 
 ## 1. Все ослепли, а ты нет
-Файл: `1_Vse_oslepli_a_ty_net.mp4` · Обложки: `1_Vse_oslepli_A/B/C.jpg` (рекомендую B)
+Файл: `1_Vse_oslepli_a_ty_net.mp4` · Обложки: `1_Vse_oslepli_A/B/C.jpg`; **новая (18.12): `oblozhki/prevyu/1_Vse_oslepli_NEW.png`**
 
 **Название:**
 10 правил, если все ослепли, а ты нет
@@ -43,7 +43,7 @@
 ---
 
 ## 2. Отключили всё сразу
-Файл: `2_Otklyuchili_vsyo_srazu.mp4` · Обложки: `2_Otklyuchili_vsyo_A/B/C.jpg` (рекомендую A)
+Файл: `2_Otklyuchili_vsyo_srazu.mp4` · Обложки: `2_Otklyuchili_vsyo_A/B/C.jpg`; **новая: `oblozhki/prevyu/2_Otklyuchili_vsyo_NEW.png`**
 
 **Название:**
 10 правил, если отключили всё сразу: воду, газ и свет
@@ -80,7 +80,7 @@
 ---
 
 ## 3. Правила ночного обходчика
-Файл: `3_Nochnoy_obhodchik.mp4` · Обложки: `3_Nochnoy_obhodchik_A/B.jpg` (рекомендую A)
+Файл: `3_Nochnoy_obhodchik.mp4` · Обложки: `3_Nochnoy_obhodchik_A/B.jpg`; **новая: `oblozhki/prevyu/3_Nochnoy_obhodchik_NEW.png`**
 
 **Название:**
 Правила ночного обходчика: не ешь торт на его дне рождения
@@ -116,7 +116,7 @@
 ---
 
 ## 4. Правила ночного поезда
-Файл: `4_Nochnoy_poezd.mp4` · Обложки: `4_Nochnoy_poezd_A/B.jpg` (рекомендую A)
+Файл: `4_Nochnoy_poezd.mp4` · Обложки: `4_Nochnoy_poezd_A/B.jpg`; **новая: `oblozhki/prevyu/4_Nochnoy_poezd_NEW.png`**
 
 **Название:**
 Правила ночного поезда: никогда не оглядывайся на свою станцию
@@ -402,7 +402,7 @@
 #shorts #страшилки #хоррор #вНашемГороде #наблюдатель #кот #aiprotocol #анимация #крипипаста
 
 ## 5. Правила зимовья в сибирской тайге (стиль 2.5D)
-Файл: `5_Pravila_zimovya_v_taige.mp4` (исходники `art/taiga/`) · Обложки: `5_Taiga_A/B.jpg` (рекомендую A)
+Файл: `5_Pravila_zimovya_v_taige.mp4` (исходники `art/taiga/`) · Обложки: `5_Taiga_A/B.jpg`; **новая: `oblozhki/prevyu/5_Taiga_NEW.png`**
 
 **Название:**
 Правила зимовья в сибирской тайге: шатун не спит, а в метель зовут по имени
