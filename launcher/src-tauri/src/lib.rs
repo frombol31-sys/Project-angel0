@@ -1,9 +1,32 @@
-// Здесь будет вся «тяжёлая» логика лаунчера: скачивание версий,
-// проверка хешей, вход через Microsoft и запуск Java.
-// Пока: окно и эффект полупрозрачности.
+// Rust-часть лаунчера: окно, вход через Microsoft.
+// Дальше сюда добавятся скачивание версий, проверка хешей и запуск Java.
 
+mod auth;
+
+use auth::{AccountInfo, AuthError, DeviceCode, Endpoints, Session};
+use serde::Serialize;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use tauri::{Manager, State};
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_opener::OpenerExt;
+
+/// Client ID приложения в Microsoft Azure. Можно задать при сборке
+/// переменной окружения ANGEL_MS_CLIENT_ID или вписать сюда.
+const MS_CLIENT_ID: &str = match option_env!("ANGEL_MS_CLIENT_ID") {
+    Some(id) => id,
+    None => "",
+};
+
+fn client_id() -> Result<&'static str, AuthError> {
+    if MS_CLIENT_ID.trim().is_empty() {
+        Err(AuthError::NoClientId)
+    } else {
+        Ok(MS_CLIENT_ID.trim())
+    }
+}
+
+// ---------- Полупрозрачность ----------
 
 /// Какой эффект стекла удалось включить: "acrylic", "blur", "vibrancy" или "none".
 struct Glass(Mutex<&'static str>);
@@ -45,10 +68,150 @@ fn apply_glass(window: &tauri::WebviewWindow) -> &'static str {
     "none"
 }
 
+// ---------- Вход ----------
+
+struct Auth {
+    http: reqwest::Client,
+    endpoints: Endpoints,
+    pending: Mutex<Option<DeviceCode>>,
+    cancel: AtomicBool,
+    session: Mutex<Option<Session>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LoginCode {
+    user_code: String,
+    verification_uri: String,
+    expires_in: u64,
+}
+
+/// Файл с refresh-токеном: папка данных лаунчера, только для текущего пользователя.
+fn token_file(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_data_dir().ok().map(|d| d.join("account.json"))
+}
+
+fn save_refresh_token(app: &AppHandle, token: &str) {
+    let Some(path) = token_file(app) else { return };
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let body = serde_json::json!({ "refresh_token": token }).to_string();
+    if std::fs::write(&path, body).is_ok() {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+        }
+    }
+}
+
+fn load_refresh_token(app: &AppHandle) -> Option<String> {
+    let text = std::fs::read_to_string(token_file(app)?).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+    v.get("refresh_token")?.as_str().map(str::to_owned)
+}
+
+fn delete_refresh_token(app: &AppHandle) {
+    if let Some(path) = token_file(app) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+/// Шаг 1: получить код, который игрок введёт на странице Microsoft.
+#[tauri::command]
+async fn auth_start(auth: State<'_, Auth>) -> Result<LoginCode, AuthError> {
+    let id = client_id()?;
+    let code = auth::request_device_code(&auth.http, &auth.endpoints, id).await?;
+    let out = LoginCode {
+        user_code: code.user_code.clone(),
+        verification_uri: code.verification_uri.clone(),
+        expires_in: code.expires_in,
+    };
+    auth.cancel.store(false, Ordering::Relaxed);
+    *auth.pending.lock().unwrap() = Some(code);
+    Ok(out)
+}
+
+/// Открыть страницу входа Microsoft в браузере. Открывается только адрес,
+/// который прислал сам Microsoft, а не любой адрес из интерфейса.
+#[tauri::command]
+fn auth_open_page(app: AppHandle, auth: State<'_, Auth>) -> Result<(), String> {
+    let uri = auth.pending.lock().unwrap().as_ref().map(|c| c.verification_uri.clone());
+    let uri = uri.ok_or("Сначала начните вход")?;
+    if !uri.starts_with("https://") {
+        return Err("Неожиданный адрес страницы входа".into());
+    }
+    app.opener().open_url(uri, None::<&str>).map_err(|e| e.to_string())
+}
+
+/// Шаг 2: дождаться ввода кода и пройти всю цепочку до профиля Minecraft.
+#[tauri::command]
+async fn auth_wait(app: AppHandle, auth: State<'_, Auth>) -> Result<AccountInfo, AuthError> {
+    let id = client_id()?;
+    let code = auth.pending.lock().unwrap().take().ok_or(AuthError::Cancelled)?;
+    let tokens = auth::poll_for_token(&auth.http, &auth.endpoints, id, &code, &auth.cancel).await?;
+    let session = auth::minecraft_login(&auth.http, &auth.endpoints, &tokens.access_token).await?;
+    if let Some(rt) = &tokens.refresh_token {
+        save_refresh_token(&app, rt);
+    }
+    let info = AccountInfo::from(&session);
+    *auth.session.lock().unwrap() = Some(session);
+    Ok(info)
+}
+
+#[tauri::command]
+fn auth_cancel(auth: State<'_, Auth>) {
+    auth.cancel.store(true, Ordering::Relaxed);
+    auth.pending.lock().unwrap().take();
+}
+
+/// При запуске: войти по сохранённому refresh-токену, если он есть.
+#[tauri::command]
+async fn auth_restore(app: AppHandle, auth: State<'_, Auth>) -> Result<Option<AccountInfo>, AuthError> {
+    let Some(rt) = load_refresh_token(&app) else { return Ok(None) };
+    let id = client_id()?;
+    let tokens = match auth::refresh(&auth.http, &auth.endpoints, id, &rt).await {
+        Ok(t) => t,
+        Err(AuthError::RefreshFailed) => {
+            delete_refresh_token(&app);
+            return Err(AuthError::RefreshFailed);
+        }
+        Err(e) => return Err(e),
+    };
+    let session = auth::minecraft_login(&auth.http, &auth.endpoints, &tokens.access_token).await?;
+    if let Some(new_rt) = &tokens.refresh_token {
+        save_refresh_token(&app, new_rt);
+    }
+    let info = AccountInfo::from(&session);
+    *auth.session.lock().unwrap() = Some(session);
+    Ok(Some(info))
+}
+
+#[tauri::command]
+fn auth_logout(app: AppHandle, auth: State<'_, Auth>) {
+    delete_refresh_token(&app);
+    *auth.session.lock().unwrap() = None;
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let http = reqwest::Client::builder()
+        .user_agent(concat!("AngelLauncher/", env!("CARGO_PKG_VERSION")))
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .expect("HTTP-клиент");
+
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .manage(Glass(Mutex::new("none")))
+        .manage(Auth {
+            http,
+            endpoints: Endpoints::default(),
+            pending: Mutex::new(None),
+            cancel: AtomicBool::new(false),
+            session: Mutex::new(None),
+        })
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 let mode = apply_glass(&window);
@@ -56,7 +219,15 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![glass_mode])
+        .invoke_handler(tauri::generate_handler![
+            glass_mode,
+            auth_start,
+            auth_open_page,
+            auth_wait,
+            auth_cancel,
+            auth_restore,
+            auth_logout
+        ])
         .run(tauri::generate_context!())
         .expect("не удалось запустить Angel Launcher");
 }

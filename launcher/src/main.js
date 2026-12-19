@@ -1,6 +1,6 @@
 // Angel Launcher: логика окна.
 // Внутри Tauri доступен window.__TAURI__ (включено withGlobalTauri в tauri.conf.json).
-// В обычном браузере кнопки окна ничего не делают.
+// В обычном браузере кнопки окна и вход не работают.
 
 const tauri = window.__TAURI__;
 const appWindow = tauri?.window?.getCurrentWindow?.();
@@ -54,7 +54,96 @@ function setAccount(account) {
   }
 }
 
+// Сразу показываем сохранённый ник, а программа в фоне проверяет вход.
 setAccount(JSON.parse(localStorage.getItem('account') || 'null'));
+
+const invoke = tauri?.core?.invoke;
+
+async function restoreLogin() {
+  if (!invoke) return;
+  try {
+    const account = await invoke('auth_restore');
+    if (account) setAccount(account);
+    else if (localStorage.getItem('account')) setAccount(null);
+  } catch (err) {
+    // Нет интернета: оставляем ник как есть. Вход устарел: просим войти заново.
+    if (String(err).includes('устарел')) setAccount(null);
+    setStatus(String(err));
+  }
+}
+restoreLogin();
+
+// ---------- Окно входа ----------
+const loginModal = document.getElementById('login-modal');
+const loginCodeEl = document.getElementById('login-code');
+let loginCode = null;
+
+function showStep(step) {
+  for (const el of loginModal.querySelectorAll('.login-step')) {
+    el.hidden = el.dataset.step !== step;
+  }
+}
+
+function loginError(err) {
+  document.getElementById('login-error').textContent = String(err);
+  showStep('error');
+}
+
+async function startLogin() {
+  loginModal.hidden = false;
+  showStep('loading');
+  if (!invoke) return loginError('Вход работает только в программе, а не в браузере.');
+  try {
+    const code = await invoke('auth_start');
+    if (loginModal.hidden) return invoke('auth_cancel'); // окно закрыли, пока шёл запрос
+    loginCode = code.userCode;
+    loginCodeEl.textContent = code.userCode;
+    showStep('code');
+    const account = await invoke('auth_wait');
+    setAccount(account);
+    loginModal.hidden = true;
+    setStatus(`Вы вошли как ${account.name}`);
+  } catch (err) {
+    if (loginModal.hidden || String(err).includes('отменён')) return;
+    loginError(err);
+  }
+}
+
+function closeLogin() {
+  loginModal.hidden = true;
+  invoke?.('auth_cancel');
+}
+
+document.getElementById('login-open').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(loginCode); } catch { /* код виден на экране */ }
+  try {
+    await invoke('auth_open_page');
+  } catch (err) {
+    setStatus(String(err));
+  }
+});
+document.getElementById('login-retry').addEventListener('click', startLogin);
+document.getElementById('login-close').addEventListener('click', closeLogin);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !loginModal.hidden) closeLogin();
+});
+
+// ---------- Кнопка аккаунта ----------
+const accountMenu = document.getElementById('account-menu');
+
+document.getElementById('btn-login').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (localStorage.getItem('account')) accountMenu.hidden = !accountMenu.hidden;
+  else startLogin();
+});
+document.addEventListener('click', () => { accountMenu.hidden = true; });
+
+document.getElementById('btn-logout').addEventListener('click', async () => {
+  accountMenu.hidden = true;
+  await invoke?.('auth_logout');
+  setAccount(null);
+  setStatus('Вы вышли из аккаунта');
+});
 
 // ---------- Сборки ----------
 // Пока одна сборка по умолчанию. Список сохраняется на компьютере.
@@ -146,9 +235,6 @@ loadVersions();
 // ---------- Кнопки, которые заработают позже ----------
 document.getElementById('btn-play').addEventListener('click', () => {
   setStatus(`${selected.name}, ${selected.version}: запуск появится в следующем обновлении`);
-});
-document.getElementById('btn-login').addEventListener('click', () => {
-  setStatus('Вход через Microsoft появится в следующем обновлении');
 });
 for (const el of document.querySelectorAll('[data-soon]')) {
   el.addEventListener('click', () => setStatus(`«${el.textContent.trim()}» пока в разработке`));

@@ -109,6 +109,42 @@
     </footer>
   </div>
 
+  <!-- Окно входа через Microsoft -->
+  <div class="modal" id="login-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="login-title">
+      <h2 id="login-title">Вход через Microsoft</h2>
+
+      <div class="login-step" data-step="loading">
+        <p class="muted">Получаем код для входа…</p>
+      </div>
+
+      <div class="login-step" data-step="code" hidden>
+        <ol class="login-list">
+          <li>Откройте страницу входа Microsoft.</li>
+          <li>Введите этот код и войдите в аккаунт, на котором куплен Minecraft.</li>
+        </ol>
+        <div class="login-code" id="login-code">····-····</div>
+        <button class="primary" id="login-open">Скопировать код и открыть страницу</button>
+        <p class="login-wait"><span class="spinner" aria-hidden="true"></span>Ждём, пока вы войдёте…</p>
+        <p class="muted small">Пароль вводится только на сайте Microsoft. Лаунчер его не видит.</p>
+      </div>
+
+      <div class="login-step" data-step="error" hidden>
+        <p class="login-error" id="login-error"></p>
+        <button class="primary" id="login-retry">Попробовать ещё раз</button>
+      </div>
+
+      <button class="modal-close" id="login-close" aria-label="Закрыть">
+        <svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Меню аккаунта -->
+  <div class="account-menu" id="account-menu" hidden>
+    <button id="btn-logout">Выйти из аккаунта</button>
+  </div>
+
   <script src="main.js"></script>
 </body>
 </html>
