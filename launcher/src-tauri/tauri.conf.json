@@ -11,18 +11,21 @@
     "windows": [
       {
         "title": "Angel Launcher",
-        "width": 1100,
-        "height": 680,
-        "minWidth": 960,
-        "minHeight": 620,
+        "width": 1040,
+        "height": 640,
+        "minWidth": 900,
+        "minHeight": 580,
         "resizable": true,
         "decorations": false,
-        "center": true
+        "center": true,
+        "transparent": true,
+        "shadow": true
       }
     ],
     "security": {
       "csp": "default-src 'self'; connect-src 'self' https://piston-meta.mojang.com; img-src 'self' data:; style-src 'self'; font-src 'self'"
-    }
+    },
+    "macOSPrivateApi": true
   },
   "bundle": {
     "active": true,

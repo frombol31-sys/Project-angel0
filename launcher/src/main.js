@@ -1,36 +1,77 @@
 // Angel Launcher: логика окна.
 // Внутри Tauri доступен window.__TAURI__ (включено withGlobalTauri в tauri.conf.json).
-// В обычном браузере (для предпросмотра) кнопки окна просто ничего не делают.
+// В обычном браузере кнопки окна ничего не делают.
 
-const tauriWindow = window.__TAURI__?.window?.getCurrentWindow?.();
+const tauri = window.__TAURI__;
+const appWindow = tauri?.window?.getCurrentWindow?.();
 
-document.getElementById('btn-min').addEventListener('click', () => tauriWindow?.minimize());
-document.getElementById('btn-close').addEventListener('click', () => tauriWindow?.close());
+document.getElementById('btn-min').addEventListener('click', () => appWindow?.minimize());
+document.getElementById('btn-close').addEventListener('click', () => appWindow?.close());
+
+// Узнаём у программы, включилось ли системное размытие.
+// Если нет (Linux или браузер), делаем фон плотнее.
+async function setupGlass() {
+  let mode = 'none';
+  try {
+    if (tauri?.core) mode = await tauri.core.invoke('glass_mode');
+  } catch (err) {
+    console.warn('glass_mode:', err);
+  }
+  document.documentElement.classList.add(`glass-${mode}`);
+}
+setupGlass();
 
 const statusEl = document.getElementById('status');
-function setStatus(text) {
-  statusEl.textContent = text;
+const setStatus = (text) => { statusEl.textContent = text; };
+
+// ---------- Сборки ----------
+// Пока одна сборка по умолчанию. Список сохраняется на компьютере.
+const instances = JSON.parse(localStorage.getItem('instances') || 'null') || [
+  { id: 'default', name: 'Обычная игра', version: null, loader: null },
+];
+let selected = instances[0];
+
+function saveInstances() {
+  localStorage.setItem('instances', JSON.stringify(instances));
 }
 
-// ---------- Падающие перья ----------
-const FEATHER_SVG =
-  '<svg viewBox="0 0 16 34"><path d="M8 0C3 6 1 14 2 22c1 4 3 7 6 12 3-5 5-8 6-12 1-8-1-16-6-22z"/>' +
-  '<path d="M8 4v30" stroke="#e4def2" stroke-width="0.8" fill="none"/></svg>';
+function describe(inst) {
+  const loader = inst.loader ?? 'без модов';
+  return inst.version ? `${inst.version} · ${loader}` : loader;
+}
 
-const feathers = document.getElementById('feathers');
-for (let i = 0; i < 9; i++) {
-  const f = document.createElement('div');
-  f.className = 'feather';
-  f.innerHTML = FEATHER_SVG;
-  f.style.left = `${5 + Math.random() * 90}%`;
-  f.style.animationDuration = `${14 + Math.random() * 12}s`;
-  f.style.animationDelay = `${-Math.random() * 26}s`;
-  f.style.scale = `${0.6 + Math.random() * 0.7}`;
-  feathers.appendChild(f);
+function renderInstances() {
+  const list = document.getElementById('instance-list');
+  list.innerHTML = '';
+  for (const inst of instances) {
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.className = 'instance' + (inst === selected ? ' selected' : '');
+    btn.innerHTML = '<span class="instance-icon"></span><span><div class="instance-name"></div><div class="instance-sub"></div></span>';
+    btn.querySelector('.instance-name').textContent = inst.name;
+    btn.querySelector('.instance-sub').textContent = describe(inst);
+    btn.addEventListener('click', () => { selected = inst; render(); });
+    li.appendChild(btn);
+    list.appendChild(li);
+  }
+  document.getElementById('instance-count').textContent = instances.length;
+}
+
+function renderHead() {
+  document.getElementById('inst-name').textContent = selected.name;
+  const loader = selected.loader ?? 'без модлоадера';
+  document.getElementById('inst-meta').textContent =
+    selected.version ? `Minecraft ${selected.version} · ${loader}` : loader;
+}
+
+function render() {
+  renderInstances();
+  renderHead();
+  if (selected.version) versionSelect.value = selected.version;
 }
 
 // ---------- Список версий ----------
-// Официальный список версий Mojang. Если интернета нет, показываем запасной список.
+// Официальный список Mojang. Без интернета показываем запасной.
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
 const FALLBACK_VERSIONS = ['1.21.4', '1.21.1', '1.20.4', '1.20.1', '1.19.4', '1.18.2', '1.16.5', '1.12.2'];
 
@@ -40,34 +81,43 @@ function fillVersions(ids) {
   versionSelect.innerHTML = '';
   for (const id of ids) {
     const opt = document.createElement('option');
-    opt.value = id;
-    opt.textContent = id;
+    opt.value = opt.textContent = id;
     versionSelect.appendChild(opt);
   }
+  if (!selected.version || !ids.includes(selected.version)) selected.version = ids[0];
+  saveInstances();
+  render();
 }
+
+versionSelect.addEventListener('change', () => {
+  selected.version = versionSelect.value;
+  saveInstances();
+  render();
+});
 
 async function loadVersions() {
   try {
     const res = await fetch(MANIFEST_URL);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const manifest = await res.json();
-    const releases = manifest.versions.filter((v) => v.type === 'release').map((v) => v.id);
-    fillVersions(releases);
+    fillVersions(manifest.versions.filter((v) => v.type === 'release').map((v) => v.id));
   } catch (err) {
-    console.warn('Не удалось загрузить список версий:', err);
+    console.warn('Список версий:', err);
     fillVersions(FALLBACK_VERSIONS);
-    setStatus('Нет связи с Mojang, показан запасной список версий');
+    setStatus('Нет связи с Mojang, список версий может быть неполным');
   }
 }
 
+render();
 loadVersions();
 
-// ---------- Кнопки ----------
-// Скачивание, запуск и вход появятся на следующих этапах.
+// ---------- Кнопки, которые заработают позже ----------
 document.getElementById('btn-play').addEventListener('click', () => {
-  setStatus(`Версия ${versionSelect.value}: скачивание и запуск появятся на следующем этапе`);
+  setStatus(`${selected.name}, ${selected.version}: запуск появится в следующем обновлении`);
 });
-
 document.getElementById('btn-login').addEventListener('click', () => {
-  setStatus('Вход через Microsoft появится на следующем этапе');
+  setStatus('Вход через Microsoft появится в следующем обновлении');
 });
+for (const el of document.querySelectorAll('[data-soon]')) {
+  el.addEventListener('click', () => setStatus(`«${el.textContent.trim()}» пока в разработке`));
+}

@@ -8,95 +8,108 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app">
-    <!-- Небо, облака и перья -->
-    <div class="sky" aria-hidden="true">
-      <div class="rays"></div>
-      <div class="cloud c1"></div>
-      <div class="cloud c2"></div>
-      <div class="cloud c3"></div>
-      <div class="feathers" id="feathers"></div>
-    </div>
-
-    <!-- Своя строка заголовка (окно без рамки) -->
+  <div class="app" id="app">
     <header class="titlebar" data-tauri-drag-region>
-      <div class="titlebar-name" data-tauri-drag-region>Angel Launcher</div>
-      <div class="titlebar-buttons">
-        <button class="tb-btn" id="btn-min" aria-label="Свернуть">
-          <svg viewBox="0 0 12 12"><path d="M2 6h8" /></svg>
+      <div class="brand" data-tauri-drag-region>
+        <svg class="brand-mark" viewBox="0 0 120 64" aria-hidden="true">
+          <ellipse cx="60" cy="9" rx="17" ry="5" class="halo" />
+          <path class="wing" d="M56 40c-8-14-24-22-44-20 6 4 9 8 10 12-6 0-11 2-14 5 7 1 12 3 15 7-4 2-6 5-7 9 14-2 28-5 40-13z" />
+          <path class="wing" d="M64 40c8-14 24-22 44-20-6 4-9 8-10 12 6 0 11 2 14 5-7 1-12 3-15 7 4 2 6 5 7 9-14-2-28-5-40-13z" />
+        </svg>
+        <span class="brand-name">Angel</span>
+      </div>
+
+      <nav class="tabs" data-tauri-drag-region>
+        <button class="tab active">Главная</button>
+        <button class="tab" data-soon>Моды</button>
+        <button class="tab" data-soon>Настройки</button>
+      </nav>
+
+      <div class="title-right">
+        <button class="account" id="btn-login" title="Войти через Microsoft">
+          <span class="account-face" aria-hidden="true"></span>
+          <span class="account-name">Войти</span>
         </button>
-        <button class="tb-btn tb-close" id="btn-close" aria-label="Закрыть">
-          <svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" /></svg>
-        </button>
+        <div class="win-buttons">
+          <button class="win-btn" id="btn-min" aria-label="Свернуть">
+            <svg viewBox="0 0 10 10"><path d="M1 5h8" /></svg>
+          </button>
+          <button class="win-btn win-close" id="btn-close" aria-label="Закрыть">
+            <svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg>
+          </button>
+        </div>
       </div>
     </header>
 
-    <aside class="sidebar">
-      <div class="logo" aria-label="Angel Launcher">
-        <svg viewBox="0 0 120 80" class="logo-mark" aria-hidden="true">
-          <ellipse cx="60" cy="14" rx="20" ry="6" class="halo" />
-          <path class="wing" d="M56 44c-8-14-24-22-44-20 6 4 9 8 10 12-6 0-11 2-14 5 7 1 12 3 15 7-4 2-6 5-7 9 14-2 28-5 40-13z" />
-          <path class="wing" d="M64 44c8-14 24-22 44-20-6 4-9 8-10 12 6 0 11 2 14 5-7 1-12 3-15 7 4 2 6 5 7 9-14-2-28-5-40-13z" />
-          <circle cx="60" cy="46" r="5" class="core" />
-        </svg>
-        <div class="logo-text">Angel</div>
+    <aside class="instances">
+      <div class="instances-head">
+        <span>Сборки</span>
+        <span class="count" id="instance-count">1</span>
       </div>
-
-      <nav class="nav">
-        <a class="nav-item active" href="#"><span class="nav-dot"></span>Играть</a>
-        <a class="nav-item" href="#"><span class="nav-dot"></span>Сборки</a>
-        <a class="nav-item" href="#"><span class="nav-dot"></span>Моды</a>
-        <a class="nav-item" href="#"><span class="nav-dot"></span>Настройки</a>
-      </nav>
-
-      <div class="account">
-        <div class="avatar" aria-hidden="true">?</div>
-        <div class="account-info">
-          <div class="account-name">Гость</div>
-          <button class="link-btn" id="btn-login">Войти через Microsoft</button>
-        </div>
-      </div>
+      <ul class="instance-list" id="instance-list"></ul>
+      <button class="new-instance" data-soon>+ Новая сборка</button>
     </aside>
 
-    <main class="main">
-      <section class="hero">
-        <p class="hero-kicker">Открытый лаунчер Minecraft</p>
-        <h1 class="hero-title">На крыльях<br />к новым мирам</h1>
-        <p class="hero-sub">Чистый код без вирусов. Ваши сборки и ваш сервер в одном месте.</p>
-      </section>
-
-      <section class="news" aria-label="Новости">
-        <h2 class="section-title">Вести с небес</h2>
-        <div class="news-grid">
-          <article class="card">
-            <div class="card-tag">Обновление</div>
-            <h3>Добро пожаловать</h3>
-            <p>Это первая версия Angel Launcher. Скоро здесь появятся скачивание и запуск игры.</p>
-          </article>
-          <article class="card">
-            <div class="card-tag">Сервер</div>
-            <h3>Наш сервер</h3>
-            <p>Кнопка «Играть на нашем сервере» появится вместе с общей сборкой.</p>
-          </article>
+    <main class="content">
+      <section class="instance-head">
+        <div>
+          <h1 id="inst-name">Обычная игра</h1>
+          <p class="inst-meta" id="inst-meta"></p>
+        </div>
+        <div class="inst-actions">
+          <button class="ghost" data-soon>Папка</button>
+          <button class="ghost" data-soon>Изменить</button>
         </div>
       </section>
 
-      <footer class="playbar">
-        <label class="version">
-          <span class="version-label">Версия</span>
-          <select id="version-select">
-            <option>Загрузка…</option>
-          </select>
-        </label>
+      <div class="panels">
+        <section class="panel">
+          <header class="panel-head">
+            <h2>Моды</h2>
+            <span class="muted">0</span>
+          </header>
+          <div class="empty">
+            <p>В этой сборке модов нет.</p>
+            <p class="muted">Fabric, Forge и поиск по Modrinth добавим позже.</p>
+          </div>
+        </section>
 
-        <div class="play-wrap">
-          <div class="play-halo" aria-hidden="true"></div>
-          <button class="play-btn" id="btn-play">Играть</button>
+        <div class="panel-col">
+          <section class="panel">
+            <header class="panel-head">
+              <h2>Наш сервер</h2>
+              <span class="dot" title="Адрес не указан"></span>
+            </header>
+            <p class="muted">Адрес пока не указан. Когда появится, здесь будет онлайн и кнопка входа.</p>
+          </section>
+
+          <section class="panel">
+            <header class="panel-head"><h2>Новости</h2></header>
+            <ul class="news">
+              <li><time>19.12</time><span>Новый дизайн: полупрозрачное окно</span></li>
+              <li><time>16.12</time><span>Первая версия лаунчера</span></li>
+            </ul>
+          </section>
         </div>
-
-        <div class="status" id="status" role="status"></div>
-      </footer>
+      </div>
     </main>
+
+    <footer class="playbar">
+      <div class="progress">
+        <div class="status" id="status" role="status">Готово к запуску</div>
+        <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
+      </div>
+
+      <label class="version">
+        <span class="sr-only">Версия</span>
+        <select id="version-select"><option>Загрузка…</option></select>
+      </label>
+
+      <button class="play" id="btn-play">
+        <svg class="play-halo" viewBox="0 0 60 10" aria-hidden="true"><ellipse cx="30" cy="5" rx="27" ry="3.4" /></svg>
+        Играть
+      </button>
+    </footer>
   </div>
 
   <script src="main.js"></script>
