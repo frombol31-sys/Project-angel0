@@ -23,7 +23,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src 'self' https://piston-meta.mojang.com; img-src 'self' data:; style-src 'self'; font-src 'self'"
+      "csp": "default-src 'self'; connect-src 'self' https://piston-meta.mojang.com; img-src 'self' data: https://textures.minecraft.net; style-src 'self'; font-src 'self'"
     },
     "macOSPrivateApi": true
   },

@@ -94,17 +94,36 @@ button { cursor: pointer; }
   font-weight: 600;
 }
 .account:hover { background: var(--panel); }
-.account-face {
-  width: 22px;
-  height: 22px;
-  border-radius: 4px;
-  /* «пиксельное» лицо по умолчанию */
+/*
+  Голова игрока из файла скина (64x64). Лицо: квадрат 8x8 в точке (8, 8),
+  слой шапки/волос: (40, 8). Картинка растягивается в 8 раз без сглаживания.
+*/
+.head {
+  --size: 24px;
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  flex: none;
+}
+.head-face, .head-hat {
+  position: absolute;
+  inset: 0;
+  background-image: var(--skin);
+  background-repeat: no-repeat;
+  background-size: calc(var(--size) * 8) auto;
+  image-rendering: pixelated;
+}
+.head-face { background-position: calc(var(--size) * -1) calc(var(--size) * -1); border-radius: 3px; }
+.head-hat { background-position: calc(var(--size) * -5) calc(var(--size) * -1); }
+
+/* Скин не загрузился (нет интернета): простое лицо-заглушка */
+.head.fallback .head-face {
   background:
     linear-gradient(#5d576b 0 0) 5px 9px / 4px 4px no-repeat,
-    linear-gradient(#5d576b 0 0) 13px 9px / 4px 4px no-repeat,
+    linear-gradient(#5d576b 0 0) 15px 9px / 4px 4px no-repeat,
     #e9e4d8;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
 }
+.head.fallback .head-hat { display: none; }
 
 .win-buttons { display: flex; height: 100%; }
 .win-btn { width: 44px; height: 100%; display: grid; place-items: center; }
@@ -146,15 +165,14 @@ button { cursor: pointer; }
 .instance:hover { background: var(--panel); }
 .instance.selected { background: rgba(255, 255, 255, 0.72); box-shadow: 0 1px 2px rgba(44, 40, 56, 0.06); }
 
-/* Иконка-блок травы, нарисованная CSS-градиентами */
+/* Иконка сборки: блок травы */
 .instance-icon {
   flex: none;
   width: 34px;
   height: 34px;
   border-radius: 6px;
-  background:
-    linear-gradient(180deg, #7cb35a 0 34%, #6a9c4b 34% 42%, transparent 42%),
-    linear-gradient(90deg, #8d6a47 0 25%, #7a5b3c 25% 50%, #8d6a47 50% 75%, #79583a 75%);
+  background: url('img/grass.png') center / cover;
+  image-rendering: pixelated;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
 }
 .instance-name { font-weight: 700; line-height: 1.2; }

@@ -24,6 +24,38 @@ setupGlass();
 const statusEl = document.getElementById('status');
 const setStatus = (text) => { statusEl.textContent = text; };
 
+// ---------- Аккаунт и голова у кнопки входа ----------
+// Пока игрок не вошёл, показываем стандартный скин Стива с сервера Mojang.
+// После входа через Microsoft сюда придут ник и адрес скина игрока.
+const STEVE_SKIN = 'https://textures.minecraft.net/texture/1a4af718455d4aab528e7a61f86fa25e6a369d1768dcb13f7df319a713eb810b';
+
+const headEl = document.getElementById('account-head');
+const accountNameEl = document.getElementById('account-name');
+
+function showHead(skinUrl) {
+  headEl.classList.remove('fallback');
+  // Сначала проверяем, что картинка загружается; если нет, рисуем заглушку.
+  const probe = new Image();
+  probe.onload = () => headEl.style.setProperty('--skin', `url("${skinUrl}")`);
+  probe.onerror = () => headEl.classList.add('fallback');
+  probe.src = skinUrl;
+}
+
+// account: { name, skinUrl } или null, если не вошли.
+function setAccount(account) {
+  if (account) {
+    localStorage.setItem('account', JSON.stringify(account));
+    accountNameEl.textContent = account.name;
+    showHead(account.skinUrl || STEVE_SKIN);
+  } else {
+    localStorage.removeItem('account');
+    accountNameEl.textContent = 'Войти';
+    showHead(STEVE_SKIN);
+  }
+}
+
+setAccount(JSON.parse(localStorage.getItem('account') || 'null'));
+
 // ---------- Сборки ----------
 // Пока одна сборка по умолчанию. Список сохраняется на компьютере.
 const instances = JSON.parse(localStorage.getItem('instances') || 'null') || [
