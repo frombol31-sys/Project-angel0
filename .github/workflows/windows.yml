@@ -1,0 +1,86 @@
+# Собирает Angel Launcher и его установщик на Windows.
+# Всё собирается здесь, из кода в репозитории, а не на чьём-то компьютере:
+# любой может открыть журнал сборки и проверить, из чего получился файл.
+name: Windows build
+
+on:
+  push:
+    branches: ['claude/**', main]
+    paths: ['launcher/**', 'installer/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            launcher/src-tauri -> target
+            installer/src-tauri -> target
+
+      - name: Test sign-in code
+        working-directory: launcher/src-tauri
+        run: cargo test --lib
+
+      - name: Build launcher
+        working-directory: launcher
+        env:
+          # Client ID приложения Microsoft: Settings → Secrets and variables → Actions → Variables
+          ANGEL_MS_CLIENT_ID: ${{ vars.ANGEL_MS_CLIENT_ID }}
+        run: |
+          npm ci
+          npx tauri build --no-bundle
+
+      - name: Build installer with launcher inside
+        working-directory: installer
+        env:
+          ANGEL_LAUNCHER_EXE: ${{ github.workspace }}\launcher\src-tauri\target\release\angel-launcher.exe
+        run: |
+          npm ci
+          npx tauri build --no-bundle
+
+      - name: Collect files
+        shell: pwsh
+        run: |
+          $version = (Get-Content installer/package.json | ConvertFrom-Json).version
+          New-Item -ItemType Directory dist | Out-Null
+          $name = "AngelLauncher-Setup-$version.exe"
+          Copy-Item installer/src-tauri/target/release/angel-setup.exe "dist/$name"
+          $hash = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name" | Out-File -Encoding ascii "dist/$name.sha256"
+          Get-ChildItem dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AngelLauncher-Setup
+          path: dist/*
+
+      # Одна «тестовая сборка», которая заменяется при каждом обновлении кода.
+      - name: Publish test build
+        if: github.ref != 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete test-build --cleanup-tag --yes || true
+          gh release create test-build dist/* \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Тестовая сборка" \
+            --notes "Собрано автоматически из коммита $GITHUB_SHA. Проверить файл: SHA-256 в файле .sha256."

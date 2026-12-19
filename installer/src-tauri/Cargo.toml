@@ -1,0 +1,23 @@
+[package]
+name = "angel-setup"
+version = "0.2.0"
+description = "Установщик Angel Launcher"
+edition = "2021"
+
+[lib]
+name = "angel_setup_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+window-vibrancy = "0.8.1"
+
+[target."cfg(windows)".dependencies]
+dirs = "7.0.0"
+mslnk = "0.1.8"
+winreg = "0.56.0"

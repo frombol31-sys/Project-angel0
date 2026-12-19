@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Установка Angel Launcher</title>
+  <link rel="stylesheet" href="fonts.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="win">
+    <header class="titlebar" data-tauri-drag-region>
+      <span class="title" data-tauri-drag-region id="title">Установка</span>
+      <button class="close" id="btn-x" aria-label="Закрыть">
+        <svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg>
+      </button>
+    </header>
+
+    <div class="hero" data-tauri-drag-region>
+      <img class="logo" src="img/logo.png" alt="" draggable="false" data-tauri-drag-region />
+      <div data-tauri-drag-region>
+        <h1>Angel Launcher</h1>
+        <p class="version" id="version">Версия</p>
+      </div>
+    </div>
+
+    <!-- Установка -->
+    <section class="screen" data-screen="install" hidden>
+      <div class="field">
+        <span class="label">Папка установки</span>
+        <code class="path" id="path"></code>
+      </div>
+      <label class="check"><input type="checkbox" id="opt-desktop" checked /> Ярлык на рабочем столе</label>
+      <label class="check"><input type="checkbox" id="opt-run" checked /> Запустить после установки</label>
+      <p class="note" id="install-note"></p>
+      <footer class="actions">
+        <button class="ghost" data-close>Отмена</button>
+        <button class="primary" id="btn-install">Установить</button>
+      </footer>
+    </section>
+
+    <!-- Удаление -->
+    <section class="screen" data-screen="uninstall" hidden>
+      <p class="lead">Удалить Angel Launcher с этого компьютера?</p>
+      <label class="check"><input type="checkbox" id="opt-data" /> Удалить также сборки, миры и настройки</label>
+      <p class="note">Если не отмечать, всё останется на месте и вернётся при следующей установке.</p>
+      <footer class="actions">
+        <button class="ghost" data-close>Отмена</button>
+        <button class="primary danger" id="btn-uninstall">Удалить</button>
+      </footer>
+    </section>
+
+    <!-- Прогресс -->
+    <section class="screen" data-screen="progress" hidden>
+      <p class="lead" id="progress-text">Подготовка…</p>
+      <div class="bar"><div class="bar-fill" id="bar"></div></div>
+    </section>
+
+    <!-- Готово -->
+    <section class="screen" data-screen="done" hidden>
+      <p class="lead" id="done-text">Готово.</p>
+      <footer class="actions">
+        <button class="ghost" id="btn-finish">Закрыть</button>
+        <button class="primary" id="btn-launch">Запустить</button>
+      </footer>
+    </section>
+
+    <!-- Ошибка -->
+    <section class="screen" data-screen="error" hidden>
+      <p class="error" id="error-text"></p>
+      <footer class="actions">
+        <button class="ghost" data-close>Закрыть</button>
+        <button class="primary" id="btn-back">Назад</button>
+      </footer>
+    </section>
+  </div>
+  <script src="main.js"></script>
+</body>
+</html>

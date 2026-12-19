@@ -10,11 +10,29 @@
 - Список сборок (пока одна, «Обычная игра»), выбор версии для сборки, новости.
 - Список версий из официального файла Mojang (если интернета нет, показывается запасной список).
 
+- Вход через Microsoft (код на сайте Microsoft, пароль лаунчер не видит). После входа у кнопки аккаунта ник и голова скина.
+- Установщик со своим окном (папка `installer/`).
+
 ## Что будет дальше
 1. Скачивание версии и запуск игры.
-2. Вход через Microsoft.
-3. Автосборка и релизы на GitHub, автообновление.
-4. Общая сборка модов и кнопка «Играть на нашем сервере».
+2. Автообновление.
+3. Общая сборка модов и кнопка «Играть на нашем сервере».
+
+## Как включить вход через Microsoft
+Лаунчеру нужен свой Client ID в Microsoft. Это бесплатно, делается один раз.
+
+1. Зайдите на [portal.azure.com](https://portal.azure.com) → **App registrations** → **New registration**.
+   - Имя: `Angel Launcher`.
+   - Supported account types: **Personal Microsoft accounts only**.
+   - Redirect URI не нужен.
+2. В приложении откройте **Authentication** и включите **Allow public client flows** → Save.
+3. Скопируйте **Application (client) ID** со страницы Overview.
+4. Подайте заявку Mojang на доступ к Minecraft API с этим Client ID: [aka.ms/mce-reviewappid](https://aka.ms/mce-reviewappid). Пока заявку не одобрили, лаунчер пишет «Mojang ещё не одобрил это приложение».
+5. В репозитории на GitHub: **Settings → Secrets and variables → Actions → Variables → New repository variable**, имя `ANGEL_MS_CLIENT_ID`, значение — Client ID. Следующая сборка подхватит его сама.
+
+Для сборки у себя: `ANGEL_MS_CLIENT_ID=... npm run build`.
+
+Вход сохраняется в папке данных лаунчера (`%APPDATA%\io.github.angel-launcher\account.json`, там только refresh-токен). Кнопка «Выйти из аккаунта» удаляет его.
 
 ## Как запустить у себя
 Нужны [Node.js](https://nodejs.org) (LTS) и [Rust](https://rustup.rs).
@@ -26,7 +44,7 @@ npm install
 npm run dev
 ```
 
-Готовый установщик: `npm run build`, файл появится в `src-tauri/target/release/bundle/`.
+Готовый установщик для Windows собирает GitHub Actions (`.github/workflows/windows.yml`) и выкладывает в релиз «Тестовая сборка». Рядом лежит файл `.sha256`, чтобы проверить, что установщик не подменили.
 
 ## Как устроен проект
 - `src/` — внешний вид окна: `index.html`, `styles.css`, `main.js`.
