@@ -12,9 +12,9 @@
   --line-dark: rgba(44, 40, 56, 0.08);
   --panel: rgba(255, 255, 255, 0.42);
   --panel-hover: rgba(255, 255, 255, 0.62);
-  --gold: #c4952f;
-  --gold-hi: #e4bf62;
-  --gold-lo: #a07720;
+  --gold: #d2a231;
+  --gold-hi: #f6d266;
+  --gold-lo: #ab7d1d;
   --sans: 'Nunito Sans', 'Segoe UI', system-ui, sans-serif;
   --serif: 'Cormorant Garamond', Georgia, serif;
 }
@@ -68,9 +68,7 @@ button { cursor: pointer; }
 }
 
 .brand { display: flex; align-items: center; gap: 6px; width: 220px; height: 100%; }
-.brand-mark { width: 38px; height: 22px; overflow: visible; }
-.brand-mark .halo { fill: none; stroke: var(--gold); stroke-width: 5; }
-.brand-mark .wing { fill: #fff; stroke: #b9b2c9; stroke-width: 2; }
+.brand-mark { width: 36px; height: auto; display: block; }
 .brand-name { font: 600 21px/1 var(--serif); letter-spacing: 0.02em; }
 
 .tabs { display: flex; gap: 4px; height: 100%; align-items: center; flex: 1; }
@@ -211,6 +209,7 @@ button { cursor: pointer; }
 .panel-head h2 { font-size: 14px; font-weight: 700; }
 
 .empty { padding: 26px 0 30px; text-align: center; }
+.empty-logo { width: 64px; opacity: 0.55; margin-bottom: 10px; }
 .empty p + p { margin-top: 2px; font-size: 13px; }
 
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #b8b3c0; }
@@ -260,7 +259,7 @@ button { cursor: pointer; }
   letter-spacing: 0.02em;
   text-shadow: 0 1px 1px rgba(110, 78, 10, 0.4);
 }
-.play:hover { background: linear-gradient(180deg, #ecca72, #cc9f38); }
+.play:hover { background: linear-gradient(180deg, #fad978, #d9aa3a); }
 .play:active { transform: translateY(1px); }
 
 /* Нимб над кнопкой: единственная «ангельская» анимация */
@@ -273,7 +272,7 @@ button { cursor: pointer; }
   transform: translateX(-50%);
   fill: none;
   stroke: var(--gold);
-  stroke-width: 1.6;
+  stroke-width: 2.4;
   overflow: visible;
   transition: transform 0.25s;
 }
