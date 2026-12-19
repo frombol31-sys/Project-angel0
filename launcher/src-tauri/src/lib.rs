@@ -2,6 +2,7 @@
 // Дальше сюда добавятся скачивание версий, проверка хешей и запуск Java.
 
 mod auth;
+mod offline;
 
 use auth::{AccountInfo, AuthError, DeviceCode, Endpoints, Session};
 use serde::Serialize;
@@ -76,6 +77,8 @@ struct Auth {
     pending: Mutex<Option<DeviceCode>>,
     cancel: AtomicBool,
     session: Mutex<Option<Session>>,
+    /// Офлайн-профиль (ник и UUID), если игрок выбрал игру без входа.
+    offline: Mutex<Option<AccountInfo>>,
 }
 
 #[derive(Serialize)]
@@ -192,6 +195,37 @@ async fn auth_restore(app: AppHandle, auth: State<'_, Auth>) -> Result<Option<Ac
 fn auth_logout(app: AppHandle, auth: State<'_, Auth>) {
     delete_refresh_token(&app);
     *auth.session.lock().unwrap() = None;
+    // Без аккаунта с игрой офлайн-режим тоже выключается.
+    *auth.offline.lock().unwrap() = None;
+}
+
+/// Офлайн-режим доступен, пока в лаунчер добавлен аккаунт Microsoft с игрой.
+/// Refresh-токен сохраняется только после того, как Mojang подтвердил профиль
+/// Minecraft, поэтому его наличие и есть подтверждение. Работает и без интернета.
+fn licensed(app: &AppHandle) -> bool {
+    load_refresh_token(app).is_some()
+}
+
+#[tauri::command]
+fn offline_available(app: AppHandle) -> bool {
+    licensed(&app)
+}
+
+#[tauri::command]
+fn offline_login(app: AppHandle, auth: State<'_, Auth>, name: String) -> Result<AccountInfo, String> {
+    if !licensed(&app) {
+        return Err("Офлайн-режим доступен после входа в аккаунт Microsoft, на котором куплен Minecraft.".into());
+    }
+    let name = name.trim().to_string();
+    offline::validate_name(&name)?;
+    let info = AccountInfo { uuid: offline::offline_uuid(&name), name, skin_url: None };
+    *auth.offline.lock().unwrap() = Some(info.clone());
+    Ok(info)
+}
+
+#[tauri::command]
+fn offline_logout(auth: State<'_, Auth>) {
+    *auth.offline.lock().unwrap() = None;
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -211,6 +245,7 @@ pub fn run() {
             pending: Mutex::new(None),
             cancel: AtomicBool::new(false),
             session: Mutex::new(None),
+            offline: Mutex::new(None),
         })
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
@@ -226,7 +261,10 @@ pub fn run() {
             auth_wait,
             auth_cancel,
             auth_restore,
-            auth_logout
+            auth_logout,
+            offline_available,
+            offline_login,
+            offline_logout
         ])
         .run(tauri::generate_context!())
         .expect("не удалось запустить Angel Launcher");

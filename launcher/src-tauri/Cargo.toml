@@ -1,6 +1,6 @@
 [package]
 name = "angel-launcher"
-version = "0.2.0"
+version = "0.3.0"
 description = "Открытый лаунчер Minecraft"
 edition = "2021"
 
@@ -20,6 +20,7 @@ thiserror = "2.0.21"
 tauri-plugin-opener = "2.7.3"
 tokio = { version = "1.54.2", features = ["time", "macros", "rt-multi-thread"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["form", "http2", "json", "rustls"] }
+md-5 = "0.11.0"
 
 [dev-dependencies]
 mockito = "1.7.2"

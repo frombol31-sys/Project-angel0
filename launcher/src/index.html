@@ -25,6 +25,7 @@
         <button class="account" id="btn-login" title="Войти через Microsoft">
           <span class="head" id="account-head" aria-hidden="true"><span class="head-face"></span><span class="head-hat"></span></span>
           <span class="account-name" id="account-name">Войти</span>
+          <span class="offline-tag" id="offline-tag" hidden>офлайн</span>
         </button>
         <div class="win-buttons">
           <button class="win-btn" id="btn-min" aria-label="Свернуть">
@@ -83,6 +84,7 @@
           <section class="panel">
             <header class="panel-head"><h2>Новости</h2></header>
             <ul class="news">
+              <li><time>19.12</time><span>Вход через Microsoft и офлайн-режим</span></li>
               <li><time>19.12</time><span>Новый дизайн: полупрозрачное окно</span></li>
               <li><time>16.12</time><span>Первая версия лаунчера</span></li>
             </ul>
@@ -126,7 +128,8 @@
         <div class="login-code" id="login-code">····-····</div>
         <button class="primary" id="login-open">Скопировать код и открыть страницу</button>
         <p class="login-wait"><span class="spinner" aria-hidden="true"></span>Ждём, пока вы войдёте…</p>
-        <p class="muted small">Пароль вводится только на сайте Microsoft. Лаунчер его не видит.</p>
+        <p class="muted small">Пароль вводится только на сайте Microsoft. Лаунчер его не видит.
+          После входа в меню аккаунта появится офлайн-режим.</p>
       </div>
 
       <div class="login-step" data-step="error" hidden>
@@ -142,7 +145,29 @@
 
   <!-- Меню аккаунта -->
   <div class="account-menu" id="account-menu" hidden>
+    <div class="menu-who" id="menu-who"></div>
+    <button id="btn-offline">Играть офлайн…</button>
+    <button id="btn-online" hidden></button>
+    <div class="menu-sep"></div>
     <button id="btn-logout">Выйти из аккаунта</button>
+  </div>
+
+  <!-- Офлайн-режим -->
+  <div class="modal" id="offline-modal" hidden>
+    <form class="modal-card" id="offline-form" role="dialog" aria-modal="true" aria-labelledby="offline-title">
+      <h2 id="offline-title">Офлайн-режим</h2>
+      <p class="muted">Для игры без интернета, по локальной сети и на своём сервере. На обычные серверы с проверкой аккаунта так не зайти.</p>
+      <label class="field-label" for="offline-name">Ник</label>
+      <input class="text-input" id="offline-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Например, Angel_123" />
+      <p class="form-error" id="offline-error"></p>
+      <div class="modal-actions">
+        <button type="button" class="ghost" id="offline-cancel">Отмена</button>
+        <button type="submit" class="primary narrow" id="offline-ok">Играть офлайн</button>
+      </div>
+      <button type="button" class="modal-close" id="offline-close" aria-label="Закрыть">
+        <svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg>
+      </button>
+    </form>
   </div>
 
   <script src="main.js"></script>

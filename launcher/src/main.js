@@ -41,34 +41,71 @@ function showHead(skinUrl) {
   probe.src = skinUrl;
 }
 
-// account: { name, skinUrl } или null, если не вошли.
-function setAccount(account) {
-  if (account) {
-    localStorage.setItem('account', JSON.stringify(account));
-    accountNameEl.textContent = account.name;
-    showHead(account.skinUrl || STEVE_SKIN);
+// Два вида аккаунта:
+//   msAccount   — аккаунт Microsoft с купленной игрой { name, uuid, skinUrl };
+//   offlineName — ник для офлайн-режима. Доступен, только пока есть msAccount.
+// Если выбран офлайн-ник, играем под ним, иначе под аккаунтом Microsoft.
+const invoke = tauri?.core?.invoke;
+const offlineTag = document.getElementById('offline-tag');
+
+let msAccount = JSON.parse(localStorage.getItem('msAccount') || 'null');
+let offlineName = localStorage.getItem('offlineName');
+
+function saveAccounts() {
+  if (msAccount) localStorage.setItem('msAccount', JSON.stringify(msAccount));
+  else localStorage.removeItem('msAccount');
+  if (offlineName) localStorage.setItem('offlineName', offlineName);
+  else localStorage.removeItem('offlineName');
+}
+
+function renderAccount() {
+  if (offlineName) {
+    accountNameEl.textContent = offlineName;
+    showHead(STEVE_SKIN); // в офлайн-режиме у игры стандартный скин
+  } else if (msAccount) {
+    accountNameEl.textContent = msAccount.name;
+    showHead(msAccount.skinUrl || STEVE_SKIN);
   } else {
-    localStorage.removeItem('account');
     accountNameEl.textContent = 'Войти';
     showHead(STEVE_SKIN);
   }
+  offlineTag.hidden = !offlineName;
+}
+
+function setMsAccount(account) {
+  msAccount = account;
+  if (!account) offlineName = null; // без аккаунта с игрой офлайн тоже выключается
+  saveAccounts();
+  renderAccount();
+}
+
+function setOffline(name) {
+  offlineName = name;
+  saveAccounts();
+  renderAccount();
 }
 
 // Сразу показываем сохранённый ник, а программа в фоне проверяет вход.
-setAccount(JSON.parse(localStorage.getItem('account') || 'null'));
-
-const invoke = tauri?.core?.invoke;
+renderAccount();
 
 async function restoreLogin() {
   if (!invoke) return;
   try {
     const account = await invoke('auth_restore');
-    if (account) setAccount(account);
-    else if (localStorage.getItem('account')) setAccount(null);
+    setMsAccount(account);
   } catch (err) {
     // Нет интернета: оставляем ник как есть. Вход устарел: просим войти заново.
-    if (String(err).includes('устарел')) setAccount(null);
+    if (String(err).includes('устарел')) setMsAccount(null);
     setStatus(String(err));
+  }
+  // Офлайн-ник восстанавливаем после проверки: программа сама решит, можно ли.
+  if (offlineName) {
+    try {
+      await invoke('offline_login', { name: offlineName });
+    } catch (err) {
+      setOffline(null);
+      setStatus(String(err));
+    }
   }
 }
 restoreLogin();
@@ -100,7 +137,7 @@ async function startLogin() {
     loginCodeEl.textContent = code.userCode;
     showStep('code');
     const account = await invoke('auth_wait');
-    setAccount(account);
+    setMsAccount(account);
     loginModal.hidden = true;
     setStatus(`Вы вошли как ${account.name}`);
   } catch (err) {
@@ -128,21 +165,87 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !loginModal.hidden) closeLogin();
 });
 
-// ---------- Кнопка аккаунта ----------
+// ---------- Кнопка и меню аккаунта ----------
 const accountMenu = document.getElementById('account-menu');
+
+function renderMenu() {
+  document.getElementById('menu-who').textContent = msAccount ? `Аккаунт Microsoft: ${msAccount.name}` : '';
+  document.getElementById('btn-offline').textContent = offlineName ? 'Сменить офлайн-ник…' : 'Играть офлайн…';
+  const online = document.getElementById('btn-online');
+  online.hidden = !offlineName;
+  if (msAccount) online.textContent = `Играть как ${msAccount.name}`;
+}
 
 document.getElementById('btn-login').addEventListener('click', (e) => {
   e.stopPropagation();
-  if (localStorage.getItem('account')) accountMenu.hidden = !accountMenu.hidden;
-  else startLogin();
+  if (msAccount) {
+    renderMenu();
+    accountMenu.hidden = !accountMenu.hidden;
+  } else {
+    startLogin();
+  }
 });
+accountMenu.addEventListener('click', (e) => e.stopPropagation());
 document.addEventListener('click', () => { accountMenu.hidden = true; });
+
+document.getElementById('btn-online').addEventListener('click', async () => {
+  accountMenu.hidden = true;
+  await invoke?.('offline_logout');
+  setOffline(null);
+  setStatus(`Играете как ${msAccount.name}`);
+});
 
 document.getElementById('btn-logout').addEventListener('click', async () => {
   accountMenu.hidden = true;
   await invoke?.('auth_logout');
-  setAccount(null);
+  setMsAccount(null);
   setStatus('Вы вышли из аккаунта');
+});
+
+// ---------- Окно офлайн-режима ----------
+const offlineModal = document.getElementById('offline-modal');
+const offlineInput = document.getElementById('offline-name');
+const offlineError = document.getElementById('offline-error');
+const NAME_RE = /^[A-Za-z0-9_]{3,16}$/;
+
+function checkName() {
+  const v = offlineInput.value.trim();
+  const ok = NAME_RE.test(v);
+  document.getElementById('offline-ok').disabled = !ok;
+  offlineError.textContent = !v || ok ? '' : 'От 3 до 16 символов: латинские буквы, цифры и _.';
+  return ok;
+}
+
+document.getElementById('btn-offline').addEventListener('click', () => {
+  accountMenu.hidden = true;
+  offlineInput.value = offlineName || '';
+  checkName();
+  offlineError.textContent = '';
+  offlineModal.hidden = false;
+  offlineInput.focus();
+});
+
+const closeOffline = () => { offlineModal.hidden = true; };
+document.getElementById('offline-cancel').addEventListener('click', closeOffline);
+document.getElementById('offline-close').addEventListener('click', closeOffline);
+offlineInput.addEventListener('input', checkName);
+
+document.getElementById('offline-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!checkName()) return;
+  try {
+    const name = offlineInput.value.trim();
+    const profile = await invoke('offline_login', { name });
+    setOffline(profile.name);
+    closeOffline();
+    setStatus(`Офлайн-режим: играете как ${profile.name}`);
+  } catch (err) {
+    offlineError.textContent = String(err);
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !offlineModal.hidden) closeOffline();
 });
 
 // ---------- Сборки ----------
