@@ -1,5 +1,5 @@
-// Rust-часть лаунчера: окно, вход через Microsoft.
-// Дальше сюда добавятся скачивание версий, проверка хешей и запуск Java.
+// Rust-часть лаунчера: окно, вход через Microsoft, запуск игры
+// (с Fabric, Forge и NeoForge) и Ангел-строитель.
 
 mod auth;
 mod offline;
@@ -7,6 +7,8 @@ mod builder;
 mod gemini;
 mod lang;
 mod java;
+mod download;
+mod game;
 
 use auth::{AccountInfo, AuthError, DeviceCode, Endpoints, Session};
 use serde::{Deserialize, Serialize};
@@ -111,6 +113,8 @@ struct Auth {
     pending: Mutex<Option<DeviceCode>>,
     cancel: AtomicBool,
     session: Mutex<Option<Session>>,
+    /// Когда получен токен Minecraft: он живёт 24 часа.
+    session_at: Mutex<Option<std::time::Instant>>,
     /// Офлайн-профиль (ник и UUID), если игрок выбрал игру без входа.
     offline: Mutex<Option<AccountInfo>>,
 }
@@ -193,7 +197,7 @@ async fn auth_wait(app: AppHandle, auth: State<'_, Auth>) -> Result<AccountInfo,
         save_refresh_token(&app, rt);
     }
     let info = AccountInfo::from(&session);
-    *auth.session.lock().unwrap() = Some(session);
+    set_session(&auth, session);
     Ok(info)
 }
 
@@ -203,32 +207,42 @@ fn auth_cancel(auth: State<'_, Auth>) {
     auth.pending.lock().unwrap().take();
 }
 
-/// При запуске: войти по сохранённому refresh-токену, если он есть.
-#[tauri::command]
-async fn auth_restore(app: AppHandle, auth: State<'_, Auth>) -> Result<Option<AccountInfo>, AuthError> {
-    let Some(rt) = load_refresh_token(&app) else { return Ok(None) };
+/// Вход по сохранённому refresh-токену. Нет токена: Ok(None).
+async fn login_with_saved_token(app: &AppHandle, auth: &Auth) -> Result<Option<Session>, AuthError> {
+    let Some(rt) = load_refresh_token(app) else { return Ok(None) };
     let id = client_id()?;
     let tokens = match auth::refresh(&auth.http, &auth.endpoints, id, &rt).await {
         Ok(t) => t,
         Err(AuthError::RefreshFailed) => {
-            delete_refresh_token(&app);
+            delete_refresh_token(app);
             return Err(AuthError::RefreshFailed);
         }
         Err(e) => return Err(e),
     };
     let session = auth::minecraft_login(&auth.http, &auth.endpoints, &tokens.access_token).await?;
     if let Some(new_rt) = &tokens.refresh_token {
-        save_refresh_token(&app, new_rt);
+        save_refresh_token(app, new_rt);
     }
-    let info = AccountInfo::from(&session);
+    set_session(auth, session.clone());
+    Ok(Some(session))
+}
+
+fn set_session(auth: &Auth, session: Session) {
     *auth.session.lock().unwrap() = Some(session);
-    Ok(Some(info))
+    *auth.session_at.lock().unwrap() = Some(std::time::Instant::now());
+}
+
+/// При запуске: войти по сохранённому refresh-токену, если он есть.
+#[tauri::command]
+async fn auth_restore(app: AppHandle, auth: State<'_, Auth>) -> Result<Option<AccountInfo>, AuthError> {
+    Ok(login_with_saved_token(&app, &auth).await?.as_ref().map(AccountInfo::from))
 }
 
 #[tauri::command]
 fn auth_logout(app: AppHandle, auth: State<'_, Auth>) {
     delete_refresh_token(&app);
     *auth.session.lock().unwrap() = None;
+    *auth.session_at.lock().unwrap() = None;
     // Без аккаунта с игрой офлайн-режим тоже выключается.
     *auth.offline.lock().unwrap() = None;
 }
@@ -260,6 +274,185 @@ fn offline_login(app: AppHandle, auth: State<'_, Auth>, name: String) -> Result<
 #[tauri::command]
 fn offline_logout(auth: State<'_, Auth>) {
     *auth.offline.lock().unwrap() = None;
+}
+
+// ---------- Игра ----------
+
+/// Идёт ли сейчас подготовка или сама игра: второй раз не запускаем.
+struct Running(AtomicBool);
+
+/// Снимает флаг «игра идёт», если подготовка оборвалась ошибкой.
+struct RunGuard<'a>(&'a AtomicBool, bool);
+
+impl Drop for RunGuard<'_> {
+    fn drop(&mut self) {
+        if !self.1 {
+            self.0.store(false, Ordering::SeqCst);
+        }
+    }
+}
+
+fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map_err(|_| lang::tr("Нет папки данных", "No app data folder").into())
+}
+
+/// Папка сборки: только простые символы, чтобы имя не вывело за пределы папки лаунчера.
+fn instance_dir(app: &AppHandle, instance: &str) -> Result<PathBuf, String> {
+    let ok = !instance.is_empty()
+        && instance.len() <= 64
+        && instance.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    if !ok {
+        return Err(lang::tr("Странное имя сборки.", "Unexpected instance name.").into());
+    }
+    Ok(data_dir(app)?.join("instances").join(instance))
+}
+
+/// Кто играет: офлайн-профиль, если он выбран, иначе аккаунт Microsoft
+/// со свежим токеном (токен Minecraft живёт сутки, обновляем раз в час).
+async fn current_player(app: &AppHandle, auth: &Auth) -> Result<game::Player, String> {
+    if let Some(p) = auth.offline.lock().unwrap().clone() {
+        return Ok(game::Player { name: p.name, uuid: p.uuid, token: "0".into(), online: false });
+    }
+    let fresh = auth.session_at.lock().unwrap().is_some_and(|t| t.elapsed().as_secs() < 3600);
+    let session = match auth.session.lock().unwrap().clone() {
+        Some(s) if fresh => Some(s),
+        _ => None,
+    };
+    let session = match session {
+        Some(s) => s,
+        None => login_with_saved_token(app, auth).await.map_err(|e| e.to_string())?.ok_or_else(|| {
+            lang::tr("Сначала войдите в аккаунт Microsoft.", "Sign in to your Microsoft account first.")
+        })?,
+    };
+    Ok(game::Player { name: session.name, uuid: session.uuid, token: session.access_token, online: true })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Launched {
+    version_id: String,
+    java: u32,
+}
+
+/// Готовит и запускает игру: Java, сама игра, загрузчик модов, библиотеки,
+/// ресурсы. Ход приходит событиями "java-progress" и "game-progress",
+/// конец игры событием "game-exit" (код выхода).
+#[tauri::command]
+async fn game_launch(
+    app: AppHandle,
+    auth: State<'_, Auth>,
+    running: State<'_, Running>,
+    instance: String,
+    version: String,
+    loader: game::Loader,
+) -> Result<Launched, String> {
+    if running.0.swap(true, Ordering::SeqCst) {
+        return Err(lang::tr("Игра уже запущена.", "The game is already running.").into());
+    }
+    let mut guard = RunGuard(&running.0, false);
+
+    if !game::safe_id(&version) {
+        return Err(lang::tr("Странная версия игры.", "Unexpected game version.").into());
+    }
+    let game_dir = instance_dir(&app, &instance)?;
+    let data = data_dir(&app)?;
+    let root = data.join("minecraft");
+    let player = current_player(&app, &auth).await?;
+
+    let http = reqwest::Client::builder()
+        .user_agent(concat!("AngelLauncher/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(std::time::Duration::from_secs(20))
+        .timeout(std::time::Duration::from_secs(10 * 60))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let urls = game::Urls::default();
+    let stage_app = app.clone();
+    let on = move |s: game::Stage| {
+        let _ = stage_app.emit("game-progress", s);
+    };
+
+    // 1. Java для этой версии (без интернета: та, что уже скачана).
+    on(game::Stage::plain("java"));
+    let need = match java::required(&http, &urls.manifest, &version).await {
+        Ok(n) => n,
+        Err(e) => game::local_java_need(&root, &version).ok_or(e)?,
+    };
+    let java_app = app.clone();
+    let java = java::ensure(&http, java::RUNTIMES, &data.join("runtimes"), &need, move |p| {
+        let _ = java_app.emit("java-progress", p);
+    })
+    .await?;
+    let java_path = PathBuf::from(&java.path);
+
+    // 2. Игра и загрузчик модов.
+    let id = game::install(&http, &urls, &root, &version, loader, &java_path, &on).await?;
+
+    // 3. Библиотеки, ресурсы и команда запуска.
+    let memory_mb = if loader == game::Loader::Vanilla { 2048 } else { 4096 };
+    let setup = game::Setup { root: &root, game_dir: &game_dir, urls: &urls, player: &player, memory_mb };
+    let plan = game::plan(&setup, &id)?;
+    game::fetch(&http, &setup, &plan, &on).await?;
+    std::fs::create_dir_all(game_dir.join("mods")).map_err(|e| e.to_string())?;
+
+    // 4. Запуск. Вывод игры пишется в logs/angel-launch.log в папке сборки.
+    on(game::Stage::plain("start"));
+    let logs = game_dir.join("logs");
+    std::fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
+    let log = std::fs::File::create(logs.join("angel-launch.log")).map_err(|e| e.to_string())?;
+    let mut cmd = std::process::Command::new(&java_path);
+    let long = plan.args.iter().map(|a| a.len() + 3).sum::<usize>() > 8000;
+    if long && java.major >= 9 {
+        let file = game_dir.join(".angel-args.txt");
+        std::fs::write(&file, game::argfile_text(&plan.args)).map_err(|e| e.to_string())?;
+        cmd.arg(format!("@{}", file.display()));
+    } else {
+        cmd.args(&plan.args);
+    }
+    cmd.current_dir(&game_dir)
+        .stdin(std::process::Stdio::null())
+        .stdout(log.try_clone().map_err(|e| e.to_string())?)
+        .stderr(log);
+    game::hide_console(&mut cmd);
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| trf!("Не удалось запустить Java: {}", "Could not start Java: {}", e))?;
+
+    // Игра пошла: флаг снимется, когда она закроется.
+    guard.1 = true;
+    let exit_app = app.clone();
+    std::thread::spawn(move || {
+        let code = child.wait().ok().and_then(|s| s.code());
+        exit_app.state::<Running>().0.store(false, Ordering::SeqCst);
+        let _ = exit_app.emit("game-exit", code);
+    });
+
+    Ok(Launched { version_id: id, java: java.major })
+}
+
+/// Моды сборки: имена .jar-файлов в папке mods.
+#[tauri::command]
+fn instance_mods(app: AppHandle, instance: String) -> Result<Vec<String>, String> {
+    let dir = instance_dir(&app, &instance)?.join("mods");
+    let mut list: Vec<String> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| n.to_lowercase().ends_with(".jar"))
+        .collect();
+    list.sort_by_key(|n| n.to_lowercase());
+    Ok(list)
+}
+
+/// Открывает папку сборки (или папку mods) в проводнике.
+#[tauri::command]
+fn instance_open_folder(app: AppHandle, instance: String, mods: bool) -> Result<(), String> {
+    let mut dir = instance_dir(&app, &instance)?;
+    if mods {
+        dir = dir.join("mods");
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    app.opener().open_path(dir.display().to_string(), None::<&str>).map_err(|e| e.to_string())
 }
 
 // ---------- Ангел-строитель ----------
@@ -432,8 +625,10 @@ pub fn run() {
             pending: Mutex::new(None),
             cancel: AtomicBool::new(false),
             session: Mutex::new(None),
+            session_at: Mutex::new(None),
             offline: Mutex::new(None),
         })
+        .manage(Running(AtomicBool::new(false)))
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 let mode = apply_glass(&window);
@@ -454,6 +649,9 @@ pub fn run() {
             offline_logout,
             set_language,
             java_ensure,
+            game_launch,
+            instance_mods,
+            instance_open_folder,
             builder_keys,
             builder_set_key,
             builder_clear_key,

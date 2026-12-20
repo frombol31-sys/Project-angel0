@@ -6,6 +6,7 @@
 (() => {
 const EN = {
   "Главная": "Home",
+  "Запуск игры с Fabric, Forge и NeoForge": "Play with Fabric, Forge and NeoForge",
   "Java для игры ставится сама": "Java for the game installs itself",
   "Английский язык": "English language",
   "Постройки": "Builds",
@@ -20,7 +21,9 @@ const EN = {
   "Папка": "Folder",
   "Изменить": "Edit",
   "В этой сборке модов нет.": "No mods in this instance.",
-  "Fabric, Forge и поиск по Modrinth добавим позже.": "Fabric, Forge and Modrinth search are coming later.",
+  "Выберите внизу Fabric, Forge или NeoForge и положите .jar-файлы модов в папку mods.": "Pick Fabric, Forge or NeoForge below and put the mod .jar files into the mods folder.",
+  "Открыть папку mods": "Open the mods folder",
+  "Загрузчик модов": "Mod loader",
   "Наш сервер": "Our server",
   "Адрес не указан": "No address yet",
   "Адрес пока не указан. Когда появится, здесь будет онлайн и кнопка входа.": "No address yet. Once there is one, you will see who is online and a join button here.",
@@ -67,7 +70,6 @@ const EN = {
   "Нажмите кнопку, в игре откройте чат (T), вставьте (Ctrl+V) и нажмите Enter. Потом следующую.": "Click the button, open chat in the game (T), paste (Ctrl+V) and press Enter. Then the next one.",
   "Нужны читы (при создании мира или «Открыть для сети → Разрешить читы») или права оператора на сервере. Стойте рядом с постройкой, чтобы место было загружено.": "Cheats must be on (when creating the world or via Open to LAN → Allow Cheats), or you need operator rights on a server. Stay near the build so the area is loaded.",
   "Версия": "Version",
-  "<svg class=\"play-halo\" viewBox=\"0 0 60 10\" aria-hidden=\"true\"><ellipse cx=\"30\" cy=\"5\" rx=\"27\" ry=\"3.4\"></ellipse></svg> Играть": "<svg class=\"play-halo\" viewBox=\"0 0 60 10\" aria-hidden=\"true\"><ellipse cx=\"30\" cy=\"5\" rx=\"27\" ry=\"3.4\"></ellipse></svg> Play",
   "Вход через Microsoft": "Sign in with Microsoft",
   "Получаем код для входа…": "Getting a sign-in code…",
   "Откройте страницу входа Microsoft.": "Open the Microsoft sign-in page.",

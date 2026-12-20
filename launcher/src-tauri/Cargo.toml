@@ -1,6 +1,6 @@
 [package]
 name = "angel-launcher"
-version = "0.8.0"
+version = "0.9.0"
 description = "Открытый лаунчер Minecraft"
 edition = "2021"
 
@@ -23,6 +23,7 @@ md-5 = "0.11.0"
 anthropic = { version = "0.3.0", features = ["schemars"] }
 schemars = "1.2.3"
 sha1 = "0.11.0"
+zip = { version = "9.10.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 anthropic = { version = "0.3.0", features = ["test-util", "schemars"] }

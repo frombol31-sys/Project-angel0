@@ -56,7 +56,7 @@
           <p class="inst-meta" id="inst-meta" data-dynamic></p>
         </div>
         <div class="inst-actions">
-          <button class="ghost" data-soon>Папка</button>
+          <button class="ghost" id="btn-folder">Папка</button>
           <button class="ghost" data-soon>Изменить</button>
         </div>
       </section>
@@ -65,13 +65,16 @@
         <section class="panel">
           <header class="panel-head">
             <h2>Моды</h2>
-            <span class="muted">0</span>
+            <span class="muted" id="mod-count" data-dynamic>0</span>
           </header>
-          <div class="empty">
+          <ul class="mod-list" id="mod-list" data-dynamic hidden></ul>
+          <div class="empty" id="mods-empty">
             <img class="empty-logo" src="img/logo.png" alt="" draggable="false" />
             <p>В этой сборке модов нет.</p>
-            <p class="muted">Fabric, Forge и поиск по Modrinth добавим позже.</p>
+            <p class="muted">Выберите внизу Fabric, Forge или NeoForge и положите .jar-файлы модов в папку mods.</p>
           </div>
+          <p class="muted small mods-hint" id="mods-hint" data-dynamic hidden></p>
+          <button class="ghost mods-open" id="btn-mods">Открыть папку mods</button>
         </section>
 
         <div class="panel-col">
@@ -86,6 +89,7 @@
           <section class="panel">
             <header class="panel-head"><h2>Новости</h2></header>
             <ul class="news">
+              <li><time>20.12</time><span>Запуск игры с Fabric, Forge и NeoForge</span></li>
               <li><time>20.12</time><span>Java для игры ставится сама</span></li>
               <li><time>20.12</time><span>Английский язык</span></li>
               <li><time>20.12</time><span>Строитель выдаёт команды для чата</span></li>
@@ -211,13 +215,23 @@
       </div>
 
       <label class="version">
+        <span class="sr-only">Загрузчик модов</span>
+        <select id="loader-select" data-dynamic>
+          <option value="vanilla">Без модов</option>
+          <option value="fabric">Fabric</option>
+          <option value="forge">Forge</option>
+          <option value="neoforge">NeoForge</option>
+        </select>
+      </label>
+
+      <label class="version">
         <span class="sr-only">Версия</span>
         <select id="version-select" data-dynamic><option>Загрузка…</option></select>
       </label>
 
       <button class="play" id="btn-play">
         <svg class="play-halo" viewBox="0 0 60 10" aria-hidden="true"><ellipse cx="30" cy="5" rx="27" ry="3.4" /></svg>
-        Играть
+        <span id="play-label" data-dynamic>Играть</span>
       </button>
     </footer>
   </div>

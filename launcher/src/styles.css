@@ -230,6 +230,14 @@ button { cursor: pointer; }
 .empty-logo { width: 64px; opacity: 0.55; margin-bottom: 10px; }
 .empty p + p { margin-top: 2px; font-size: 13px; }
 
+.mod-list { list-style: none; max-height: 220px; overflow: auto; margin-bottom: 10px; }
+.mod-list li { padding: 5px 0; border-top: 1px solid var(--line-dark); font-size: 13px; overflow-wrap: anywhere; }
+.mod-list li:first-child { border-top: 0; }
+.mod-list[hidden], .empty[hidden], .mods-hint[hidden] { display: none; }
+.mods-hint { margin-bottom: 10px; }
+.mods-open { width: 100%; }
+#loader-select { min-width: 118px; }
+
 .dot { width: 8px; height: 8px; border-radius: 50%; background: #b8b3c0; }
 
 .news { list-style: none; }

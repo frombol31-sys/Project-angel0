@@ -252,8 +252,12 @@ document.addEventListener('keydown', (e) => {
 // ---------- Сборки ----------
 // Пока одна сборка по умолчанию. Список сохраняется на компьютере.
 const instances = JSON.parse(localStorage.getItem('instances') || 'null') || [
-  { id: 'default', name: 'Обычная игра', version: null, loader: null },
+  { id: 'default', name: 'Обычная игра', version: null, loader: 'vanilla' },
 ];
+const LOADERS = ['vanilla', 'fabric', 'forge', 'neoforge'];
+for (const inst of instances) {
+  if (!LOADERS.includes(inst.loader)) inst.loader = 'vanilla';
+}
 let selected = instances[0];
 
 function saveInstances() {
@@ -265,8 +269,12 @@ function instName(inst) {
   return inst.id === 'default' && inst.name === 'Обычная игра' ? t('Обычная игра', 'Vanilla') : inst.name;
 }
 
+function loaderName(loader) {
+  return { fabric: 'Fabric', forge: 'Forge', neoforge: 'NeoForge' }[loader] ?? t('без модов', 'no mods');
+}
+
 function describe(inst) {
-  const loader = inst.loader ?? t('без модов', 'no mods');
+  const loader = loaderName(inst.loader);
   return inst.version ? `${inst.version} · ${loader}` : loader;
 }
 
@@ -280,7 +288,7 @@ function renderInstances() {
     btn.innerHTML = '<span class="instance-icon"></span><span><div class="instance-name"></div><div class="instance-sub"></div></span>';
     btn.querySelector('.instance-name').textContent = instName(inst);
     btn.querySelector('.instance-sub').textContent = describe(inst);
-    btn.addEventListener('click', () => { selected = inst; render(); });
+    btn.addEventListener('click', () => { selected = inst; render(); loadMods(); });
     li.appendChild(btn);
     list.appendChild(li);
   }
@@ -289,21 +297,82 @@ function renderInstances() {
 
 function renderHead() {
   document.getElementById('inst-name').textContent = instName(selected);
-  const loader = selected.loader ?? t('без модлоадера', 'no mod loader');
+  const loader = selected.loader === 'vanilla' ? t('без модлоадера', 'no mod loader') : loaderName(selected.loader);
   document.getElementById('inst-meta').textContent =
     selected.version ? `Minecraft ${selected.version} · ${loader}` : loader;
 }
+
+const loaderSelect = document.getElementById('loader-select');
 
 function render() {
   renderInstances();
   renderHead();
   if (selected.version) versionSelect.value = selected.version;
+  loaderSelect.options[0].textContent = t('Без модов', 'No mods');
+  loaderSelect.value = selected.loader;
+  renderMods();
 }
+
+loaderSelect.addEventListener('change', () => {
+  selected.loader = loaderSelect.value;
+  saveInstances();
+  render();
+});
+
+// ---------- Моды сборки ----------
+// Пока моды кладутся в папку mods вручную. Список обновляется,
+// когда окно лаунчера снова в фокусе.
+let mods = [];
+
+async function loadMods() {
+  if (!invoke) return;
+  try {
+    mods = await invoke('instance_mods', { instance: selected.id });
+  } catch {
+    mods = [];
+  }
+  renderMods();
+}
+
+function renderMods() {
+  document.getElementById('mod-count').textContent = mods.length;
+  const list = document.getElementById('mod-list');
+  list.innerHTML = '';
+  for (const name of mods) {
+    const li = document.createElement('li');
+    li.textContent = name.replace(/\.jar$/i, '');
+    list.appendChild(li);
+  }
+  list.hidden = mods.length === 0;
+  document.getElementById('mods-empty').hidden = mods.length > 0;
+  const hint = document.getElementById('mods-hint');
+  hint.hidden = !(mods.length > 0 && selected.loader === 'vanilla');
+  hint.textContent = t(
+    'Моды не заработают без загрузчика: выберите внизу Fabric, Forge или NeoForge, тот, для которого скачаны моды.',
+    'Mods will not work without a loader: pick Fabric, Forge or NeoForge below, the one your mods are made for.',
+  );
+}
+
+async function openFolder(modsOnly) {
+  if (!invoke) return;
+  try {
+    await invoke('instance_open_folder', { instance: selected.id, mods: modsOnly });
+  } catch (err) {
+    setStatus(String(err));
+  }
+}
+
+document.getElementById('btn-folder').addEventListener('click', () => openFolder(false));
+document.getElementById('btn-mods').addEventListener('click', () => openFolder(true));
+window.addEventListener('focus', loadMods);
 
 // ---------- Список версий ----------
 // Официальный список Mojang. Без интернета показываем запасной.
 const MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
-const FALLBACK_VERSIONS = ['1.21.4', '1.21.1', '1.20.4', '1.20.1', '1.19.4', '1.18.2', '1.16.5', '1.12.2'];
+const FALLBACK_VERSIONS = [
+  '26.4.1', '26.3', '26.2', '26.1.2', '1.21.11', '1.21.4', '1.21.1',
+  '1.20.4', '1.20.1', '1.19.4', '1.18.2', '1.16.5', '1.12.2',
+];
 
 const versionSelect = document.getElementById('version-select');
 
@@ -340,52 +409,103 @@ async function loadVersions() {
 
 render();
 loadVersions();
+loadMods();
 
-// ---------- Кнопки, которые заработают позже ----------
 // ---------- Кнопка «Играть» ----------
-// Сначала нужная версии Java: лаунчер узнаёт у Mojang, какая нужна, и скачивает её сам.
+// Лаунчер сам скачивает нужную Java, игру, загрузчик модов, библиотеки
+// и ресурсы, потом запускает игру. Повторный запуск почти мгновенный.
 const playBtn = document.getElementById('btn-play');
 const barFill = document.getElementById('bar-fill');
-let preparing = false;
+// idle → preparing → running → idle
+let playState = 'idle';
 
 const mb = (n) => (n / 1048576).toLocaleString(t('ru-RU', 'en-US'), { maximumFractionDigits: 0 });
+const pctOf = (done, total) => (total ? Math.round((done / total) * 100) : 0);
+
+function setBar(pct) {
+  barFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+}
+
+function setPlayButton() {
+  playBtn.disabled = playState !== 'idle';
+  const label = playState === 'running' ? t('В игре', 'Playing') : t('Играть', 'Play');
+  document.getElementById('play-label').textContent = label;
+}
 
 tauri?.event?.listen('java-progress', (e) => {
   const p = e.payload;
-  const pct = p.totalBytes ? Math.round((p.doneBytes / p.totalBytes) * 100) : 0;
-  barFill.style.width = `${pct}%`;
+  const pct = pctOf(p.doneBytes, p.totalBytes);
+  setBar(pct);
   setStatus(t(
     `Скачиваем Java: ${mb(p.doneBytes)} из ${mb(p.totalBytes)} МБ (${pct}%)`,
     `Downloading Java: ${mb(p.doneBytes)} of ${mb(p.totalBytes)} MB (${pct}%)`,
   ));
 });
 
+tauri?.event?.listen('game-progress', (e) => {
+  const p = e.payload;
+  const loader = loaderName(selected.loader);
+  const pct = pctOf(p.doneBytes, p.totalBytes);
+  const sizes = p.totalBytes ? ` ${mb(p.doneBytes)} / ${mb(p.totalBytes)} ${t('МБ', 'MB')}` : '';
+  const texts = {
+    java: [`Проверяем Java для ${selected.version}…`, `Checking Java for ${selected.version}…`],
+    version: [`Проверяем Minecraft ${selected.version}…`, `Checking Minecraft ${selected.version}…`],
+    loader: [`Ставим ${loader}… Первый раз это может занять минуту.`, `Installing ${loader}… The first time can take a minute.`],
+    files: [`Скачиваем игру и библиотеки:${sizes} (${pct}%)`, `Downloading the game and libraries:${sizes} (${pct}%)`],
+    assets: [`Скачиваем звуки и текстуры:${sizes} (${pct}%)`, `Downloading sounds and textures:${sizes} (${pct}%)`],
+    natives: ['Готовим файлы для вашей системы…', 'Preparing files for your system…'],
+    start: ['Запускаем игру…', 'Starting the game…'],
+  };
+  const [ru, en] = texts[p.stage] ?? ['Готовим игру…', 'Preparing the game…'];
+  if (p.stage === 'files' || p.stage === 'assets') setBar(pct);
+  else if (p.stage === 'start') setBar(100);
+  else setBar(0);
+  setStatus(t(ru, en));
+});
+
+tauri?.event?.listen('game-exit', (e) => {
+  playState = 'idle';
+  setPlayButton();
+  setBar(0);
+  const code = e.payload;
+  setStatus(code === 0 || code === null
+    ? t('Игра закрыта', 'The game was closed')
+    : t(
+      `Игра закрылась с ошибкой (код ${code}). Подробности в logs/angel-launch.log в папке сборки.`,
+      `The game closed with an error (code ${code}). Details are in logs/angel-launch.log in the instance folder.`,
+    ));
+  loadMods();
+});
+
 playBtn.addEventListener('click', async () => {
-  if (preparing) return;
-  const version = selected.version;
+  if (playState !== 'idle') return;
   if (!invoke) {
     setStatus(t('Игра запускается только из программы, а не из браузера.', 'The game starts only from the app, not from a browser.'));
     return;
   }
-  preparing = true;
-  playBtn.disabled = true;
-  barFill.style.width = '0';
-  setStatus(t(`Проверяем Java для ${version}…`, `Checking Java for ${version}…`));
+  if (!msAccount && !offlineName) {
+    setStatus(t('Сначала войдите: кнопка «Войти» слева вверху.', 'Sign in first: the “Sign in” button at the top left.'));
+    return;
+  }
+  playState = 'preparing';
+  setPlayButton();
+  setBar(0);
   try {
-    const java = await invoke('java_ensure', { version });
-    barFill.style.width = '100%';
+    await invoke('game_launch', { instance: selected.id, version: selected.version, loader: selected.loader });
+    playState = 'running';
     setStatus(t(
-      `Java ${java.major} готова${java.downloaded ? ' (скачана)' : ''}. Запуск самой игры появится в следующем обновлении.`,
-      `Java ${java.major} is ready${java.downloaded ? ' (downloaded)' : ''}. Starting the game itself is coming in the next update.`,
+      `Игра запущена: Minecraft ${selected.version}${selected.loader === 'vanilla' ? '' : ' · ' + loaderName(selected.loader)}`,
+      `The game is running: Minecraft ${selected.version}${selected.loader === 'vanilla' ? '' : ' · ' + loaderName(selected.loader)}`,
     ));
   } catch (err) {
-    barFill.style.width = '0';
+    playState = 'idle';
+    setBar(0);
     setStatus(String(err));
   } finally {
-    preparing = false;
-    playBtn.disabled = false;
+    setPlayButton();
   }
 });
+
 for (const el of document.querySelectorAll('[data-soon]')) {
   el.addEventListener('click', () => setStatus(t(`«${el.textContent.trim()}» пока в разработке`, `“${el.textContent.trim()}” is not ready yet`)));
 }
@@ -596,7 +716,8 @@ const langBtn = document.getElementById('btn-lang');
 function onLang(lang) {
   langBtn.textContent = lang.toUpperCase();
   invoke?.('set_language', { lang }).catch(() => {});
-  setStatus(t('Готово к запуску', 'Ready to play'));
+  if (playState === 'idle') setStatus(t('Готово к запуску', 'Ready to play'));
+  setPlayButton();
   renderAccount();
   renderMenu();
   render();

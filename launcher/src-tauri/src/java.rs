@@ -176,7 +176,20 @@ pub async fn ensure(
     let dir = runtimes_dir.join(&need.component);
     let exe = java_exe(&dir);
 
-    let all = get_json(http, runtimes_url).await?;
+    let all = match get_json(http, runtimes_url).await {
+        Ok(v) => v,
+        // Нет интернета, но Java уже скачана раньше: играем на ней.
+        Err(_) if exe.exists() && dir.join(MARKER).exists() => {
+            return Ok(JavaReady {
+                component: need.component.clone(),
+                major: need.major,
+                version: String::new(),
+                path: exe.display().to_string(),
+                downloaded: false,
+            })
+        }
+        Err(e) => return Err(e),
+    };
     // На ARM у Mojang нет старых Java 8 и 17: тогда берём x64, она работает через эмуляцию.
     let fallback = match platform {
         "windows-arm64" => Some("windows-x64"),
