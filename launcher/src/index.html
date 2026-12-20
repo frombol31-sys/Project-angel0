@@ -9,6 +9,13 @@
 </head>
 <body>
   <div class="app" id="app">
+    <!-- Заставка студии при запуске. Клик убирает её сразу. -->
+    <div class="splash" id="splash" aria-hidden="true">
+      <img class="splash-mark" src="img/ai-protocol.png" alt="" draggable="false" />
+      <img class="splash-name" src="img/ai-protocol-text.png" alt="AI Protocol" draggable="false" />
+      <p class="splash-sub">представляет</p>
+    </div>
+
     <header class="titlebar" data-tauri-drag-region>
       <div class="brand" data-tauri-drag-region>
         <img class="brand-mark" src="img/logo.png" alt="" draggable="false" data-tauri-drag-region />
@@ -47,6 +54,11 @@
       </div>
       <ul class="instance-list" id="instance-list" data-dynamic></ul>
       <button class="new-instance" data-soon>+ Новая сборка</button>
+
+      <div class="studio" title="Angel Launcher сделан студией AI Protocol">
+        <img src="img/ai-protocol.png" alt="" draggable="false" />
+        <span>Студия <b>AI Protocol</b></span>
+      </div>
     </aside>
 
     <main class="content view" data-view="home">
@@ -89,6 +101,7 @@
           <section class="panel">
             <header class="panel-head"><h2>Новости</h2></header>
             <ul class="news">
+              <li><time>20.12</time><span>Заставка студии AI Protocol</span></li>
               <li><time>20.12</time><span>Поиск модов с Modrinth</span></li>
               <li><time>20.12</time><span>Запуск игры с Fabric, Forge и NeoForge</span></li>
               <li><time>20.12</time><span>Java для игры ставится сама</span></li>

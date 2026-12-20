@@ -188,6 +188,53 @@ button { cursor: pointer; }
 }
 .new-instance:hover { background: var(--panel); }
 
+/* Подпись студии внизу боковой панели */
+.studio {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 2px;
+  color: var(--ink-3);
+  font-size: 12px;
+  user-select: none;
+}
+.studio img { width: 20px; height: 20px; opacity: 0.75; }
+.studio b { color: var(--ink-2); font-weight: 700; letter-spacing: 0.02em; }
+
+/* ---------- Заставка студии ---------- */
+.splash {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  border-radius: inherit;
+  background: rgba(250, 248, 244, 0.94);
+  cursor: pointer;
+  animation: splash-out 0.5s ease-in 1.7s forwards;
+}
+.splash-mark { width: 112px; height: 112px; animation: splash-mark 0.9s cubic-bezier(.2,.8,.2,1) both; }
+.splash-name { width: 230px; animation: splash-up 0.6s ease-out 0.35s both; }
+.splash-sub {
+  font-family: 'Cormorant Garamond', serif;
+  font-style: italic;
+  font-size: 19px;
+  color: var(--ink-3);
+  animation: splash-up 0.6s ease-out 0.6s both;
+}
+.splash.gone { animation: splash-out 0.25s ease-in forwards; }
+@keyframes splash-mark { from { opacity: 0; transform: scale(0.82) rotate(-45deg); } to { opacity: 1; transform: none; } }
+@keyframes splash-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes splash-out { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+  .splash, .splash * { animation-duration: 0.01s !important; animation-delay: 0s !important; }
+  .splash { animation: splash-out 0.2s linear 1s forwards !important; }
+}
+
 /* ---------- Основная часть ---------- */
 .content {
   grid-area: main;

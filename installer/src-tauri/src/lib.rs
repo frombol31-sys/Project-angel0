@@ -19,7 +19,7 @@ static PAYLOAD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/payload.bin"))
 
 const APP_NAME: &str = "Angel Launcher";
 const EXE_NAME: &str = "Angel Launcher.exe";
-const PUBLISHER: &str = "Angel Launcher";
+const PUBLISHER: &str = "AI Protocol";
 /// Папка данных лаунчера (identifier из его tauri.conf.json).
 const LAUNCHER_ID: &str = "io.github.angel-launcher";
 #[allow(dead_code)]

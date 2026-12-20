@@ -22,6 +22,15 @@ async function setupGlass() {
 setupGlass();
 
 const { t } = window.i18n;
+
+// ---------- Заставка студии ----------
+// Исчезает сама через пару секунд, клик убирает её сразу.
+const splash = document.getElementById('splash');
+splash.addEventListener('click', () => splash.classList.add('gone'));
+splash.addEventListener('animationend', (e) => {
+  if (e.animationName === 'splash-out') splash.remove();
+});
+
 const statusEl = document.getElementById('status');
 const setStatus = (text) => { statusEl.textContent = text; };
 
@@ -328,7 +337,7 @@ let mods = [];
 async function loadMods() {
   if (!invoke) return;
   try {
-    mods = await invoke('instance_mods', { instance: selected.id });
+    mods = (await invoke('instance_mods', { instance: selected.id })) ?? [];
   } catch {
     mods = [];
   }

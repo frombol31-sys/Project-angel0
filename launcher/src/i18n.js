@@ -6,6 +6,10 @@
 (() => {
 const EN = {
   "Главная": "Home",
+  "Заставка студии AI Protocol": "AI Protocol studio intro",
+  "представляет": "presents",
+  "Angel Launcher сделан студией AI Protocol": "Angel Launcher is made by AI Protocol studio",
+  "Студия <b>AI Protocol</b>": "Studio <b>AI Protocol</b>",
   "Поиск модов с Modrinth": "Mod search on Modrinth",
   "Моды с Modrinth": "Mods from Modrinth",
   "Найти мод, например sodium или jei": "Find a mod, for example sodium or jei",

@@ -5,6 +5,7 @@
 
 (() => {
 const EN = {
+  "от студии <b>AI Protocol</b>": "by <b>AI Protocol</b> studio",
   "Установка": "Setup",
   "Закрыть": "Close",
   "Версия": "Version",
