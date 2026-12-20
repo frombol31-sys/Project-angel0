@@ -73,6 +73,7 @@
     color: #08090b; background: var(--ink);
     border: 0; border-radius: 3px; padding: 12px 22px; cursor: pointer;
   }
+  a.btn { display: inline-block; text-decoration: none; }
   .btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px rgba(255,255,255,.45); }
 
   /* locked: the whole poster goes grey */
@@ -258,6 +259,7 @@ const GAMES = [
     id: 'gz', num: 'ЧАСТЬ III', years: '2041', title: 'GORE ZONE',
     tag: 'Тест №4471. Оператор: Тестер №0. Каждое убийство кормит Порчу.',
     src: 'gorezone/index.html',
+    href: window.TRILOGY_GZ_HREF || null, // в артефакте Gore Zone открывается своей страницей
     done: () => read('gz_story_done') === '1',
     status: () => {
       if (read('gz_story_done') !== '1') return '';
@@ -283,6 +285,7 @@ function render() {
     const status = g.status();
     let action;
     if (!g.src) action = `<button class="btn ghost" disabled>${L('В РАЗРАБОТКЕ')}</button>`;
+    else if (g.href && !locked) action = `<a class="btn" href="${g.href}" target="_blank" rel="noopener">${L(done ? 'ИГРАТЬ СНОВА' : 'ИГРАТЬ')}</a>`;
     else action = `<button class="btn">${L(done ? 'ИГРАТЬ СНОВА' : 'ИГРАТЬ')}</button>`;
     el.innerHTML = `
       <div class="art"></div><div class="shade"></div>
@@ -313,7 +316,7 @@ function open(g, locked, el) {
     toast(L('Эта часть откроется, когда пройдёшь «{0}»', cap(L(prev.title))));
     return;
   }
-  if (!g.src) return;
+  if (!g.src || g.href) return;
   document.getElementById('frame').src = g.src;
   document.getElementById('player').classList.add('on');
 }
