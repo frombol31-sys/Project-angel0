@@ -90,29 +90,8 @@
   /* poster art, drawn with CSS so the menu needs no images */
   /* кадр из самой игры: электричка, провод, панельки */
   .zac .art { background: #1c1f24 url(art/zaceper.jpg) 64% 46% / cover no-repeat; }
-  .kon .art {
-    background:
-      radial-gradient(18% 22% at 62% 30%, rgba(255,236,190,.55), transparent 70%),
-      linear-gradient(180deg, #1b2430 0%, #2c3746 45%, #c9d3dd 46%, #8d98a4 100%);
-  }
-  .kon .art::before {
-    content: ''; position: absolute; left: 61%; top: 30%; width: 4px; height: 26%; background: #0c0f13;
-    box-shadow: -5px -2px 0 2px #0c0f13;
-  }
-  .kon .art::after {
-    content: ''; position: absolute; inset: 0;
-    background-image:
-      radial-gradient(1.6px 1.6px at 10% 20%, #fff 50%, transparent 51%),
-      radial-gradient(1.2px 1.2px at 30% 60%, #fff 50%, transparent 51%),
-      radial-gradient(1.8px 1.8px at 55% 15%, #fff 50%, transparent 51%),
-      radial-gradient(1.2px 1.2px at 75% 45%, #fff 50%, transparent 51%),
-      radial-gradient(1.5px 1.5px at 90% 75%, #fff 50%, transparent 51%),
-      radial-gradient(1.3px 1.3px at 42% 85%, #fff 50%, transparent 51%);
-    background-size: 120px 140px;
-    animation: snow 9s linear infinite;
-    opacity: .75;
-  }
-  @keyframes snow { to { background-position: 30px 140px, -20px 140px, 15px 140px, -10px 140px, 25px 140px, 0 140px; } }
+  /* кадр из самой игры: ночь на платформе Конечной, снег */
+  .kon .art { background: #101318 url(art/konechnaya.jpg) 30% 62% / cover no-repeat; }
   /* кадр из самой игры: ночной город под дождём */
   .gz .art { background: #0c0b1c url(art/gorezone.jpg) 34% 58% / cover no-repeat; }
 
