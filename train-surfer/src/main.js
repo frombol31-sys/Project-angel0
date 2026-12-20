@@ -1040,7 +1040,7 @@ async function boot() {
     }
     if (state === 'play' || state === 'dead') {
       clockT.textContent = C.time;
-      clockD.textContent = `${C.weekdayShort} · день ${C.day}`;
+      clockD.textContent = `${C.weekdayShort} · ${C.short}`;
       const k = stationIndexAt(game.p.x);
       const dS = Math.round(Math.abs(game.p.x - k * STATION_SPACING));
       let trainLabel = '';

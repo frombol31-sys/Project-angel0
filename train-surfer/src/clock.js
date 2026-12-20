@@ -1,5 +1,8 @@
 // Игровое время: 1 реальная секунда = 1 игровая минута, сутки — 24 минуты.
 // Декабрь: светает к девяти, темнеет к пяти вечера.
+const BASE = new Date(2014, 8, 1); // сюжет начинается 1 сентября 2014 (понедельник)
+const MONTHS_N = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+export const dayOf = (y, m, d) => Math.round((new Date(y, m - 1, d) - BASE) / 864e5) + 1;
 const DAYS = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
 const DAYS_S = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
@@ -27,14 +30,20 @@ export class GameClock {
   get hh() { return Math.floor(this.min / 60) % 24; }
   get mm() { return Math.floor(this.min % 60); }
   get time() { return `${pad(this.hh)}:${pad(this.mm)}`; }
-  get dow() { return (this.day - 1) % 7; }
+  get dow() { return (this.day - 1) % 7; } // 1 сентября 2014 — понедельник
   get weekday() { return DAYS[this.dow]; }
   get weekdayShort() { return DAYS_S[this.dow]; }
-  // дата: игра начинается 1 декабря
+  // дата: игра идёт с 1 сентября 2014
+  get jsDate() { return new Date(BASE.getFullYear(), BASE.getMonth(), BASE.getDate() + this.day - 1); }
+  get year() { return this.jsDate.getFullYear(); }
   get date() {
-    const d = new Date(2026, 11, 1 + this.day - 1);
-    return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+    const d = this.jsDate;
+    return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
   }
+  get short() { const d = this.jsDate; return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getFullYear()).slice(2)}`; }
+  get monthYear() { const d = this.jsDate; return `${MONTHS_N[d.getMonth()]} ${d.getFullYear()}`; }
+  // перемотать календарь вперёд (сюжетные главы), назад не ходит
+  jumpTo(day) { if (day > this.day) { this.day = day; this.min = 9 * 60 + 30; return true; } return false; }
   // 0 — день, 1 — глубокая ночь
   get dark() {
     const h = this.hour;
