@@ -341,6 +341,7 @@ window.__back = () => {
 if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
 
 document.documentElement.lang = LANG;
+if (LANG === 'en') document.title = 'AI PROTOCOL — Trilogy · Definitive Edition';
 document.getElementById('tagline').textContent = L('ОДНА ЛИНИЯ. ТРИ ИСТОРИИ.');
 document.getElementById('brandT').textContent = L('ТРИЛОГИЯ');
 document.getElementById('back').textContent = L('✕ Трилогия');
