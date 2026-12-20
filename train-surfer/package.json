@@ -14,6 +14,8 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "acorn": "^8.19.2",
+    "magic-string": "^1.5.1",
     "resedit": "^2.0.3"
   }
 }

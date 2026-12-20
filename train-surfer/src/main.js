@@ -1,3 +1,4 @@
+import { LANG, setLang } from './i18n.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -715,6 +716,7 @@ async function boot() {
   };
   for (const ev of ['keydown', 'pointerdown', 'touchstart', 'click']) addEventListener(ev, introKey, { capture: true, passive: false });
   const playIntro = () => { setState('intro'); intro.start(() => { setState('menu'); eatClick = performance.now(); }); };
+  for (const b of document.querySelectorAll('#sLang button')) { b.classList.toggle('on', b.dataset.v === LANG); b.onclick = () => { if (b.dataset.v !== LANG) setLang(b.dataset.v); }; }
   document.getElementById('btnIntro').onclick = () => { if (menu) menu.closePanel(); playIntro(); };
   if (window.__noIntro) setState('menu'); else playIntro();
 

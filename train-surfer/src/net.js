@@ -86,7 +86,7 @@ export class Net {
       };
       ws.onmessage = (e) => {
         let m; try { m = JSON.parse(e.data); } catch (er) { return; }
-        if (m.t === 'error') { clearTimeout(fail); ws.close(); this.ws = null; reject(new Error(m.text)); return; }
+        if (m.t === 'error') { clearTimeout(fail); ws.close(); this.ws = null; reject(new Error(__t(m.text))); return; }
         if (m.t === 'welcome') { clearTimeout(fail); this.welcome(m); resolve(m); return; }
         this.handle(m);
       };
