@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI PROTOCOL — Трилогия</title>
+<link rel="stylesheet" href="gorezone/fonts/fonts.css">
+<style>
+  :root {
+    --bg: #07080a;
+    --ink: #eef0f2;
+    --dim: #8a9097;
+    --line: rgba(255,255,255,.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
+  body {
+    font-family: 'Oswald', 'Arial Narrow', sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none; -webkit-user-select: none;
+    display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  header {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+    padding: 18px 28px 14px;
+  }
+  .brand { font-family: 'Russo One', sans-serif; font-size: 13px; letter-spacing: .32em; color: var(--dim); }
+  .brand b { color: var(--ink); font-weight: 400; }
+  h1 { font-family: 'Russo One', sans-serif; font-weight: 400; font-size: clamp(22px, 3.2vw, 34px); letter-spacing: .08em; }
+  .progress { font-size: 14px; letter-spacing: .14em; color: var(--dim); text-transform: uppercase; white-space: nowrap; }
+  .progress b { color: var(--ink); font-weight: 500; }
+
+  main {
+    flex: 1; min-height: 0;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+    padding: 0 28px 24px;
+  }
+
+  .game {
+    position: relative; overflow: hidden; border-radius: 6px;
+    border: 1px solid var(--line);
+    display: flex; flex-direction: column; justify-content: flex-end;
+    padding: 22px; min-height: 0;
+    cursor: pointer;
+    transition: transform .25s ease, border-color .25s ease;
+  }
+  .game .art { position: absolute; inset: 0; z-index: 0; transition: filter .4s ease, transform .6s ease; }
+  .game .shade { position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,.55) 62%, rgba(0,0,0,.92) 100%); }
+  .game > *:not(.art):not(.shade) { position: relative; z-index: 2; }
+  .game:not(.locked):hover { border-color: rgba(255,255,255,.35); }
+  .game:not(.locked):hover .art { transform: scale(1.035); }
+
+  .num { position: absolute !important; top: 18px; left: 22px; font-family: 'Russo One', sans-serif; font-size: 13px; letter-spacing: .3em; color: rgba(255,255,255,.7); }
+  .years { font-size: 13px; letter-spacing: .24em; color: rgba(255,255,255,.72); margin-bottom: 6px; }
+  .title { font-family: 'Russo One', sans-serif; font-size: clamp(26px, 3.4vw, 44px); line-height: 1; letter-spacing: .02em; margin-bottom: 10px; }
+  .gz .title { font-family: 'Rubik Wet Paint', 'Russo One', sans-serif; letter-spacing: .04em; }
+  .tag { font-size: 15px; line-height: 1.35; color: rgba(255,255,255,.78); margin-bottom: 18px; max-width: 34ch; }
+  .status { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.6); margin-bottom: 10px; min-height: 1em; }
+  .status.done { color: #9fe0a8; }
+  .btn {
+    align-self: flex-start;
+    font-family: 'Russo One', sans-serif; font-size: 15px; letter-spacing: .16em;
+    color: #08090b; background: var(--ink);
+    border: 0; border-radius: 3px; padding: 12px 22px; cursor: pointer;
+  }
+  .btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px rgba(255,255,255,.45); }
+
+  /* locked: the whole poster goes grey */
+  .game.locked { cursor: default; }
+  .game.locked .art { filter: grayscale(1) brightness(.38) contrast(.9); }
+  .game.locked .title, .game.locked .years, .game.locked .tag { color: #6d7278; }
+  .game.locked .btn { display: none; }
+  .lock { display: none; align-items: center; gap: 10px; font-size: 14px; letter-spacing: .08em; color: #a3a8ae; }
+  .game.locked .lock { display: flex; }
+  .lock svg { flex: none; }
+  .game.locked.shake { animation: shake .35s; }
+  @keyframes shake { 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
+
+  /* poster art, drawn with CSS so the menu needs no images */
+  .zac .art {
+    background:
+      linear-gradient(176deg, transparent 0 47.6%, rgba(20,20,24,.95) 47.7% 48%, transparent 48.1%),
+      linear-gradient(178deg, transparent 0 52.8%, rgba(20,20,24,.9) 52.9% 53.1%, transparent 53.2%),
+      repeating-linear-gradient(90deg, transparent 0 22%, rgba(16,16,20,.95) 22% 22.8%, transparent 22.8% 45%),
+      radial-gradient(120% 70% at 70% 40%, #ffb36b 0%, #e2604a 26%, #5d2a4a 52%, #1a1626 78%);
+  }
+  .zac .art::after {
+    content: ''; position: absolute; left: -10%; right: -10%; bottom: 22%; height: 16%;
+    background: linear-gradient(180deg, #2a2d33, #0f1013);
+    clip-path: polygon(0 40%, 100% 22%, 100% 100%, 0 100%);
+  }
+  .kon .art {
+    background:
+      radial-gradient(18% 22% at 62% 30%, rgba(255,236,190,.55), transparent 70%),
+      linear-gradient(180deg, #1b2430 0%, #2c3746 45%, #c9d3dd 46%, #8d98a4 100%);
+  }
+  .kon .art::before {
+    content: ''; position: absolute; left: 61%; top: 30%; width: 4px; height: 26%; background: #0c0f13;
+    box-shadow: -5px -2px 0 2px #0c0f13;
+  }
+  .kon .art::after {
+    content: ''; position: absolute; inset: 0;
+    background-image:
+      radial-gradient(1.6px 1.6px at 10% 20%, #fff 50%, transparent 51%),
+      radial-gradient(1.2px 1.2px at 30% 60%, #fff 50%, transparent 51%),
+      radial-gradient(1.8px 1.8px at 55% 15%, #fff 50%, transparent 51%),
+      radial-gradient(1.2px 1.2px at 75% 45%, #fff 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 90% 75%, #fff 50%, transparent 51%),
+      radial-gradient(1.3px 1.3px at 42% 85%, #fff 50%, transparent 51%);
+    background-size: 120px 140px;
+    animation: snow 9s linear infinite;
+    opacity: .75;
+  }
+  @keyframes snow { to { background-position: 30px 140px, -20px 140px, 15px 140px, -10px 140px, 25px 140px, 0 140px; } }
+  .gz .art {
+    background:
+      radial-gradient(22% 30% at 50% 38%, rgba(255,255,255,.95), rgba(255,255,255,.2) 40%, transparent 70%),
+      radial-gradient(60% 55% at 50% 38%, #000 30%, transparent 70%),
+      radial-gradient(120% 90% at 50% 40%, #5a0b0b, #1a0303 60%, #050101);
+  }
+  .gz .art::after {
+    content: '101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101';
+    position: absolute; inset: 0; padding: 12px; overflow: hidden;
+    font-family: 'Russo One', monospace; font-size: 13px; line-height: 1.9; letter-spacing: .3em; word-break: break-all;
+    color: rgba(255,40,40,.16);
+  }
+
+  /* the running game */
+  #player { position: fixed; inset: 0; z-index: 50; background: #000; display: none; }
+  #player.on { display: block; }
+  #player iframe { width: 100%; height: 100%; border: 0; display: block; }
+  #back {
+    position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    font-family: 'Oswald', sans-serif; font-size: 12px; letter-spacing: .2em; text-transform: uppercase;
+    color: rgba(255,255,255,.75); background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.18);
+    border-radius: 20px; padding: 5px 14px; cursor: pointer; opacity: .55;
+  }
+  #back:hover { opacity: 1; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 20px); opacity: 0;
+    background: #15171a; border: 1px solid var(--line); border-radius: 4px; padding: 12px 18px;
+    font-size: 15px; transition: .3s; pointer-events: none; z-index: 60; max-width: 90vw; text-align: center;
+  }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  #dev { position: fixed; right: 10px; bottom: 10px; z-index: 40; display: none; gap: 6px; }
+  #dev.on { display: flex; }
+  #dev button { font: 12px 'Oswald', sans-serif; letter-spacing: .1em; padding: 6px 10px; background: #222; color: #ddd; border: 1px solid #444; border-radius: 3px; cursor: pointer; }
+
+  /* phones held upright and narrow screens: stack the three posters */
+  @media (max-aspect-ratio: 1/1), (max-width: 620px) {
+    html, body { height: auto; min-height: 100%; overflow: auto; }
+    main { flex: none; grid-template-columns: 1fr; grid-auto-rows: minmax(300px, 46vh); }
+    header { flex-wrap: wrap; padding: 16px 18px 12px; }
+    main { padding: 0 18px 18px; }
+  }
+  /* short landscape phones */
+  @media (max-height: 430px) and (min-aspect-ratio: 1/1) {
+    header { padding: 10px 18px 8px; }
+    main { padding: 0 18px 12px; gap: 10px; }
+    .game { padding: 14px; }
+    .tag { display: none; }
+    .title { margin-bottom: 8px; }
+    .btn { padding: 9px 16px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="brand"><b>AI PROTOCOL</b> · ТРИЛОГИЯ</div>
+    <h1>ОДНА ЛИНИЯ. ТРИ ИСТОРИИ.</h1>
+  </div>
+  <div class="progress">Пройдено <b id="count">0</b> из 3</div>
+</header>
+
+<main id="games"></main>
+
+<div id="player"><iframe id="frame" title="Игра" allow="fullscreen; autoplay; gamepad; screen-wake-lock"></iframe><button id="back">✕ Трилогия</button></div>
+<div class="toast" id="toast"></div>
+<div id="dev"><button data-dev="zac">Зацепер ✓</button><button data-dev="kon">Конечная ✓</button><button data-dev="gz">Gore Zone ✓</button><button data-dev="reset">Сброс</button></div>
+
+<script>
+// Progress lives in each game's own localStorage keys. The games are served
+// from this same site, so the menu reads exactly what the games save.
+const ZAC_ENDINGS = { vbad: 'Прямой эфир', bad: 'Миллион просмотров', normal: 'Обычная жизнь', good: 'Лёха', best: 'Кабина', traitor: 'Предатель', secret: 'Конечная' };
+const GZ_ENDINGS = { true: 'Последняя лампа', bad: 'Красная щель', secret: '101' };
+
+function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+function zacEndings() { try { return JSON.parse(read('zaceper.endings.v1') || '[]'); } catch (e) { return []; } }
+
+const GAMES = [
+  {
+    id: 'zac', num: 'ЧАСТЬ I', years: '2014 — 2015', title: 'ЗАЦЕПЕР',
+    tag: 'Пригород, электрички и Лёха в красной олимпийке. Провод над головой — три тысячи вольт.',
+    src: 'zaceper/index.html',
+    done: () => zacEndings().length > 0,
+    status: () => {
+      const e = zacEndings();
+      if (!e.length) return '';
+      const last = ZAC_ENDINGS[e[e.length - 1]] || '';
+      return `Пройдено · концовок ${e.length} из 7` + (last ? ` · «${last}»` : '');
+    },
+  },
+  {
+    id: 'kon', num: 'ЧАСТЬ II', years: '2040 — 2041', title: 'КОНЕЧНАЯ',
+    tag: 'Заброшенная станция, зима и электричка 23:58, которой нет в расписании.',
+    src: null, // ещё в разработке
+    done: () => read('konechnaya.done') === '1',
+    status: () => read('konechnaya.done') === '1' ? 'Пройдено' : '',
+  },
+  {
+    id: 'gz', num: 'ЧАСТЬ III', years: '2041', title: 'GORE ZONE',
+    tag: 'Тест №4471. Оператор: Тестер №0. Каждое убийство кормит Порчу.',
+    src: 'gorezone/index.html',
+    done: () => read('gz_story_done') === '1',
+    status: () => {
+      if (read('gz_story_done') !== '1') return '';
+      const e = GZ_ENDINGS[read('gz_story_end')];
+      return 'Пройдено' + (e ? ` · «${e}»` : '');
+    },
+  },
+];
+
+const LOCK_SVG = '<svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.5" y="8" width="13" height="9" rx="1.5"/><path d="M4.5 8V5.5a3.5 3.5 0 0 1 7 0V8"/></svg>';
+
+function render() {
+  const box = document.getElementById('games');
+  box.innerHTML = '';
+  let count = 0;
+  GAMES.forEach((g, i) => {
+    const done = g.done();
+    if (done) count++;
+    const prev = GAMES[i - 1];
+    const locked = prev ? !prev.done() : false;
+    const el = document.createElement('section');
+    el.className = `game ${g.id}` + (locked ? ' locked' : '');
+    const status = g.status();
+    let action;
+    if (!g.src) action = '<button class="btn ghost" disabled>В РАЗРАБОТКЕ</button>';
+    else action = `<button class="btn">${done ? 'ИГРАТЬ СНОВА' : 'ИГРАТЬ'}</button>`;
+    el.innerHTML = `
+      <div class="art"></div><div class="shade"></div>
+      <div class="num">${g.num}</div>
+      <div class="years">${g.years}</div>
+      <div class="title">${g.title}</div>
+      <div class="tag">${g.tag}</div>
+      <div class="status ${done ? 'done' : ''}">${status}</div>
+      <div class="lock">${LOCK_SVG}<span>Сначала пройди «${prev ? prev.title.charAt(0) + prev.title.slice(1).toLowerCase() : ''}»</span></div>
+      ${action}`;
+    el.addEventListener('click', () => open(g, locked, el));
+    box.appendChild(el);
+  });
+  document.getElementById('count').textContent = count;
+}
+
+let toastTimer;
+function toast(text) {
+  const t = document.getElementById('toast');
+  t.textContent = text; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2600);
+}
+
+function open(g, locked, el) {
+  if (locked) {
+    el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+    const prev = GAMES[GAMES.indexOf(g) - 1];
+    toast(`Эта часть откроется, когда пройдёшь «${prev.title.charAt(0) + prev.title.slice(1).toLowerCase()}»`);
+    return;
+  }
+  if (!g.src) { toast('«Конечная» ещё в разработке'); return; }
+  document.getElementById('frame').src = g.src;
+  document.getElementById('player').classList.add('on');
+}
+
+function close() {
+  const p = document.getElementById('player');
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  p.classList.remove('on');
+  document.getElementById('frame').src = 'about:blank';
+  render();
+}
+document.getElementById('back').addEventListener('click', close);
+
+// a game finishing while it runs (it writes to localStorage) updates the menu behind it
+window.addEventListener('storage', render);
+
+// ?dev=1: buttons to mark parts as finished, for testing the locks
+if (new URLSearchParams(location.search).has('dev')) {
+  document.getElementById('dev').classList.add('on');
+  document.getElementById('dev').addEventListener('click', (e) => {
+    const k = e.target.dataset.dev;
+    if (!k) return;
+    if (k === 'zac') localStorage.setItem('zaceper.endings.v1', JSON.stringify(['traitor']));
+    if (k === 'kon') localStorage.setItem('konechnaya.done', '1');
+    if (k === 'gz') { localStorage.setItem('gz_story_done', '1'); localStorage.setItem('gz_story_end', 'true'); }
+    if (k === 'reset') ['zaceper.endings.v1', 'konechnaya.done', 'gz_story_done', 'gz_story_end'].forEach((x) => localStorage.removeItem(x));
+    render();
+  });
+}
+
+render();
+</script>
+</body>
+</html>
