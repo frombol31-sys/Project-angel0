@@ -6,6 +6,12 @@
 (() => {
 const EN = {
   "Главная": "Home",
+  "Поиск модов с Modrinth": "Mod search on Modrinth",
+  "Моды с Modrinth": "Mods from Modrinth",
+  "Найти мод, например sodium или jei": "Find a mod, for example sodium or jei",
+  "Поиск модов": "Search mods",
+  "Найти": "Search",
+  "Моды скачиваются с modrinth.com и проверяются по SHA-1. Показываются только моды для версии и загрузчика сборки. Нужные моды-зависимости (например, Fabric API) ставятся сами.": "Mods are downloaded from modrinth.com and checked by SHA-1. Only mods for the instance's version and loader are shown. Required dependencies (for example, Fabric API) install themselves.",
   "Запуск игры с Fabric, Forge и NeoForge": "Play with Fabric, Forge and NeoForge",
   "Java для игры ставится сама": "Java for the game installs itself",
   "Английский язык": "English language",

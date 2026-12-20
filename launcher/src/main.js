@@ -317,6 +317,7 @@ loaderSelect.addEventListener('change', () => {
   selected.loader = loaderSelect.value;
   saveInstances();
   render();
+  if (modsOpen()) searchMods();
 });
 
 // ---------- Моды сборки ----------
@@ -338,9 +339,18 @@ function renderMods() {
   document.getElementById('mod-count').textContent = mods.length;
   const list = document.getElementById('mod-list');
   list.innerHTML = '';
-  for (const name of mods) {
+  for (const mod of mods) {
     const li = document.createElement('li');
-    li.textContent = name.replace(/\.jar$/i, '');
+    const name = document.createElement('span');
+    name.textContent = mod.title ?? mod.file.replace(/\.jar$/i, '');
+    name.title = mod.file;
+    const del = document.createElement('button');
+    del.className = 'mod-remove';
+    del.textContent = '×';
+    del.title = t('Удалить мод', 'Remove the mod');
+    del.setAttribute('aria-label', `${del.title}: ${name.textContent}`);
+    del.addEventListener('click', () => removeMod(mod));
+    li.append(name, del);
     list.appendChild(li);
   }
   list.hidden = mods.length === 0;
@@ -351,6 +361,17 @@ function renderMods() {
     'Моды не заработают без загрузчика: выберите внизу Fabric, Forge или NeoForge, тот, для которого скачаны моды.',
     'Mods will not work without a loader: pick Fabric, Forge or NeoForge below, the one your mods are made for.',
   );
+}
+
+async function removeMod(mod) {
+  try {
+    await invoke('instance_remove_mod', { instance: selected.id, file: mod.file });
+    setStatus(t(`Мод удалён: ${mod.title ?? mod.file}`, `Mod removed: ${mod.title ?? mod.file}`));
+  } catch (err) {
+    setStatus(String(err));
+  }
+  await loadMods();
+  markInstalled();
 }
 
 async function openFolder(modsOnly) {
@@ -392,6 +413,7 @@ versionSelect.addEventListener('change', () => {
   selected.version = versionSelect.value;
   saveInstances();
   render();
+  if (modsOpen()) searchMods();
 });
 
 async function loadVersions() {
@@ -410,6 +432,147 @@ async function loadVersions() {
 render();
 loadVersions();
 loadMods();
+
+// ---------- Моды с Modrinth ----------
+// Поиск идёт через программу (Rust), окно только показывает результаты.
+// Ищутся только моды под версию и загрузчик выбранной сборки.
+const modsView = document.querySelector('.view[data-view=mods]');
+const modQuery = document.getElementById('mod-query');
+const modResults = document.getElementById('mod-results');
+const modsStatus = document.getElementById('mods-status');
+const modsMore = document.getElementById('mods-more');
+let hits = [];
+let hitsTotal = 0;
+let searchSeq = 0;
+const installing = new Set();
+
+const modsOpen = () => !modsView.hidden;
+const compact = (n) => n.toLocaleString(t('ru-RU', 'en-US'), { notation: 'compact', maximumFractionDigits: 1 });
+
+function renderModsFor() {
+  document.getElementById('mods-for').textContent = selected.loader === 'vanilla'
+    ? t(`Сборка «${instName(selected)}»: Minecraft ${selected.version}, без модов`, `Instance “${instName(selected)}”: Minecraft ${selected.version}, no mods`)
+    : t(`Для сборки «${instName(selected)}»: Minecraft ${selected.version} · ${loaderName(selected.loader)}`,
+      `For “${instName(selected)}”: Minecraft ${selected.version} · ${loaderName(selected.loader)}`);
+}
+
+function hitButton(hit, btn) {
+  const busy = installing.has(hit.id);
+  btn.disabled = busy || hit.installed;
+  btn.classList.toggle('done', hit.installed);
+  btn.textContent = busy ? t('Ставим…', 'Installing…') : hit.installed ? t('Установлен', 'Installed') : t('Установить', 'Install');
+}
+
+function renderHits() {
+  modResults.innerHTML = '';
+  for (const hit of hits) {
+    const li = document.createElement('li');
+    li.className = 'mod-hit';
+    const icon = document.createElement('img');
+    icon.className = 'mod-icon';
+    icon.alt = '';
+    icon.loading = 'lazy';
+    if (hit.icon) icon.src = hit.icon;
+    else icon.src = 'img/logo.png';
+    const text = document.createElement('div');
+    const title = document.createElement('div');
+    title.className = 'mod-title';
+    title.textContent = hit.title;
+    const by = document.createElement('small');
+    by.textContent = `${hit.author ? hit.author + ' · ' : ''}${compact(hit.downloads)} ${t('скачиваний', 'downloads')}`;
+    title.appendChild(by);
+    const desc = document.createElement('div');
+    desc.className = 'mod-desc';
+    desc.textContent = hit.description;
+    text.append(title, desc);
+    const btn = document.createElement('button');
+    btn.className = 'ghost';
+    hitButton(hit, btn);
+    btn.addEventListener('click', () => installMod(hit, btn));
+    li.append(icon, text, btn);
+    modResults.appendChild(li);
+  }
+  modsMore.hidden = hits.length === 0 || hits.length >= hitsTotal;
+  modsMore.textContent = t('Показать ещё', 'Show more');
+}
+
+// Отметить «Установлен» по списку модов сборки (после удаления или установки).
+function markInstalled() {
+  const have = new Set(mods.map((m) => m.project).filter(Boolean));
+  for (const hit of hits) hit.installed = have.has(hit.id);
+  if (modsOpen()) renderHits();
+}
+
+async function searchMods(more = false) {
+  renderModsFor();
+  if (!invoke) {
+    modsStatus.textContent = t('Поиск работает только в программе.', 'Search works only in the app.');
+    return;
+  }
+  if (selected.loader === 'vanilla') {
+    hits = []; hitsTotal = 0;
+    renderHits();
+    modsStatus.textContent = t(
+      'Сначала выберите внизу загрузчик модов: Fabric, Forge или NeoForge. Моды без загрузчика не работают.',
+      'First pick a mod loader below: Fabric, Forge or NeoForge. Mods do not work without one.',
+    );
+    return;
+  }
+  const seq = ++searchSeq;
+  const query = modQuery.value.trim();
+  modsStatus.textContent = t('Ищем…', 'Searching…');
+  try {
+    const found = await invoke('mods_search', {
+      instance: selected.id, query, version: selected.version, loader: selected.loader, offset: more ? hits.length : 0,
+    });
+    if (seq !== searchSeq) return; // уже ищем другое
+    hits = more ? hits.concat(found.hits) : found.hits;
+    hitsTotal = found.total;
+    renderHits();
+    modsStatus.textContent = hits.length === 0
+      ? t(`Ничего не нашлось для Minecraft ${selected.version} на ${loaderName(selected.loader)}.`,
+        `Nothing found for Minecraft ${selected.version} on ${loaderName(selected.loader)}.`)
+      : query
+        ? t(`Найдено: ${hitsTotal.toLocaleString('ru-RU')}`, `Found: ${hitsTotal.toLocaleString('en-US')}`)
+        : t('Популярные моды', 'Popular mods');
+  } catch (err) {
+    if (seq === searchSeq) modsStatus.textContent = String(err);
+  }
+}
+
+async function installMod(hit, btn) {
+  if (installing.has(hit.id)) return;
+  installing.add(hit.id);
+  hitButton(hit, btn);
+  modsStatus.textContent = t(`Ставим «${hit.title}»…`, `Installing “${hit.title}”…`);
+  try {
+    const titles = await invoke('mods_install', {
+      instance: selected.id, project: hit.id, version: selected.version, loader: selected.loader,
+    });
+    hit.installed = true;
+    modsStatus.textContent = titles.length > 1
+      ? t(`Поставлено: ${titles.join(', ')}`, `Installed: ${titles.join(', ')}`)
+      : t(`Поставлено: ${hit.title}`, `Installed: ${hit.title}`);
+  } catch (err) {
+    modsStatus.textContent = String(err);
+  } finally {
+    installing.delete(hit.id);
+    await loadMods();
+    markInstalled();
+  }
+}
+
+let searchTimer = null;
+modQuery.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => searchMods(), 450);
+});
+document.getElementById('mod-search-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  clearTimeout(searchTimer);
+  searchMods();
+});
+modsMore.addEventListener('click', () => searchMods(true));
 
 // ---------- Кнопка «Играть» ----------
 // Лаунчер сам скачивает нужную Java, игру, загрузчик модов, библиотеки
@@ -517,6 +680,7 @@ for (const tab of document.querySelectorAll('.tab[data-view]')) {
     for (const t of document.querySelectorAll('.tab[data-view]')) t.classList.toggle('active', t === tab);
     for (const v of views) v.hidden = v.dataset.view !== tab.dataset.view;
     if (tab.dataset.view === 'build') openBuilder();
+    if (tab.dataset.view === 'mods') searchMods();
   });
 }
 
@@ -723,6 +887,8 @@ function onLang(lang) {
   render();
   renderAi();
   renderStats();
+  renderModsFor();
+  renderHits();
   if (commands.length) renderNext();
   if (!building) buildGo.textContent = t('Построить', 'Build');
   for (const li of cmdList.children) li.title = t('Нажмите, чтобы скопировать', 'Click to copy');

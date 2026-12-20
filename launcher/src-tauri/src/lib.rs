@@ -9,6 +9,7 @@ mod lang;
 mod java;
 mod download;
 mod game;
+mod modrinth;
 
 use auth::{AccountInfo, AuthError, DeviceCode, Endpoints, Session};
 use serde::{Deserialize, Serialize};
@@ -429,19 +430,57 @@ async fn game_launch(
     Ok(Launched { version_id: id, java: java.major })
 }
 
-/// Моды сборки: имена .jar-файлов в папке mods.
+/// Моды сборки: .jar-файлы в папке mods (у модов с Modrinth есть название).
 #[tauri::command]
-fn instance_mods(app: AppHandle, instance: String) -> Result<Vec<String>, String> {
-    let dir = instance_dir(&app, &instance)?.join("mods");
-    let mut list: Vec<String> = std::fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|n| n.to_lowercase().ends_with(".jar"))
-        .collect();
-    list.sort_by_key(|n| n.to_lowercase());
-    Ok(list)
+fn instance_mods(app: AppHandle, instance: String) -> Result<Vec<modrinth::ModFile>, String> {
+    Ok(modrinth::list(&instance_dir(&app, &instance)?.join("mods")))
+}
+
+#[tauri::command]
+fn instance_remove_mod(app: AppHandle, instance: String, file: String) -> Result<(), String> {
+    modrinth::remove(&instance_dir(&app, &instance)?.join("mods"), &file)
+}
+
+fn modrinth_http() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .user_agent(concat!("AngelLauncher/", env!("CARGO_PKG_VERSION"), " (open-source Minecraft launcher)"))
+        .connect_timeout(std::time::Duration::from_secs(20))
+        .timeout(std::time::Duration::from_secs(5 * 60))
+        .build()
+        .map_err(|e| e.to_string())
+}
+
+/// Поиск модов на Modrinth под версию игры и загрузчик сборки.
+#[tauri::command]
+async fn mods_search(
+    app: AppHandle,
+    instance: String,
+    query: String,
+    version: String,
+    loader: game::Loader,
+    offset: u32,
+) -> Result<modrinth::Found, String> {
+    if !game::safe_id(&version) || query.chars().count() > 100 {
+        return Err(lang::tr("Слишком длинный запрос.", "The search is too long.").into());
+    }
+    let mods = instance_dir(&app, &instance)?.join("mods");
+    modrinth::search(&modrinth_http()?, modrinth::API, &mods, &query, &version, loader, offset).await
+}
+
+/// Ставит мод с Modrinth (и его обязательные зависимости) в папку mods сборки.
+#[tauri::command]
+async fn mods_install(
+    app: AppHandle,
+    instance: String,
+    project: String,
+    version: String,
+    loader: game::Loader,
+) -> Result<Vec<String>, String> {
+    if !game::safe_id(&version) {
+        return Err(lang::tr("Странная версия игры.", "Unexpected game version.").into());
+    }
+    let mods = instance_dir(&app, &instance)?.join("mods");
+    modrinth::install(&modrinth_http()?, modrinth::API, &mods, &project, &version, loader).await
 }
 
 /// Открывает папку сборки (или папку mods) в проводнике.
@@ -651,6 +690,9 @@ pub fn run() {
             java_ensure,
             game_launch,
             instance_mods,
+            instance_remove_mod,
+            mods_search,
+            mods_install,
             instance_open_folder,
             builder_keys,
             builder_set_key,

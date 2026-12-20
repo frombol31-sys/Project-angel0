@@ -18,7 +18,7 @@
       <nav class="tabs" data-tauri-drag-region>
         <button class="tab active" data-view="home">Главная</button>
         <button class="tab" data-view="build">Постройки</button>
-        <button class="tab" data-soon>Моды</button>
+        <button class="tab" data-view="mods">Моды</button>
         <button class="tab" data-soon>Настройки</button>
       </nav>
 
@@ -89,6 +89,7 @@
           <section class="panel">
             <header class="panel-head"><h2>Новости</h2></header>
             <ul class="news">
+              <li><time>20.12</time><span>Поиск модов с Modrinth</span></li>
               <li><time>20.12</time><span>Запуск игры с Fabric, Forge и NeoForge</span></li>
               <li><time>20.12</time><span>Java для игры ставится сама</span></li>
               <li><time>20.12</time><span>Английский язык</span></li>
@@ -102,6 +103,27 @@
           </section>
         </div>
       </div>
+    </main>
+
+    <main class="content view" data-view="mods" hidden>
+      <section class="instance-head">
+        <div>
+          <h1>Моды с Modrinth</h1>
+          <p class="inst-meta" id="mods-for" data-dynamic></p>
+        </div>
+      </section>
+
+      <form class="mod-search" id="mod-search-form" role="search">
+        <input id="mod-query" type="search" maxlength="100" autocomplete="off" spellcheck="false"
+               placeholder="Найти мод, например sodium или jei" aria-label="Поиск модов" />
+        <button class="ghost" type="submit">Найти</button>
+      </form>
+
+      <p class="muted mods-status" id="mods-status" data-dynamic role="status"></p>
+      <ul class="mod-results" id="mod-results" data-dynamic></ul>
+      <button class="ghost mods-more" id="mods-more" data-dynamic hidden>Показать ещё</button>
+      <p class="muted small mods-note">Моды скачиваются с modrinth.com и проверяются по SHA-1. Показываются только моды
+        для версии и загрузчика сборки. Нужные моды-зависимости (например, Fabric API) ставятся сами.</p>
     </main>
 
     <main class="content view" data-view="build" hidden>
