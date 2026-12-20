@@ -113,18 +113,8 @@
     opacity: .75;
   }
   @keyframes snow { to { background-position: 30px 140px, -20px 140px, 15px 140px, -10px 140px, 25px 140px, 0 140px; } }
-  .gz .art {
-    background:
-      radial-gradient(22% 30% at 50% 38%, rgba(255,255,255,.95), rgba(255,255,255,.2) 40%, transparent 70%),
-      radial-gradient(60% 55% at 50% 38%, #000 30%, transparent 70%),
-      radial-gradient(120% 90% at 50% 40%, #5a0b0b, #1a0303 60%, #050101);
-  }
-  .gz .art::after {
-    content: '101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101 101';
-    position: absolute; inset: 0; padding: 12px; overflow: hidden;
-    font-family: 'Russo One', monospace; font-size: 13px; line-height: 1.9; letter-spacing: .3em; word-break: break-all;
-    color: rgba(255,40,40,.16);
-  }
+  /* кадр из самой игры: ночной город под дождём */
+  .gz .art { background: #0c0b1c url(art/gorezone.jpg) 34% 58% / cover no-repeat; }
 
   /* the running game */
   #player { position: fixed; inset: 0; z-index: 50; background: #000; display: none; }
