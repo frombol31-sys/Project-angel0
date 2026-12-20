@@ -504,3 +504,16 @@ button { cursor: pointer; }
 .cmd-list li:hover { background: rgba(44, 40, 56, 0.05); }
 .cmd-list li.done { color: var(--ink-3); text-decoration: line-through; text-decoration-color: rgba(44, 40, 56, 0.25); }
 .cmd-list li.current { background: rgba(210, 162, 49, 0.16); color: var(--ink); }
+
+/* ---------- Язык ---------- */
+.lang-btn {
+  height: 26px;
+  padding: 0 8px;
+  margin-right: 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+}
+.lang-btn:hover { background: var(--panel); color: var(--ink); }

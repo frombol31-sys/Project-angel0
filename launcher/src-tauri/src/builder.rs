@@ -15,9 +15,9 @@ use serde::{Deserialize, Serialize};
 /// Постройка целиком.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct BuildPlan {
-    /// Name of the build in Russian, e.g. Эйфелева башня
+    /// Name of the build in the language named in the instructions, e.g. Eiffel Tower
     pub title: String,
-    /// One or two sentences in Russian: what was built, its real-world size and what was simplified
+    /// One or two sentences in the language named in the instructions: what was built, its real-world size and what was simplified
     pub summary: String,
     /// Block operations in build order: large shapes first, details later. Later operations overwrite earlier ones.
     pub operations: Vec<Operation>,
@@ -283,7 +283,8 @@ pub fn system_prompt(size: Size) -> String {
          big fill boxes, hollow walls, and only the details that make the build recognisable.\n\
          Stay under 150 operations.\n\
          \n\
-         The user writes in Russian. Answer with the build plan only."
+         Write the title and summary in {lang}. Answer with the build plan only.",
+        lang = if crate::lang::en() { "English" } else { "Russian" }
     )
 }
 
@@ -295,7 +296,7 @@ pub async fn generate(
     size: Size,
     on_progress: impl Fn(usize),
 ) -> Result<BuildPlan, String> {
-    let client = anthropic::Client::new(api_key).map_err(|e| format!("Ключ Claude API не подходит: {e}"))?;
+    let client = anthropic::Client::new(api_key).map_err(|e| crate::trf!("Ключ Claude API не подходит: {e}", "The Claude API key is not valid: {e}"))?;
     generate_with(&client, request, size, on_progress).await
 }
 
@@ -329,36 +330,36 @@ async fn generate_with(
         .await
         .map_err(api_error)?;
     let mut received = 0usize;
-    while let Some(event) = stream.try_next().await.map_err(|e| format!("Связь с Claude прервалась: {e}"))? {
+    while let Some(event) = stream.try_next().await.map_err(|e| crate::trf!("Связь с Claude прервалась: {e}", "The connection to Claude was lost: {e}"))? {
         if let Some(text) = event.text_delta() {
             received += text.len();
             on_progress(received);
         }
     }
-    let message = stream.final_message().await.map_err(|e| format!("Связь с Claude прервалась: {e}"))?;
+    let message = stream.final_message().await.map_err(|e| crate::trf!("Связь с Claude прервалась: {e}", "The connection to Claude was lost: {e}"))?;
 
     match message.stop_reason {
-        Some(BetaStopReason::Refusal) => return Err("Claude отказался строить это. Попробуйте описать иначе.".into()),
+        Some(BetaStopReason::Refusal) => return Err(crate::lang::tr("Claude отказался строить это. Попробуйте описать иначе.", "Claude declined to build this. Try describing it differently.").into()),
         Some(BetaStopReason::MaxTokens) => {
-            return Err("Постройка получилась слишком большой для одного ответа. Выберите размер поменьше или упростите описание.".into())
+            return Err(crate::lang::tr("Постройка получилась слишком большой для одного ответа. Выберите размер поменьше или упростите описание.", "The build is too big for one answer. Choose a smaller size or simplify the description.").into())
         }
         _ => {}
     }
-    message.parse_output::<BuildPlan>().map_err(|e| format!("Claude ответил в неожиданном виде: {e}"))
+    message.parse_output::<BuildPlan>().map_err(|e| crate::trf!("Claude ответил в неожиданном виде: {e}", "Claude replied in an unexpected format: {e}"))
 }
 
 fn api_error(e: anthropic::CallError) -> String {
     use anthropic::{ApiErrorKind, CallError};
     match e {
         CallError::Api(err) if err.kind() == ApiErrorKind::Authentication => {
-            "Ключ Claude API не принят. Проверьте его в настройках строителя.".into()
+            crate::lang::tr("Ключ Claude API не принят. Проверьте его в настройках строителя.", "The Claude API key was rejected. Check it in the builder settings.").into()
         }
         CallError::Api(err) if err.kind() == ApiErrorKind::RateLimit => {
-            "Слишком много запросов к Claude. Подождите минуту и попробуйте снова.".into()
+            crate::lang::tr("Слишком много запросов к Claude. Подождите минуту и попробуйте снова.", "Too many requests to Claude. Wait a minute and try again.").into()
         }
-        CallError::Api(err) => format!("Claude API ответил ошибкой: {err}"),
-        CallError::Timeout(_) => "Claude слишком долго не отвечал. Попробуйте ещё раз.".into(),
-        other => format!("Нет связи с Claude: {other}"),
+        CallError::Api(err) => crate::trf!("Claude API ответил ошибкой: {err}", "Claude API returned an error: {err}"),
+        CallError::Timeout(_) => crate::lang::tr("Claude слишком долго не отвечал. Попробуйте ещё раз.", "Claude took too long to answer. Please try again.").into(),
+        other => crate::trf!("Нет связи с Claude: {other}", "Cannot reach Claude: {other}"),
     }
 }
 

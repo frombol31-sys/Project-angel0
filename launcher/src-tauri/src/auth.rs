@@ -37,32 +37,48 @@ impl Default for Endpoints {
     }
 }
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug)]
 pub enum AuthError {
-    #[error("Не указан Client ID приложения Microsoft. Как его получить, написано в README.")]
     NoClientId,
-    #[error("Нет связи с серверами входа. Проверьте интернет.")]
-    Network(#[from] reqwest::Error),
-    #[error("Время на ввод кода вышло. Попробуйте ещё раз.")]
+    Network(#[allow(dead_code)] reqwest::Error),
     Expired,
-    #[error("Вход отменён.")]
     Cancelled,
-    #[error("Вход отклонён на странице Microsoft.")]
     Declined,
-    #[error("Сохранённый вход устарел. Войдите заново.")]
     RefreshFailed,
-    #[error("У этого аккаунта Microsoft нет профиля Xbox. Зайдите один раз на xbox.com, чтобы его создать.")]
     NoXboxAccount,
-    #[error("Аккаунт детский: взрослый должен добавить его в семейную группу Microsoft.")]
     ChildAccount,
-    #[error("Xbox Live недоступен в вашей стране.")]
     XboxBanned,
-    #[error("Mojang ещё не одобрил это приложение для входа. Нужно подать заявку (см. README).")]
     AppNotApproved,
-    #[error("На этом аккаунте нет Minecraft: Java Edition или ещё не выбран ник.")]
     NoProfile,
-    #[error("Сервер ответил ошибкой {0}.")]
     Http(u16),
+}
+
+impl std::fmt::Display for AuthError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let text = match self {
+            AuthError::NoClientId => crate::lang::tr("Не указан Client ID приложения Microsoft. Как его получить, написано в README.", "Microsoft app Client ID is not set. The README explains how to get one.").to_owned(),
+            AuthError::Network(_) => crate::lang::tr("Нет связи с серверами входа. Проверьте интернет.", "Cannot reach the sign-in servers. Check your internet connection.").to_owned(),
+            AuthError::Expired => crate::lang::tr("Время на ввод кода вышло. Попробуйте ещё раз.", "The code has expired. Please try again.").to_owned(),
+            AuthError::Cancelled => crate::lang::tr("Вход отменён.", "Sign-in cancelled.").to_owned(),
+            AuthError::Declined => crate::lang::tr("Вход отклонён на странице Microsoft.", "Sign-in was declined on the Microsoft page.").to_owned(),
+            AuthError::RefreshFailed => crate::lang::tr("Сохранённый вход устарел. Войдите заново.", "Your saved sign-in has expired. Please sign in again.").to_owned(),
+            AuthError::NoXboxAccount => crate::lang::tr("У этого аккаунта Microsoft нет профиля Xbox. Зайдите один раз на xbox.com, чтобы его создать.", "This Microsoft account has no Xbox profile. Visit xbox.com once to create it.").to_owned(),
+            AuthError::ChildAccount => crate::lang::tr("Аккаунт детский: взрослый должен добавить его в семейную группу Microsoft.", "This is a child account: an adult must add it to a Microsoft family group.").to_owned(),
+            AuthError::XboxBanned => crate::lang::tr("Xbox Live недоступен в вашей стране.", "Xbox Live is not available in your country.").to_owned(),
+            AuthError::AppNotApproved => crate::lang::tr("Mojang ещё не одобрил это приложение для входа. Нужно подать заявку (см. README).", "Mojang has not approved this app for sign-in yet. An application is needed (see README).").to_owned(),
+            AuthError::NoProfile => crate::lang::tr("На этом аккаунте нет Minecraft: Java Edition или ещё не выбран ник.", "This account does not own Minecraft: Java Edition or has no name chosen yet.").to_owned(),
+            AuthError::Http(code) => crate::trf!("Сервер ответил ошибкой {code}.", "The server replied with error {code}."),
+        };
+        f.write_str(&text)
+    }
+}
+
+impl std::error::Error for AuthError {}
+
+impl From<reqwest::Error> for AuthError {
+    fn from(e: reqwest::Error) -> Self {
+        AuthError::Network(e)
+    }
 }
 
 impl Serialize for AuthError {

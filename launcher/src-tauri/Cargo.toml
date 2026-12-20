@@ -1,6 +1,6 @@
 [package]
 name = "angel-launcher"
-version = "0.6.0"
+version = "0.7.0"
 description = "Открытый лаунчер Minecraft"
 edition = "2021"
 
@@ -16,7 +16,6 @@ tauri = { version = "2", features = ["macos-private-api"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 window-vibrancy = "0.8.1"
-thiserror = "2.0.21"
 tauri-plugin-opener = "2.7.3"
 tokio = { version = "1.54.2", features = ["time", "macros", "rt-multi-thread"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["form", "http2", "json", "rustls"] }

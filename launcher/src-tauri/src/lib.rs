@@ -5,6 +5,7 @@ mod auth;
 mod offline;
 mod builder;
 mod gemini;
+mod lang;
 
 use auth::{AccountInfo, AuthError, DeviceCode, Endpoints, Session};
 use serde::{Deserialize, Serialize};
@@ -33,6 +34,12 @@ fn client_id() -> Result<&'static str, AuthError> {
 
 /// Какой эффект стекла удалось включить: "acrylic", "blur", "vibrancy" или "none".
 struct Glass(Mutex<&'static str>);
+
+/// Окно сообщает выбранный язык: на нём приходят ошибки и ответы ИИ.
+#[tauri::command]
+fn set_language(lang: String) {
+    lang::set_english(lang == "en");
+}
 
 #[tauri::command]
 fn glass_mode(glass: State<Glass>) -> &'static str {
@@ -143,9 +150,9 @@ async fn auth_start(auth: State<'_, Auth>) -> Result<LoginCode, AuthError> {
 #[tauri::command]
 fn auth_open_page(app: AppHandle, auth: State<'_, Auth>) -> Result<(), String> {
     let uri = auth.pending.lock().unwrap().as_ref().map(|c| c.verification_uri.clone());
-    let uri = uri.ok_or("Сначала начните вход")?;
+    let uri = uri.ok_or(lang::tr("Сначала начните вход", "Start signing in first"))?;
     if !uri.starts_with("https://") {
-        return Err("Неожиданный адрес страницы входа".into());
+        return Err(lang::tr("Неожиданный адрес страницы входа", "Unexpected sign-in page address").into());
     }
     app.opener().open_url(uri, None::<&str>).map_err(|e| e.to_string())
 }
@@ -216,7 +223,7 @@ fn offline_available(app: AppHandle) -> bool {
 #[tauri::command]
 fn offline_login(app: AppHandle, auth: State<'_, Auth>, name: String) -> Result<AccountInfo, String> {
     if !licensed(&app) {
-        return Err("Офлайн-режим доступен после входа в аккаунт Microsoft, на котором куплен Minecraft.".into());
+        return Err(lang::tr("Офлайн-режим доступен после входа в аккаунт Microsoft, на котором куплен Minecraft.", "Offline mode is available after you sign in to a Microsoft account that owns Minecraft.").into());
     }
     let name = name.trim().to_string();
     offline::validate_name(&name)?;
@@ -269,9 +276,9 @@ fn check_key(provider: Provider, key: &str) -> Result<(), String> {
     let plain = key.len() >= 20 && key.len() <= 300 && key.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
     match provider {
         Provider::Claude if plain && key.starts_with("sk-ant-") => Ok(()),
-        Provider::Claude => Err("Это не похоже на ключ Claude API: он начинается с sk-ant-.".into()),
+        Provider::Claude => Err(lang::tr("Это не похоже на ключ Claude API: он начинается с sk-ant-.", "This does not look like a Claude API key: it starts with sk-ant-.").into()),
         Provider::Gemini if plain => Ok(()),
-        Provider::Gemini => Err("Это не похоже на ключ Gemini API: скопируйте его целиком из Google AI Studio.".into()),
+        Provider::Gemini => Err(lang::tr("Это не похоже на ключ Gemini API: скопируйте его целиком из Google AI Studio.", "This does not look like a Gemini API key: copy the whole key from Google AI Studio.").into()),
     }
 }
 
@@ -293,7 +300,7 @@ fn builder_keys(app: AppHandle) -> KeyState {
 fn builder_set_key(app: AppHandle, provider: Provider, key: String) -> Result<(), String> {
     let key = key.trim();
     check_key(provider, key)?;
-    let path = key_file(&app, provider).ok_or("Нет папки данных")?;
+    let path = key_file(&app, provider).ok_or(lang::tr("Нет папки данных", "No app data folder"))?;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
@@ -335,15 +342,15 @@ async fn builder_generate(
 ) -> Result<BuildResult, String> {
     let request = request.trim();
     if request.is_empty() {
-        return Err("Опишите, что построить.".into());
+        return Err(lang::tr("Опишите, что построить.", "Describe what to build.").into());
     }
     if request.chars().count() > 2000 {
-        return Err("Описание слишком длинное: до 2000 символов.".into());
+        return Err(lang::tr("Описание слишком длинное: до 2000 символов.", "The description is too long: 2000 characters at most.").into());
     }
-    let key = load_key(&app, provider).ok_or_else(|| format!("Сначала добавьте ключ {} API.", provider.name()))?;
+    let key = load_key(&app, provider).ok_or_else(|| trf!("Сначала добавьте ключ {} API.", "Add a {} API key first.", provider.name()))?;
 
     if x.abs() > 29_999_000 || z.abs() > 29_999_000 || !(-64..=319).contains(&y) {
-        return Err("Координаты вне мира. Посмотрите их в игре на экране F3.".into());
+        return Err(lang::tr("Координаты вне мира. Посмотрите их в игре на экране F3.", "The coordinates are outside the world. Check them in the game on the F3 screen.").into());
     }
 
     let progress_app = app.clone();
@@ -364,11 +371,12 @@ async fn builder_generate(
 
     let (commands, stats) = builder::to_commands(&plan, size, builder::Pos { x, y, z });
     if stats.commands == 0 {
-        return Err(format!("{} не прислал ни одного подходящего блока. Попробуйте описать иначе.", provider.name()));
+        return Err(trf!("{} не прислал ни одного подходящего блока. Попробуйте описать иначе.", "{} sent no usable blocks. Try describing it differently.", provider.name()));
     }
     if stats.commands > builder::MAX_COMMANDS {
-        return Err(format!(
+        return Err(trf!(
             "Получилось больше {} команд, вручную их не вставить. Выберите размер поменьше или упростите описание.",
+            "That is more than {} commands, too many to paste by hand. Choose a smaller size or simplify the description.",
             builder::MAX_COMMANDS
         ));
     }
@@ -419,6 +427,7 @@ pub fn run() {
             offline_available,
             offline_login,
             offline_logout,
+            set_language,
             builder_keys,
             builder_set_key,
             builder_clear_key,

@@ -23,9 +23,10 @@
       </nav>
 
       <div class="title-right">
+        <button class="lang-btn" id="btn-lang" title="Язык / Language" data-dynamic>RU</button>
         <button class="account" id="btn-login" title="Войти через Microsoft">
           <span class="head" id="account-head" aria-hidden="true"><span class="head-face"></span><span class="head-hat"></span></span>
-          <span class="account-name" id="account-name">Войти</span>
+          <span class="account-name" id="account-name" data-dynamic>Войти</span>
           <span class="offline-tag" id="offline-tag" hidden>офлайн</span>
         </button>
         <div class="win-buttons">
@@ -44,15 +45,15 @@
         <span>Сборки</span>
         <span class="count" id="instance-count">1</span>
       </div>
-      <ul class="instance-list" id="instance-list"></ul>
+      <ul class="instance-list" id="instance-list" data-dynamic></ul>
       <button class="new-instance" data-soon>+ Новая сборка</button>
     </aside>
 
     <main class="content view" data-view="home">
       <section class="instance-head">
         <div>
-          <h1 id="inst-name">Обычная игра</h1>
-          <p class="inst-meta" id="inst-meta"></p>
+          <h1 id="inst-name" data-dynamic>Обычная игра</h1>
+          <p class="inst-meta" id="inst-meta" data-dynamic></p>
         </div>
         <div class="inst-actions">
           <button class="ghost" data-soon>Папка</button>
@@ -85,6 +86,7 @@
           <section class="panel">
             <header class="panel-head"><h2>Новости</h2></header>
             <ul class="news">
+              <li><time>20.12</time><span>Английский язык</span></li>
               <li><time>20.12</time><span>Строитель выдаёт команды для чата</span></li>
               <li><time>20.12</time><span>Строитель умеет работать и через Gemini</span></li>
               <li><time>20.12</time><span>Ангел-строитель: постройки по описанию</span></li>
@@ -132,7 +134,7 @@
           <input class="text-input" id="key-input" type="password" autocomplete="off" spellcheck="false" placeholder="Вставьте ключ" />
           <button type="submit" class="primary narrow">Сохранить</button>
         </form>
-        <p class="form-error" id="key-error"></p>
+        <p class="form-error" id="key-error" data-dynamic></p>
         <p class="muted small">Ключ хранится только на этом компьютере и отправляется только в <span class="ai-name">Claude</span>.
           Не давайте ключ другим людям.</p>
         <p class="muted small" data-ai="claude">Каждая постройка списывает деньги с вашего баланса: обычно от 10 центов до 1,5 доллара.</p>
@@ -163,8 +165,8 @@
           <p class="muted small coords-hint">Встаньте туда, где должна начаться постройка, нажмите F3 и перепишите три числа.
             Постройка пойдёт к югу от этой точки.</p>
 
-          <p class="form-error" id="build-error"></p>
-          <button type="submit" class="primary" id="build-go">Построить</button>
+          <p class="form-error" id="build-error" data-dynamic></p>
+          <button type="submit" class="primary" id="build-go" data-dynamic>Построить</button>
           <button type="button" class="link-btn" id="key-change">Сменить ключ <span class="ai-name">Claude</span> API</button>
         </form>
 
@@ -183,17 +185,17 @@
 
           <div id="build-wait" hidden>
             <header class="panel-head"><h2><span class="ai-name">Claude</span> строит…</h2></header>
-            <p class="login-wait"><span class="spinner" aria-hidden="true"></span><span id="build-progress">Думает над планом</span></p>
+            <p class="login-wait"><span class="spinner" aria-hidden="true"></span><span id="build-progress" data-dynamic>Думает над планом</span></p>
             <p class="muted small">Большие постройки собираются до нескольких минут.</p>
           </div>
 
           <div id="build-done" hidden>
-            <header class="panel-head"><h2 id="done-title"></h2></header>
-            <p id="done-summary"></p>
-            <p class="muted small" id="done-stats"></p>
-            <button type="button" class="primary" id="copy-next">Копировать команду 1</button>
+            <header class="panel-head"><h2 id="done-title" data-dynamic></h2></header>
+            <p id="done-summary" data-dynamic></p>
+            <p class="muted small" id="done-stats" data-dynamic></p>
+            <button type="button" class="primary" id="copy-next" data-dynamic>Копировать команду 1</button>
             <p class="muted small copy-hint">Нажмите кнопку, в игре откройте чат (T), вставьте (Ctrl+V) и нажмите Enter. Потом следующую.</p>
-            <ol class="cmd-list" id="cmd-list"></ol>
+            <ol class="cmd-list" id="cmd-list" data-dynamic></ol>
             <p class="muted small">Нужны читы (при создании мира или «Открыть для сети → Разрешить читы»)
               или права оператора на сервере. Стойте рядом с постройкой, чтобы место было загружено.</p>
           </div>
@@ -203,13 +205,13 @@
 
     <footer class="playbar">
       <div class="progress">
-        <div class="status" id="status" role="status">Готово к запуску</div>
+        <div class="status" id="status" data-dynamic role="status">Готово к запуску</div>
         <div class="bar"><div class="bar-fill" id="bar-fill"></div></div>
       </div>
 
       <label class="version">
         <span class="sr-only">Версия</span>
-        <select id="version-select"><option>Загрузка…</option></select>
+        <select id="version-select" data-dynamic><option>Загрузка…</option></select>
       </label>
 
       <button class="play" id="btn-play">
@@ -233,7 +235,7 @@
           <li>Откройте страницу входа Microsoft.</li>
           <li>Введите этот код и войдите в аккаунт, на котором куплен Minecraft.</li>
         </ol>
-        <div class="login-code" id="login-code">····-····</div>
+        <div class="login-code" id="login-code" data-dynamic>····-····</div>
         <button class="primary" id="login-open">Скопировать код и открыть страницу</button>
         <p class="login-wait"><span class="spinner" aria-hidden="true"></span>Ждём, пока вы войдёте…</p>
         <p class="muted small">Пароль вводится только на сайте Microsoft. Лаунчер его не видит.
@@ -241,7 +243,7 @@
       </div>
 
       <div class="login-step" data-step="error" hidden>
-        <p class="login-error" id="login-error"></p>
+        <p class="login-error" id="login-error" data-dynamic></p>
         <button class="primary" id="login-retry">Попробовать ещё раз</button>
       </div>
 
@@ -253,9 +255,9 @@
 
   <!-- Меню аккаунта -->
   <div class="account-menu" id="account-menu" hidden>
-    <div class="menu-who" id="menu-who"></div>
-    <button id="btn-offline">Играть офлайн…</button>
-    <button id="btn-online" hidden></button>
+    <div class="menu-who" id="menu-who" data-dynamic></div>
+    <button id="btn-offline" data-dynamic>Играть офлайн…</button>
+    <button id="btn-online" data-dynamic hidden></button>
     <div class="menu-sep"></div>
     <button id="btn-logout">Выйти из аккаунта</button>
   </div>
@@ -267,7 +269,7 @@
       <p class="muted">Для игры без интернета, по локальной сети и на своём сервере. На обычные серверы с проверкой аккаунта так не зайти.</p>
       <label class="field-label" for="offline-name">Ник</label>
       <input class="text-input" id="offline-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Например, Angel_123" />
-      <p class="form-error" id="offline-error"></p>
+      <p class="form-error" id="offline-error" data-dynamic></p>
       <div class="modal-actions">
         <button type="button" class="ghost" id="offline-cancel">Отмена</button>
         <button type="submit" class="primary narrow" id="offline-ok">Играть офлайн</button>
@@ -278,6 +280,7 @@
     </form>
   </div>
 
+  <script src="i18n.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

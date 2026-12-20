@@ -49,7 +49,7 @@ pub async fn generate(
     let mut finish = None;
     let mut blocked = None;
     loop {
-        let chunk = resp.chunk().await.map_err(|e| format!("Связь с Gemini прервалась: {e}"))?;
+        let chunk = resp.chunk().await.map_err(|e| crate::trf!("Связь с Gemini прервалась: {e}", "The connection to Gemini was lost: {e}"))?;
         let done = chunk.is_none();
         if let Some(c) = chunk {
             buf.push_str(&String::from_utf8_lossy(&c));
@@ -71,15 +71,15 @@ pub async fn generate(
     }
     match finish.as_deref() {
         Some("MAX_TOKENS") => {
-            return Err("Постройка получилась слишком большой для одного ответа. Выберите размер поменьше или упростите описание.".into())
+            return Err(crate::lang::tr("Постройка получилась слишком большой для одного ответа. Выберите размер поменьше или упростите описание.", "The build is too big for one answer. Choose a smaller size or simplify the description.").into())
         }
         Some("SAFETY" | "PROHIBITED_CONTENT" | "BLOCKLIST" | "SPII" | "RECITATION") => return Err(refused()),
         _ => {}
     }
     if text.trim().is_empty() {
-        return Err("Gemini ничего не ответил. Попробуйте ещё раз.".into());
+        return Err(crate::lang::tr("Gemini ничего не ответил. Попробуйте ещё раз.", "Gemini sent an empty answer. Please try again.").into());
     }
-    serde_json::from_str(&text).map_err(|e| format!("Gemini ответил в неожиданном виде: {e}"))
+    serde_json::from_str(&text).map_err(|e| crate::trf!("Gemini ответил в неожиданном виде: {e}", "Gemini replied in an unexpected format: {e}"))
 }
 
 fn read_event(ev: &Value, text: &mut String, finish: &mut Option<String>, blocked: &mut Option<String>) {
@@ -102,7 +102,7 @@ fn read_event(ev: &Value, text: &mut String, finish: &mut Option<String>, blocke
 }
 
 fn refused() -> String {
-    "Gemini отказался строить это. Попробуйте описать иначе.".into()
+    crate::lang::tr("Gemini отказался строить это. Попробуйте описать иначе.", "Gemini declined to build this. Try describing it differently.").into()
 }
 
 /// Выбирает модель из тех, что доступны ключу: сначала gemini-flash-latest
@@ -199,9 +199,9 @@ fn inline(v: &mut Value, defs: &Map<String, Value>, depth: u8) {
 
 fn net_error(e: reqwest::Error) -> String {
     if e.is_timeout() {
-        "Gemini слишком долго не отвечал. Попробуйте ещё раз.".into()
+        crate::lang::tr("Gemini слишком долго не отвечал. Попробуйте ещё раз.", "Gemini took too long to answer. Please try again.").into()
     } else {
-        format!("Нет связи с Gemini: {e}")
+        crate::trf!("Нет связи с Gemini: {e}", "Cannot reach Gemini: {e}")
     }
 }
 
@@ -209,13 +209,13 @@ fn api_error(status: u16, body: &str) -> String {
     let v: Value = serde_json::from_str(body).unwrap_or_default();
     let message = v.pointer("/error/message").and_then(Value::as_str).unwrap_or("");
     if body.contains("API_KEY_INVALID") || status == 401 {
-        return "Ключ Gemini API не принят. Проверьте его в настройках строителя.".into();
+        return crate::lang::tr("Ключ Gemini API не принят. Проверьте его в настройках строителя.", "The Gemini API key was rejected. Check it in the builder settings.").into();
     }
     match status {
-        403 => format!("У ключа Gemini нет доступа: {message}"),
-        429 => "Лимит запросов Gemini исчерпан. На бесплатном тарифе он небольшой: подождите минуту или до завтра.".into(),
-        500..=599 => "Gemini сейчас перегружен. Попробуйте через пару минут.".into(),
-        _ => format!("Gemini API ответил ошибкой {status}: {message}"),
+        403 => crate::trf!("У ключа Gemini нет доступа: {message}", "The Gemini key has no access: {message}"),
+        429 => crate::lang::tr("Лимит запросов Gemini исчерпан. На бесплатном тарифе он небольшой: подождите минуту или до завтра.", "The Gemini request limit is used up. It is small on the free tier: wait a minute or until tomorrow.").into(),
+        500..=599 => crate::lang::tr("Gemini сейчас перегружен. Попробуйте через пару минут.", "Gemini is overloaded right now. Try again in a couple of minutes.").into(),
+        _ => crate::trf!("Gemini API ответил ошибкой {status}: {message}", "Gemini API returned error {status}: {message}"),
     }
 }
 

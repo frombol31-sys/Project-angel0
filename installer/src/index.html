@@ -9,7 +9,7 @@
 <body>
   <div class="win">
     <header class="titlebar" data-tauri-drag-region>
-      <span class="title" data-tauri-drag-region id="title">Установка</span>
+      <span class="title" data-tauri-drag-region id="title" data-dynamic>Установка</span>
       <button class="close" id="btn-x" aria-label="Закрыть">
         <svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg>
       </button>
@@ -19,7 +19,7 @@
       <img class="logo" src="img/logo.png" alt="" draggable="false" data-tauri-drag-region />
       <div data-tauri-drag-region>
         <h1>Angel Launcher</h1>
-        <p class="version" id="version">Версия</p>
+        <p class="version" id="version" data-dynamic>Версия</p>
       </div>
     </div>
 
@@ -27,21 +27,21 @@
     <section class="screen" data-screen="install" hidden>
       <div class="field">
         <span class="label">Папка установки</span>
-        <code class="path" id="path"></code>
+        <code class="path" id="path" data-dynamic></code>
       </div>
-      <label class="check"><input type="checkbox" id="opt-desktop" checked /> Ярлык на рабочем столе</label>
-      <label class="check"><input type="checkbox" id="opt-run" checked /> Запустить после установки</label>
-      <p class="note" id="install-note"></p>
+      <label class="check"><input type="checkbox" id="opt-desktop" checked /> <span>Ярлык на рабочем столе</span></label>
+      <label class="check"><input type="checkbox" id="opt-run" checked /> <span>Запустить после установки</span></label>
+      <p class="note" id="install-note" data-dynamic></p>
       <footer class="actions">
         <button class="ghost" data-close>Отмена</button>
-        <button class="primary" id="btn-install">Установить</button>
+        <button class="primary" id="btn-install" data-dynamic>Установить</button>
       </footer>
     </section>
 
     <!-- Удаление -->
     <section class="screen" data-screen="uninstall" hidden>
       <p class="lead">Удалить Angel Launcher с этого компьютера?</p>
-      <label class="check"><input type="checkbox" id="opt-data" /> Удалить также сборки, миры и настройки</label>
+      <label class="check"><input type="checkbox" id="opt-data" /> <span>Удалить также сборки, миры и настройки</span></label>
       <p class="note">Если не отмечать, всё останется на месте и вернётся при следующей установке.</p>
       <footer class="actions">
         <button class="ghost" data-close>Отмена</button>
@@ -51,13 +51,13 @@
 
     <!-- Прогресс -->
     <section class="screen" data-screen="progress" hidden>
-      <p class="lead" id="progress-text">Подготовка…</p>
+      <p class="lead" id="progress-text" data-dynamic>Подготовка…</p>
       <div class="bar"><div class="bar-fill" id="bar"></div></div>
     </section>
 
     <!-- Готово -->
     <section class="screen" data-screen="done" hidden>
-      <p class="lead" id="done-text">Готово.</p>
+      <p class="lead" id="done-text" data-dynamic>Готово.</p>
       <footer class="actions">
         <button class="ghost" id="btn-finish">Закрыть</button>
         <button class="primary" id="btn-launch">Запустить</button>
@@ -66,13 +66,14 @@
 
     <!-- Ошибка -->
     <section class="screen" data-screen="error" hidden>
-      <p class="error" id="error-text"></p>
+      <p class="error" id="error-text" data-dynamic></p>
       <footer class="actions">
         <button class="ghost" data-close>Закрыть</button>
         <button class="primary" id="btn-back">Назад</button>
       </footer>
     </section>
   </div>
+  <script src="i18n.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

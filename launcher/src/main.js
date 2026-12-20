@@ -21,6 +21,7 @@ async function setupGlass() {
 }
 setupGlass();
 
+const { t } = window.i18n;
 const statusEl = document.getElementById('status');
 const setStatus = (text) => { statusEl.textContent = text; };
 
@@ -66,7 +67,7 @@ function renderAccount() {
     accountNameEl.textContent = msAccount.name;
     showHead(msAccount.skinUrl || STEVE_SKIN);
   } else {
-    accountNameEl.textContent = 'Войти';
+    accountNameEl.textContent = t('Войти', 'Sign in');
     showHead(STEVE_SKIN);
   }
   offlineTag.hidden = !offlineName;
@@ -95,7 +96,7 @@ async function restoreLogin() {
     setMsAccount(account);
   } catch (err) {
     // Нет интернета: оставляем ник как есть. Вход устарел: просим войти заново.
-    if (String(err).includes('устарел')) setMsAccount(null);
+    if (/устарел|expired/.test(String(err))) setMsAccount(null);
     setStatus(String(err));
   }
   // Офлайн-ник восстанавливаем после проверки: программа сама решит, можно ли.
@@ -129,7 +130,7 @@ function loginError(err) {
 async function startLogin() {
   loginModal.hidden = false;
   showStep('loading');
-  if (!invoke) return loginError('Вход работает только в программе, а не в браузере.');
+  if (!invoke) return loginError(t('Вход работает только в программе, а не в браузере.', 'Sign-in works only in the app, not in a browser.'));
   try {
     const code = await invoke('auth_start');
     if (loginModal.hidden) return invoke('auth_cancel'); // окно закрыли, пока шёл запрос
@@ -139,9 +140,9 @@ async function startLogin() {
     const account = await invoke('auth_wait');
     setMsAccount(account);
     loginModal.hidden = true;
-    setStatus(`Вы вошли как ${account.name}`);
+    setStatus(t(`Вы вошли как ${account.name}`, `Signed in as ${account.name}`));
   } catch (err) {
-    if (loginModal.hidden || String(err).includes('отменён')) return;
+    if (loginModal.hidden || /отменён|cancelled/.test(String(err))) return;
     loginError(err);
   }
 }
@@ -169,11 +170,11 @@ document.addEventListener('keydown', (e) => {
 const accountMenu = document.getElementById('account-menu');
 
 function renderMenu() {
-  document.getElementById('menu-who').textContent = msAccount ? `Аккаунт Microsoft: ${msAccount.name}` : '';
-  document.getElementById('btn-offline').textContent = offlineName ? 'Сменить офлайн-ник…' : 'Играть офлайн…';
+  document.getElementById('menu-who').textContent = msAccount ? t(`Аккаунт Microsoft: ${msAccount.name}`, `Microsoft account: ${msAccount.name}`) : '';
+  document.getElementById('btn-offline').textContent = offlineName ? t('Сменить офлайн-ник…', 'Change offline name…') : t('Играть офлайн…', 'Play offline…');
   const online = document.getElementById('btn-online');
   online.hidden = !offlineName;
-  if (msAccount) online.textContent = `Играть как ${msAccount.name}`;
+  if (msAccount) online.textContent = t(`Играть как ${msAccount.name}`, `Play as ${msAccount.name}`);
 }
 
 document.getElementById('btn-login').addEventListener('click', (e) => {
@@ -192,14 +193,14 @@ document.getElementById('btn-online').addEventListener('click', async () => {
   accountMenu.hidden = true;
   await invoke?.('offline_logout');
   setOffline(null);
-  setStatus(`Играете как ${msAccount.name}`);
+  setStatus(t(`Играете как ${msAccount.name}`, `Playing as ${msAccount.name}`));
 });
 
 document.getElementById('btn-logout').addEventListener('click', async () => {
   accountMenu.hidden = true;
   await invoke?.('auth_logout');
   setMsAccount(null);
-  setStatus('Вы вышли из аккаунта');
+  setStatus(t('Вы вышли из аккаунта', 'Signed out'));
 });
 
 // ---------- Окно офлайн-режима ----------
@@ -212,7 +213,7 @@ function checkName() {
   const v = offlineInput.value.trim();
   const ok = NAME_RE.test(v);
   document.getElementById('offline-ok').disabled = !ok;
-  offlineError.textContent = !v || ok ? '' : 'От 3 до 16 символов: латинские буквы, цифры и _.';
+  offlineError.textContent = !v || ok ? '' : t('От 3 до 16 символов: латинские буквы, цифры и _.', '3 to 16 characters: Latin letters, digits and _.');
   return ok;
 }
 
@@ -238,7 +239,7 @@ document.getElementById('offline-form').addEventListener('submit', async (e) => 
     const profile = await invoke('offline_login', { name });
     setOffline(profile.name);
     closeOffline();
-    setStatus(`Офлайн-режим: играете как ${profile.name}`);
+    setStatus(t(`Офлайн-режим: играете как ${profile.name}`, `Offline mode: playing as ${profile.name}`));
   } catch (err) {
     offlineError.textContent = String(err);
   }
@@ -259,8 +260,13 @@ function saveInstances() {
   localStorage.setItem('instances', JSON.stringify(instances));
 }
 
+// Название сборки по умолчанию переводится, свои названия остаются как есть.
+function instName(inst) {
+  return inst.id === 'default' && inst.name === 'Обычная игра' ? t('Обычная игра', 'Vanilla') : inst.name;
+}
+
 function describe(inst) {
-  const loader = inst.loader ?? 'без модов';
+  const loader = inst.loader ?? t('без модов', 'no mods');
   return inst.version ? `${inst.version} · ${loader}` : loader;
 }
 
@@ -272,7 +278,7 @@ function renderInstances() {
     const btn = document.createElement('button');
     btn.className = 'instance' + (inst === selected ? ' selected' : '');
     btn.innerHTML = '<span class="instance-icon"></span><span><div class="instance-name"></div><div class="instance-sub"></div></span>';
-    btn.querySelector('.instance-name').textContent = inst.name;
+    btn.querySelector('.instance-name').textContent = instName(inst);
     btn.querySelector('.instance-sub').textContent = describe(inst);
     btn.addEventListener('click', () => { selected = inst; render(); });
     li.appendChild(btn);
@@ -282,8 +288,8 @@ function renderInstances() {
 }
 
 function renderHead() {
-  document.getElementById('inst-name').textContent = selected.name;
-  const loader = selected.loader ?? 'без модлоадера';
+  document.getElementById('inst-name').textContent = instName(selected);
+  const loader = selected.loader ?? t('без модлоадера', 'no mod loader');
   document.getElementById('inst-meta').textContent =
     selected.version ? `Minecraft ${selected.version} · ${loader}` : loader;
 }
@@ -328,7 +334,7 @@ async function loadVersions() {
   } catch (err) {
     console.warn('Список версий:', err);
     fillVersions(FALLBACK_VERSIONS);
-    setStatus('Нет связи с Mojang, список версий может быть неполным');
+    setStatus(t('Нет связи с Mojang, список версий может быть неполным', 'Cannot reach Mojang, the version list may be incomplete'));
   }
 }
 
@@ -337,10 +343,10 @@ loadVersions();
 
 // ---------- Кнопки, которые заработают позже ----------
 document.getElementById('btn-play').addEventListener('click', () => {
-  setStatus(`${selected.name}, ${selected.version}: запуск появится в следующем обновлении`);
+  setStatus(t(`${instName(selected)}, ${selected.version}: запуск появится в следующем обновлении`, `${instName(selected)}, ${selected.version}: launching the game is coming in the next update`));
 });
 for (const el of document.querySelectorAll('[data-soon]')) {
-  el.addEventListener('click', () => setStatus(`«${el.textContent.trim()}» пока в разработке`));
+  el.addEventListener('click', () => setStatus(t(`«${el.textContent.trim()}» пока в разработке`, `“${el.textContent.trim()}” is not ready yet`)));
 }
 
 // ---------- Вкладки ----------
@@ -368,6 +374,17 @@ const buildBoxes = {
   done: document.getElementById('build-done'),
 };
 let building = false;
+let lastResult = null;
+
+function renderStats() {
+  if (!lastResult) return;
+  const res = lastResult;
+  const fmt = (n) => n.toLocaleString(t('ru-RU', 'en-US'));
+  document.getElementById('done-stats').textContent = t(
+    `${fmt(res.blocks)} блоков, ${fmt(res.commands.length)} команд` + (res.skipped ? `, пропущено частей: ${res.skipped}` : ''),
+    `${fmt(res.blocks)} blocks, ${fmt(res.commands.length)} commands` + (res.skipped ? `, parts skipped: ${res.skipped}` : ''),
+  );
+}
 
 // Какой ИИ строит: Claude или Gemini. Выбор запоминается.
 const AI_NAMES = { claude: 'Claude', gemini: 'Gemini' };
@@ -435,7 +452,7 @@ document.getElementById('key-change').addEventListener('click', async () => {
 
 
 tauri?.event?.listen('builder-progress', (e) => {
-  document.getElementById('build-progress').textContent = `Пишет план: ${e.payload.toLocaleString('ru-RU')} символов`;
+  document.getElementById('build-progress').textContent = t(`Пишет план: ${e.payload.toLocaleString('ru-RU')} символов`, `Writing the plan: ${e.payload.toLocaleString('en-US')} characters`);
 });
 
 document.getElementById('build-form').addEventListener('submit', async (e) => {
@@ -443,41 +460,40 @@ document.getElementById('build-form').addEventListener('submit', async (e) => {
   const request = document.getElementById('build-request').value.trim();
   buildError.textContent = '';
   if (!request) {
-    buildError.textContent = 'Опишите, что построить.';
+    buildError.textContent = t('Опишите, что построить.', 'Describe what to build.');
     return;
   }
   const pos = readPos();
   if (!pos) {
-    buildError.textContent = 'Впишите координаты X, Y и Z из F3: три числа.';
+    buildError.textContent = t('Впишите координаты X, Y и Z из F3: три числа.', 'Enter the X, Y and Z coordinates from F3: three numbers.');
     return;
   }
   if (pos[1] < -64 || pos[1] > 319) {
-    buildError.textContent = 'Y должен быть от -64 до 319.';
+    buildError.textContent = t('Y должен быть от -64 до 319.', 'Y must be between -64 and 319.');
     return;
   }
   localStorage.setItem('buildPos', JSON.stringify(pos));
   building = true;
   buildGo.disabled = true;
-  buildGo.textContent = 'Строим…';
-  document.getElementById('build-progress').textContent = 'Думает над планом';
+  buildGo.textContent = t('Строим…', 'Building…');
+  document.getElementById('build-progress').textContent = t('Думает над планом', 'Thinking about the plan');
   showBox('wait');
   try {
     const size = document.querySelector('#build-size input:checked').value;
     const res = await invoke('builder_generate', { provider: ai, request, size, x: pos[0], y: pos[1], z: pos[2] });
     document.getElementById('done-title').textContent = res.title;
     document.getElementById('done-summary').textContent = res.summary;
-    const fmt = (n) => n.toLocaleString('ru-RU');
-    document.getElementById('done-stats').textContent =
-      `${fmt(res.blocks)} блоков, ${fmt(res.commands.length)} команд` + (res.skipped ? `, пропущено частей: ${res.skipped}` : '');
+    lastResult = res;
+    renderStats();
     showCommands(res.commands);
     showBox('done');
-    setStatus(`Постройка «${res.title}» готова`);
+    setStatus(t(`Постройка «${res.title}» готова`, `“${res.title}” is ready`));
   } catch (err) {
     buildError.textContent = String(err);
     showBox('help');
   } finally {
     building = false;
-    buildGo.textContent = 'Построить';
+    buildGo.textContent = t('Построить', 'Build');
     buildGo.disabled = false;
   }
 });
@@ -495,7 +511,7 @@ function showCommands(list) {
   cmdList.replaceChildren(...list.map((text, i) => {
     const li = document.createElement('li');
     li.textContent = text;
-    li.title = 'Нажмите, чтобы скопировать';
+    li.title = t('Нажмите, чтобы скопировать', 'Click to copy');
     li.addEventListener('click', () => copyCommand(i));
     return li;
   }));
@@ -508,10 +524,10 @@ function renderNext() {
     li.classList.toggle('current', i === nextCmd);
   });
   if (nextCmd >= commands.length) {
-    copyNext.textContent = 'Все команды скопированы';
+    copyNext.textContent = t('Все команды скопированы', 'All commands copied');
     copyNext.disabled = true;
   } else {
-    copyNext.textContent = `Копировать команду ${nextCmd + 1} из ${commands.length}`;
+    copyNext.textContent = t(`Копировать команду ${nextCmd + 1} из ${commands.length}`, `Copy command ${nextCmd + 1} of ${commands.length}`);
     copyNext.disabled = false;
     cmdList.children[nextCmd].scrollIntoView({ block: 'nearest' });
   }
@@ -521,12 +537,35 @@ async function copyCommand(i) {
   try {
     await navigator.clipboard.writeText(commands[i]);
   } catch {
-    setStatus('Не удалось скопировать, выделите команду вручную');
+    setStatus(t('Не удалось скопировать, выделите команду вручную', 'Could not copy, select the command by hand'));
     return;
   }
   nextCmd = i + 1;
-  setStatus(`Скопирована команда ${i + 1}`);
+  setStatus(t(`Скопирована команда ${i + 1}`, `Copied command ${i + 1}`));
   renderNext();
 }
 
 copyNext.addEventListener('click', () => copyCommand(nextCmd));
+
+// ---------- Язык ----------
+// Кнопка RU/EN в заголовке. Программе тоже сообщаем язык, чтобы ошибки
+// и ответы ИИ приходили на нём же.
+const langBtn = document.getElementById('btn-lang');
+
+function onLang(lang) {
+  langBtn.textContent = lang.toUpperCase();
+  invoke?.('set_language', { lang }).catch(() => {});
+  setStatus(t('Готово к запуску', 'Ready to play'));
+  renderAccount();
+  renderMenu();
+  render();
+  renderAi();
+  renderStats();
+  if (commands.length) renderNext();
+  if (!building) buildGo.textContent = t('Построить', 'Build');
+  for (const li of cmdList.children) li.title = t('Нажмите, чтобы скопировать', 'Click to copy');
+}
+
+window.i18n.onChange(onLang);
+langBtn.addEventListener('click', () => window.i18n.set(window.i18n.lang === 'ru' ? 'en' : 'ru'));
+window.i18n.apply();

@@ -10,10 +10,10 @@ use md5::{Digest, Md5};
 pub fn validate_name(name: &str) -> Result<(), &'static str> {
     let len = name.chars().count();
     if !(3..=16).contains(&len) {
-        return Err("Ник должен быть от 3 до 16 символов.");
+        return Err(crate::lang::tr("Ник должен быть от 3 до 16 символов.", "The name must be 3 to 16 characters long."));
     }
     if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
-        return Err("В нике можно использовать только латинские буквы, цифры и _.");
+        return Err(crate::lang::tr("В нике можно использовать только латинские буквы, цифры и _.", "Only Latin letters, digits and _ are allowed in the name."));
     }
     Ok(())
 }

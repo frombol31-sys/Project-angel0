@@ -112,7 +112,7 @@ fn info(mode: State<Mode>) -> Info {
 #[tauri::command]
 async fn install(app: AppHandle, options: InstallOptions) -> Result<String, String> {
     if PAYLOAD.is_empty() {
-        return Err("Это тестовая сборка установщика: внутри нет лаунчера.".into());
+        return Err(tr("Это тестовая сборка установщика: внутри нет лаунчера.", "This is a test build of the installer: there is no launcher inside.").into());
     }
     #[cfg(windows)]
     {
@@ -121,7 +121,7 @@ async fn install(app: AppHandle, options: InstallOptions) -> Result<String, Stri
     #[cfg(not(windows))]
     {
         let _ = (&app, options.desktop_shortcut);
-        Err("Установщик работает только на Windows.".into())
+        Err(tr("Установщик работает только на Windows.", "The installer works only on Windows.").into())
     }
 }
 
@@ -134,7 +134,7 @@ async fn uninstall(app: AppHandle, remove_data: bool) -> Result<(), String> {
     #[cfg(not(windows))]
     {
         let _ = (&app, remove_data);
-        Err("Установщик работает только на Windows.".into())
+        Err(tr("Установщик работает только на Windows.", "The installer works only on Windows.").into())
     }
 }
 
@@ -145,7 +145,7 @@ fn launch(app: AppHandle) -> Result<(), String> {
     std::process::Command::new(&exe)
         .current_dir(paths::install_dir())
         .spawn()
-        .map_err(|e| format!("Не удалось запустить лаунчер: {e}"))?;
+        .map_err(|e| if en() { format!("Could not start the launcher: {e}") } else { format!("Не удалось запустить лаунчер: {e}") })?;
     app.exit(0);
     Ok(())
 }
@@ -186,31 +186,31 @@ mod windows_impl {
         let dir = paths::install_dir();
         let exe = dir.join(EXE_NAME);
 
-        progress(app, 10, "Создаём папку");
-        fs::create_dir_all(&dir).map_err(|e| format!("Не удалось создать папку: {e}"))?;
+        progress(app, 10, tr("Создаём папку", "Creating the folder"));
+        fs::create_dir_all(&dir).map_err(|e| if en() { format!("Could not create the folder: {e}") } else { format!("Не удалось создать папку: {e}") })?;
 
-        progress(app, 30, "Копируем лаунчер");
+        progress(app, 30, tr("Копируем лаунчер", "Copying the launcher"));
         // Сначала во временный файл, потом подменяем: если лаунчер запущен,
         // старая версия не будет испорчена наполовину.
         let tmp = dir.join("Angel Launcher.exe.new");
-        fs::write(&tmp, PAYLOAD).map_err(|e| format!("Не удалось записать файлы: {e}"))?;
+        fs::write(&tmp, PAYLOAD).map_err(|e| if en() { format!("Could not write the files: {e}") } else { format!("Не удалось записать файлы: {e}") })?;
         if let Err(e) = fs::rename(&tmp, &exe) {
             let _ = fs::remove_file(&tmp);
             return Err(if e.kind() == std::io::ErrorKind::PermissionDenied {
-                "Angel Launcher сейчас открыт. Закройте его и нажмите «Установить» ещё раз.".into()
+                tr("Angel Launcher сейчас открыт. Закройте его и нажмите «Установить» ещё раз.", "Angel Launcher is open right now. Close it and click Install again.").into()
             } else {
-                format!("Не удалось заменить файл лаунчера: {e}")
+                if en() { format!("Could not replace the launcher file: {e}") } else { format!("Не удалось заменить файл лаунчера: {e}") }
             });
         }
 
-        progress(app, 55, "Добавляем программу удаления");
+        progress(app, 55, tr("Добавляем программу удаления", "Adding the uninstaller"));
         let me = std::env::current_exe().map_err(|e| e.to_string())?;
         let uninstaller = dir.join("uninstall.exe");
         if me != uninstaller {
-            fs::copy(&me, &uninstaller).map_err(|e| format!("Не удалось скопировать uninstall.exe: {e}"))?;
+            fs::copy(&me, &uninstaller).map_err(|e| if en() { format!("Could not copy uninstall.exe: {e}") } else { format!("Не удалось скопировать uninstall.exe: {e}") })?;
         }
 
-        progress(app, 70, "Создаём ярлыки");
+        progress(app, 70, tr("Создаём ярлыки", "Creating shortcuts"));
         if let Some(link) = paths::start_menu_link() {
             make_link(&exe, &dir, &link)?;
         }
@@ -222,11 +222,11 @@ mod windows_impl {
             }
         }
 
-        progress(app, 85, "Регистрируем в Windows");
+        progress(app, 85, tr("Регистрируем в Windows", "Registering with Windows"));
         let size_kb = (PAYLOAD.len() as u64 + fs::metadata(&uninstaller).map(|m| m.len()).unwrap_or(0)) / 1024;
         let (key, _) = RegKey::predef(HKEY_CURRENT_USER)
             .create_subkey(UNINSTALL_KEY)
-            .map_err(|e| format!("Не удалось записать в реестр: {e}"))?;
+            .map_err(|e| if en() { format!("Could not write to the registry: {e}") } else { format!("Не удалось записать в реестр: {e}") })?;
         let set = |name: &str, value: &str| key.set_value(name, &value);
         let quoted_uninst = format!("\"{}\" --uninstall", uninstaller.display());
         set("DisplayName", APP_NAME)
@@ -238,43 +238,43 @@ mod windows_impl {
             .and_then(|_| key.set_value("NoModify", &1u32))
             .and_then(|_| key.set_value("NoRepair", &1u32))
             .and_then(|_| key.set_value("EstimatedSize", &(size_kb as u32)))
-            .map_err(|e| format!("Не удалось записать в реестр: {e}"))?;
+            .map_err(|e| if en() { format!("Could not write to the registry: {e}") } else { format!("Не удалось записать в реестр: {e}") })?;
 
-        progress(app, 100, "Готово");
+        progress(app, 100, tr("Готово", "Done"));
         Ok(exe.display().to_string())
     }
 
     pub fn uninstall(app: &AppHandle, remove_data: bool) -> Result<(), String> {
         let dir = paths::install_dir();
 
-        progress(app, 20, "Удаляем лаунчер");
+        progress(app, 20, tr("Удаляем лаунчер", "Removing the launcher"));
         let exe = dir.join(EXE_NAME);
         if exe.exists() {
             fs::remove_file(&exe).map_err(|e| {
                 if e.kind() == std::io::ErrorKind::PermissionDenied {
-                    "Angel Launcher сейчас открыт. Закройте его и попробуйте снова.".to_string()
+                    tr("Angel Launcher сейчас открыт. Закройте его и попробуйте снова.", "Angel Launcher is open right now. Close it and try again.").to_string()
                 } else {
-                    format!("Не удалось удалить лаунчер: {e}")
+                    if en() { format!("Could not remove the launcher: {e}") } else { format!("Не удалось удалить лаунчер: {e}") }
                 }
             })?;
         }
 
-        progress(app, 50, "Удаляем ярлыки");
+        progress(app, 50, tr("Удаляем ярлыки", "Removing shortcuts"));
         for link in [paths::start_menu_link(), paths::desktop_link()].into_iter().flatten() {
             let _ = fs::remove_file(link);
         }
 
-        progress(app, 70, "Убираем запись из Windows");
+        progress(app, 70, tr("Убираем запись из Windows", "Removing the Windows entry"));
         let _ = RegKey::predef(HKEY_CURRENT_USER).delete_subkey_all(UNINSTALL_KEY);
 
         if remove_data {
-            progress(app, 85, "Удаляем сборки и настройки");
+            progress(app, 85, tr("Удаляем сборки и настройки", "Removing instances and settings"));
             for d in paths::data_dirs() {
                 let _ = fs::remove_dir_all(d);
             }
         }
 
-        progress(app, 100, "Готово");
+        progress(app, 100, tr("Готово", "Done"));
         Ok(())
     }
 
@@ -301,6 +301,23 @@ fn apply_glass(window: &tauri::WebviewWindow) -> bool {
     false
 }
 
+// ---------- Язык ----------
+// Окно сообщает язык Windows; на нём показываются шаги и ошибки.
+static ENGLISH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn en() -> bool {
+    ENGLISH.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+fn tr(ru: &'static str, en_text: &'static str) -> &'static str {
+    if en() { en_text } else { ru }
+}
+
+#[tauri::command]
+fn set_language(lang: String) {
+    ENGLISH.store(lang == "en", std::sync::atomic::Ordering::Relaxed);
+}
+
 #[tauri::command]
 fn glass(state: State<GlassOn>) -> bool {
     state.0
@@ -319,7 +336,7 @@ pub fn run() {
             app.manage(GlassOn(on));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![info, install, uninstall, launch, finish, glass])
+        .invoke_handler(tauri::generate_handler![info, install, uninstall, launch, finish, glass, set_language])
         .run(tauri::generate_context!())
         .expect("не удалось запустить установщик");
 }
