@@ -16,7 +16,8 @@
       </div>
 
       <nav class="tabs" data-tauri-drag-region>
-        <button class="tab active">Главная</button>
+        <button class="tab active" data-view="home">Главная</button>
+        <button class="tab" data-view="build">Постройки</button>
         <button class="tab" data-soon>Моды</button>
         <button class="tab" data-soon>Настройки</button>
       </nav>
@@ -47,7 +48,7 @@
       <button class="new-instance" data-soon>+ Новая сборка</button>
     </aside>
 
-    <main class="content">
+    <main class="content view" data-view="home">
       <section class="instance-head">
         <div>
           <h1 id="inst-name">Обычная игра</h1>
@@ -84,12 +85,98 @@
           <section class="panel">
             <header class="panel-head"><h2>Новости</h2></header>
             <ul class="news">
+              <li><time>20.12</time><span>Ангел-строитель: постройки по описанию</span></li>
               <li><time>19.12</time><span>Вход через Microsoft и офлайн-режим</span></li>
               <li><time>19.12</time><span>Новый дизайн: полупрозрачное окно</span></li>
               <li><time>16.12</time><span>Первая версия лаунчера</span></li>
             </ul>
           </section>
         </div>
+      </div>
+    </main>
+
+    <main class="content view" data-view="build" hidden>
+      <section class="instance-head">
+        <div>
+          <h1>Ангел-строитель</h1>
+          <p class="inst-meta">Опишите постройку словами. Claude соберёт её из блоков, а лаунчер положит в ваш мир.</p>
+        </div>
+      </section>
+
+      <!-- Ключа ещё нет -->
+      <section class="panel key-panel" id="key-panel" hidden>
+        <header class="panel-head"><h2>Ключ Claude API</h2></header>
+        <p>Строитель работает через Claude, поэтому нужен ваш личный ключ.</p>
+        <ol class="login-list key-steps">
+          <li>Зайдите на <b>console.anthropic.com</b> и войдите или зарегистрируйтесь.</li>
+          <li>Пополните баланс в разделе Billing (от 5 долларов).</li>
+          <li>В разделе API Keys нажмите Create Key и скопируйте ключ.</li>
+        </ol>
+        <form id="key-form" class="key-form">
+          <input class="text-input" id="key-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" />
+          <button type="submit" class="primary narrow">Сохранить</button>
+        </form>
+        <p class="form-error" id="key-error"></p>
+        <p class="muted small">Ключ хранится только на этом компьютере и никуда, кроме Claude, не отправляется.
+          Каждая постройка списывает деньги с вашего баланса: обычно от 10 центов до 1,5 доллара.
+          Не давайте ключ другим людям.</p>
+      </section>
+
+      <!-- Основная форма -->
+      <div class="panels build-panels" id="build-main" hidden>
+        <form class="panel build-form" id="build-form">
+          <label class="field-label first" for="build-request">Что построить</label>
+          <textarea class="text-input text-area" id="build-request" maxlength="2000" spellcheck="true"
+            placeholder="Например: средневековый замок со рвом и подъёмным мостом"></textarea>
+
+          <span class="field-label">Размер</span>
+          <div class="seg" role="radiogroup" id="build-size">
+            <label><input type="radio" name="size" value="small" /><span>Маленькая<small>до 33×33, высота 32</small></span></label>
+            <label><input type="radio" name="size" value="medium" checked /><span>Средняя<small>до 81×81, высота 96</small></span></label>
+            <label><input type="radio" name="size" value="large" /><span>Большая<small>до 193×193, высота 250</small></span></label>
+          </div>
+
+          <label class="field-label" for="build-world">Мир</label>
+          <div class="world-row">
+            <select class="text-input" id="build-world"></select>
+            <button type="button" class="ghost" id="build-refresh" title="Обновить список миров">Обновить</button>
+          </div>
+
+          <p class="form-error" id="build-error"></p>
+          <button type="submit" class="primary" id="build-go">Построить</button>
+          <button type="button" class="link-btn" id="key-change">Сменить ключ Claude API</button>
+        </form>
+
+        <section class="panel build-side" id="build-side">
+          <div id="build-help">
+            <header class="panel-head"><h2>Как это работает</h2></header>
+            <ol class="login-list">
+              <li>Claude продумывает постройку и присылает список блоков.</li>
+              <li>Лаунчер проверяет каждый блок и превращает список в команды <code>fill</code> и <code>setblock</code>.</li>
+              <li>Команды попадают в датапак внутри выбранного мира.</li>
+              <li>В игре вы вводите две команды, и постройка появляется перед вами.</li>
+            </ol>
+            <p class="muted small">1 блок = 1 метр. Очень высокие здания уменьшаются, чтобы поместиться в выбранный размер.
+              Получается узнаваемая копия, а не точный чертёж.</p>
+          </div>
+
+          <div id="build-wait" hidden>
+            <header class="panel-head"><h2>Claude строит…</h2></header>
+            <p class="login-wait"><span class="spinner" aria-hidden="true"></span><span id="build-progress">Думает над планом</span></p>
+            <p class="muted small">Большие постройки собираются до нескольких минут.</p>
+          </div>
+
+          <div id="build-done" hidden>
+            <header class="panel-head"><h2 id="done-title"></h2></header>
+            <p id="done-summary"></p>
+            <p class="muted small" id="done-stats"></p>
+            <p class="done-label">Зайдите в мир и введите по очереди:</p>
+            <div class="cmd"><code>/reload</code><button type="button" class="ghost copy">Копировать</button></div>
+            <div class="cmd"><code id="done-function"></code><button type="button" class="ghost copy">Копировать</button></div>
+            <p class="muted small">Постройка появится к югу от вас. Нужны читы (при создании мира или «Открыть для сети → Читы»)
+              или права оператора на сервере. Если мир был открыт, сначала выйдите из него в меню.</p>
+          </div>
+        </section>
       </div>
     </main>
 

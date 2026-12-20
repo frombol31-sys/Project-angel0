@@ -3,13 +3,14 @@
 
 mod auth;
 mod offline;
+mod builder;
 
 use auth::{AccountInfo, AuthError, DeviceCode, Endpoints, Session};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 /// Client ID приложения в Microsoft Azure. Можно задать при сборке
@@ -228,6 +229,126 @@ fn offline_logout(auth: State<'_, Auth>) {
     *auth.offline.lock().unwrap() = None;
 }
 
+// ---------- Ангел-строитель ----------
+
+/// Ключ Claude API хранится в папке данных лаунчера, только для текущего
+/// пользователя, и никогда не отдаётся обратно в интерфейс.
+fn key_file(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_data_dir().ok().map(|d| d.join("claude_key.json"))
+}
+
+fn load_key(app: &AppHandle) -> Option<String> {
+    let text = std::fs::read_to_string(key_file(app)?).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+    v.get("api_key")?.as_str().map(str::to_owned)
+}
+
+#[tauri::command]
+fn builder_has_key(app: AppHandle) -> bool {
+    load_key(&app).is_some()
+}
+
+#[tauri::command]
+fn builder_set_key(app: AppHandle, key: String) -> Result<(), String> {
+    let key = key.trim();
+    if !key.starts_with("sk-ant-") || key.len() < 20 || key.contains(char::is_whitespace) {
+        return Err("Это не похоже на ключ Claude API: он начинается с sk-ant-.".into());
+    }
+    let path = key_file(&app).ok_or("Нет папки данных")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(&path, serde_json::json!({ "api_key": key }).to_string()).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn builder_clear_key(app: AppHandle) {
+    if let Some(p) = key_file(&app) {
+        let _ = std::fs::remove_file(p);
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WorldList {
+    saves_dir: Option<String>,
+    worlds: Vec<builder::World>,
+}
+
+#[tauri::command]
+fn builder_worlds() -> WorldList {
+    let saves = builder::minecraft_dir().map(|d| d.join("saves"));
+    WorldList {
+        worlds: saves.as_deref().map(builder::list_worlds).unwrap_or_default(),
+        saves_dir: saves.map(|p| p.display().to_string()),
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BuildResult {
+    title: String,
+    summary: String,
+    function: String,
+    commands: usize,
+    blocks: i64,
+    skipped: usize,
+}
+
+#[tauri::command]
+async fn builder_generate(
+    app: AppHandle,
+    request: String,
+    size: builder::Size,
+    world: String,
+) -> Result<BuildResult, String> {
+    let request = request.trim();
+    if request.is_empty() {
+        return Err("Опишите, что построить.".into());
+    }
+    if request.chars().count() > 2000 {
+        return Err("Описание слишком длинное: до 2000 символов.".into());
+    }
+    let key = load_key(&app).ok_or("Сначала добавьте ключ Claude API.")?;
+
+    // Мир можно выбрать только из папки saves: так лаунчер не пишет никуда ещё.
+    let saves = builder::minecraft_dir().ok_or("Не найдена папка Minecraft")?.join("saves");
+    let world_path = PathBuf::from(&world);
+    let ok = world_path.parent() == Some(saves.as_path()) && world_path.join("level.dat").exists();
+    if !ok {
+        return Err("Мир не найден. Обновите список миров.".into());
+    }
+
+    let progress_app = app.clone();
+    let plan = builder::generate(&key, request, size, move |chars| {
+        let _ = progress_app.emit("builder-progress", chars);
+    })
+    .await?;
+
+    let (commands, stats) = builder::to_commands(&plan, size);
+    if stats.commands == 0 {
+        return Err("Claude не прислал ни одного подходящего блока. Попробуйте описать иначе.".into());
+    }
+    let id = builder::clean_id(&plan.id);
+    let function = builder::write_datapack(&world_path, &id, &plan.title, &commands, size)
+        .map_err(|e| format!("Не удалось записать датапак в мир: {e}"))?;
+
+    Ok(BuildResult {
+        title: plan.title,
+        summary: plan.summary,
+        function,
+        commands: stats.commands,
+        blocks: stats.blocks,
+        skipped: stats.skipped,
+    })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let http = reqwest::Client::builder()
@@ -264,7 +385,12 @@ pub fn run() {
             auth_logout,
             offline_available,
             offline_login,
-            offline_logout
+            offline_logout,
+            builder_has_key,
+            builder_set_key,
+            builder_clear_key,
+            builder_worlds,
+            builder_generate
         ])
         .run(tauri::generate_context!())
         .expect("не удалось запустить Angel Launcher");

@@ -187,6 +187,8 @@ pub async fn refresh(
 /// и не отдаётся в интерфейс.
 #[derive(Clone, Debug)]
 pub struct Session {
+    /// Понадобится для запуска игры (передаётся в Minecraft как --accessToken).
+    #[allow(dead_code)]
     pub access_token: String,
     pub uuid: String,
     pub name: String,

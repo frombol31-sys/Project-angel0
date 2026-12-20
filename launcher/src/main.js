@@ -342,3 +342,129 @@ document.getElementById('btn-play').addEventListener('click', () => {
 for (const el of document.querySelectorAll('[data-soon]')) {
   el.addEventListener('click', () => setStatus(`«${el.textContent.trim()}» пока в разработке`));
 }
+
+// ---------- Вкладки ----------
+const views = document.querySelectorAll('.view');
+for (const tab of document.querySelectorAll('.tab[data-view]')) {
+  tab.addEventListener('click', () => {
+    for (const t of document.querySelectorAll('.tab[data-view]')) t.classList.toggle('active', t === tab);
+    for (const v of views) v.hidden = v.dataset.view !== tab.dataset.view;
+    if (tab.dataset.view === 'build') openBuilder();
+  });
+}
+
+// ---------- Ангел-строитель ----------
+// Claude присылает только список блоков. Команды из него собирает и проверяет сам лаунчер,
+// поэтому в игру не попадает ничего, кроме fill и setblock.
+const keyPanel = document.getElementById('key-panel');
+const buildMain = document.getElementById('build-main');
+const keyInput = document.getElementById('key-input');
+const keyError = document.getElementById('key-error');
+const worldSelect = document.getElementById('build-world');
+const buildError = document.getElementById('build-error');
+const buildGo = document.getElementById('build-go');
+const buildBoxes = {
+  help: document.getElementById('build-help'),
+  wait: document.getElementById('build-wait'),
+  done: document.getElementById('build-done'),
+};
+let building = false;
+
+function showBox(name) {
+  for (const [k, el] of Object.entries(buildBoxes)) el.hidden = k !== name;
+}
+
+async function openBuilder() {
+  const hasKey = invoke ? await invoke('builder_has_key').catch(() => false) : false;
+  keyPanel.hidden = hasKey;
+  buildMain.hidden = !hasKey;
+  if (hasKey && !worldSelect.options.length) loadWorlds();
+}
+
+async function loadWorlds() {
+  worldSelect.replaceChildren();
+  let list = { worlds: [] };
+  try {
+    if (invoke) list = await invoke('builder_worlds');
+  } catch (err) {
+    console.warn('builder_worlds:', err);
+  }
+  for (const w of list.worlds) worldSelect.add(new Option(w.name, w.path));
+  if (!list.worlds.length) {
+    const opt = new Option('Миров нет: создайте мир в игре', '');
+    opt.disabled = true;
+    worldSelect.add(opt);
+  }
+  buildGo.disabled = building || !list.worlds.length;
+}
+
+document.getElementById('key-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  keyError.textContent = '';
+  try {
+    await invoke('builder_set_key', { key: keyInput.value });
+    keyInput.value = '';
+    openBuilder();
+  } catch (err) {
+    keyError.textContent = String(err);
+  }
+});
+
+document.getElementById('key-change').addEventListener('click', async () => {
+  if (building) return;
+  await invoke?.('builder_clear_key');
+  openBuilder();
+});
+
+document.getElementById('build-refresh').addEventListener('click', loadWorlds);
+
+tauri?.event?.listen('builder-progress', (e) => {
+  document.getElementById('build-progress').textContent = `Пишет план: ${e.payload.toLocaleString('ru-RU')} символов`;
+});
+
+document.getElementById('build-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const request = document.getElementById('build-request').value.trim();
+  buildError.textContent = '';
+  if (!request) {
+    buildError.textContent = 'Опишите, что построить.';
+    return;
+  }
+  building = true;
+  buildGo.disabled = true;
+  buildGo.textContent = 'Строим…';
+  document.getElementById('build-progress').textContent = 'Думает над планом';
+  showBox('wait');
+  try {
+    const size = document.querySelector('#build-size input:checked').value;
+    const res = await invoke('builder_generate', { request, size, world: worldSelect.value });
+    document.getElementById('done-title').textContent = res.title;
+    document.getElementById('done-summary').textContent = res.summary;
+    const fmt = (n) => n.toLocaleString('ru-RU');
+    document.getElementById('done-stats').textContent =
+      `${fmt(res.blocks)} блоков, ${fmt(res.commands)} команд` + (res.skipped ? `, пропущено частей: ${res.skipped}` : '');
+    document.getElementById('done-function').textContent = `/function ${res.function}`;
+    showBox('done');
+    setStatus(`Постройка «${res.title}» готова`);
+  } catch (err) {
+    buildError.textContent = String(err);
+    showBox('help');
+  } finally {
+    building = false;
+    buildGo.textContent = 'Построить';
+    buildGo.disabled = !worldSelect.value;
+  }
+});
+
+for (const btn of document.querySelectorAll('.cmd .copy')) {
+  btn.addEventListener('click', async () => {
+    const text = btn.previousElementSibling.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = 'Скопировано';
+      setTimeout(() => { btn.textContent = 'Копировать'; }, 1500);
+    } catch {
+      setStatus(text);
+    }
+  });
+}
