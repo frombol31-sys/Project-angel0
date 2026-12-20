@@ -85,6 +85,7 @@
           <section class="panel">
             <header class="panel-head"><h2>Новости</h2></header>
             <ul class="news">
+              <li><time>20.12</time><span>Строитель выдаёт команды для чата</span></li>
               <li><time>20.12</time><span>Строитель умеет работать и через Gemini</span></li>
               <li><time>20.12</time><span>Ангел-строитель: постройки по описанию</span></li>
               <li><time>19.12</time><span>Вход через Microsoft и офлайн-режим</span></li>
@@ -100,7 +101,7 @@
       <section class="instance-head">
         <div>
           <h1>Ангел-строитель</h1>
-          <p class="inst-meta">Опишите постройку словами. ИИ соберёт её из блоков, а лаунчер положит в ваш мир.</p>
+          <p class="inst-meta">Опишите постройку словами. ИИ соберёт её из блоков, а вы вставите готовые команды в игру.</p>
         </div>
         <div class="seg ai-seg" role="radiogroup" aria-label="Какой ИИ строит" id="ai-choice">
           <label><input type="radio" name="ai" value="claude" checked /><span>Claude</span></label>
@@ -153,11 +154,14 @@
             <label><input type="radio" name="size" value="large" /><span>Большая<small>до 193×193, высота 250</small></span></label>
           </div>
 
-          <label class="field-label" for="build-world">Мир</label>
-          <div class="world-row">
-            <select class="text-input" id="build-world"></select>
-            <button type="button" class="ghost" id="build-refresh" title="Обновить список миров">Обновить</button>
+          <span class="field-label">Где строить: координаты из F3 (строка Block)</span>
+          <div class="coords">
+            <label>X<input class="text-input" id="pos-x" inputmode="numeric" autocomplete="off" placeholder="0" /></label>
+            <label>Y<input class="text-input" id="pos-y" inputmode="numeric" autocomplete="off" placeholder="64" /></label>
+            <label>Z<input class="text-input" id="pos-z" inputmode="numeric" autocomplete="off" placeholder="0" /></label>
           </div>
+          <p class="muted small coords-hint">Встаньте туда, где должна начаться постройка, нажмите F3 и перепишите три числа.
+            Постройка пойдёт к югу от этой точки.</p>
 
           <p class="form-error" id="build-error"></p>
           <button type="submit" class="primary" id="build-go">Построить</button>
@@ -169,9 +173,9 @@
             <header class="panel-head"><h2>Как это работает</h2></header>
             <ol class="login-list">
               <li><span class="ai-name">Claude</span> продумывает постройку и присылает список блоков.</li>
-              <li>Лаунчер проверяет каждый блок и превращает список в команды <code>fill</code> и <code>setblock</code>.</li>
-              <li>Команды попадают в датапак внутри выбранного мира.</li>
-              <li>В игре вы вводите две команды, и постройка появляется перед вами.</li>
+              <li>Лаунчер проверяет каждый блок и превращает список в команды <code>/fill</code> и <code>/setblock</code>
+                с точными координатами.</li>
+              <li>Вы по очереди вставляете команды в чат игры. В мир лаунчер ничего не пишет.</li>
             </ol>
             <p class="muted small">1 блок = 1 метр. Очень высокие здания уменьшаются, чтобы поместиться в выбранный размер.
               Получается узнаваемая копия, а не точный чертёж.</p>
@@ -187,11 +191,11 @@
             <header class="panel-head"><h2 id="done-title"></h2></header>
             <p id="done-summary"></p>
             <p class="muted small" id="done-stats"></p>
-            <p class="done-label">Зайдите в мир и введите по очереди:</p>
-            <div class="cmd"><code>/reload</code><button type="button" class="ghost copy">Копировать</button></div>
-            <div class="cmd"><code id="done-function"></code><button type="button" class="ghost copy">Копировать</button></div>
-            <p class="muted small">Постройка появится к югу от вас. Нужны читы (при создании мира или «Открыть для сети → Читы»)
-              или права оператора на сервере. Если мир был открыт, сначала выйдите из него в меню.</p>
+            <button type="button" class="primary" id="copy-next">Копировать команду 1</button>
+            <p class="muted small copy-hint">Нажмите кнопку, в игре откройте чат (T), вставьте (Ctrl+V) и нажмите Enter. Потом следующую.</p>
+            <ol class="cmd-list" id="cmd-list"></ol>
+            <p class="muted small">Нужны читы (при создании мира или «Открыть для сети → Разрешить читы»)
+              или права оператора на сервере. Стойте рядом с постройкой, чтобы место было загружено.</p>
           </div>
         </section>
       </div>

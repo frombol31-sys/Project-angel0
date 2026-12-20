@@ -354,13 +354,12 @@ for (const tab of document.querySelectorAll('.tab[data-view]')) {
 }
 
 // ---------- Ангел-строитель ----------
-// Claude присылает только список блоков. Команды из него собирает и проверяет сам лаунчер,
-// поэтому в игру не попадает ничего, кроме fill и setblock.
+// ИИ присылает только список блоков. Команды из него собирает и проверяет сам лаунчер,
+// поэтому в игру не попадает ничего, кроме /fill и /setblock. В мир лаунчер ничего не пишет.
 const keyPanel = document.getElementById('key-panel');
 const buildMain = document.getElementById('build-main');
 const keyInput = document.getElementById('key-input');
 const keyError = document.getElementById('key-error');
-const worldSelect = document.getElementById('build-world');
 const buildError = document.getElementById('build-error');
 const buildGo = document.getElementById('build-go');
 const buildBoxes = {
@@ -402,24 +401,18 @@ async function openBuilder() {
   const hasKey = Boolean(keys[ai]);
   keyPanel.hidden = hasKey;
   buildMain.hidden = !hasKey;
-  if (hasKey && !worldSelect.options.length) loadWorlds();
 }
 
-async function loadWorlds() {
-  worldSelect.replaceChildren();
-  let list = { worlds: [] };
-  try {
-    if (invoke) list = await invoke('builder_worlds');
-  } catch (err) {
-    console.warn('builder_worlds:', err);
-  }
-  for (const w of list.worlds) worldSelect.add(new Option(w.name, w.path));
-  if (!list.worlds.length) {
-    const opt = new Option('Миров нет: создайте мир в игре', '');
-    opt.disabled = true;
-    worldSelect.add(opt);
-  }
-  buildGo.disabled = building || !list.worlds.length;
+// Координаты места постройки запоминаются между запусками.
+const posInputs = ['x', 'y', 'z'].map((k) => document.getElementById(`pos-${k}`));
+const savedPos = JSON.parse(localStorage.getItem('buildPos') || 'null');
+if (savedPos) posInputs.forEach((el, i) => { el.value = savedPos[i]; });
+
+function readPos() {
+  const nums = posInputs.map((el) => el.value.trim().replace(',', '.'));
+  if (nums.some((n) => !/^-?\d+(\.\d+)?$/.test(n))) return null;
+  // В F3 бывают дробные координаты (строка XYZ): округляем вниз, как блок под ногами.
+  return nums.map((n) => Math.floor(Number(n)));
 }
 
 document.getElementById('key-form').addEventListener('submit', async (e) => {
@@ -440,7 +433,6 @@ document.getElementById('key-change').addEventListener('click', async () => {
   openBuilder();
 });
 
-document.getElementById('build-refresh').addEventListener('click', loadWorlds);
 
 tauri?.event?.listen('builder-progress', (e) => {
   document.getElementById('build-progress').textContent = `Пишет план: ${e.payload.toLocaleString('ru-RU')} символов`;
@@ -454,6 +446,16 @@ document.getElementById('build-form').addEventListener('submit', async (e) => {
     buildError.textContent = 'Опишите, что построить.';
     return;
   }
+  const pos = readPos();
+  if (!pos) {
+    buildError.textContent = 'Впишите координаты X, Y и Z из F3: три числа.';
+    return;
+  }
+  if (pos[1] < -64 || pos[1] > 319) {
+    buildError.textContent = 'Y должен быть от -64 до 319.';
+    return;
+  }
+  localStorage.setItem('buildPos', JSON.stringify(pos));
   building = true;
   buildGo.disabled = true;
   buildGo.textContent = 'Строим…';
@@ -461,13 +463,13 @@ document.getElementById('build-form').addEventListener('submit', async (e) => {
   showBox('wait');
   try {
     const size = document.querySelector('#build-size input:checked').value;
-    const res = await invoke('builder_generate', { provider: ai, request, size, world: worldSelect.value });
+    const res = await invoke('builder_generate', { provider: ai, request, size, x: pos[0], y: pos[1], z: pos[2] });
     document.getElementById('done-title').textContent = res.title;
     document.getElementById('done-summary').textContent = res.summary;
     const fmt = (n) => n.toLocaleString('ru-RU');
     document.getElementById('done-stats').textContent =
-      `${fmt(res.blocks)} блоков, ${fmt(res.commands)} команд` + (res.skipped ? `, пропущено частей: ${res.skipped}` : '');
-    document.getElementById('done-function').textContent = `/function ${res.function}`;
+      `${fmt(res.blocks)} блоков, ${fmt(res.commands.length)} команд` + (res.skipped ? `, пропущено частей: ${res.skipped}` : '');
+    showCommands(res.commands);
     showBox('done');
     setStatus(`Постройка «${res.title}» готова`);
   } catch (err) {
@@ -476,19 +478,55 @@ document.getElementById('build-form').addEventListener('submit', async (e) => {
   } finally {
     building = false;
     buildGo.textContent = 'Построить';
-    buildGo.disabled = !worldSelect.value;
+    buildGo.disabled = false;
   }
 });
 
-for (const btn of document.querySelectorAll('.cmd .copy')) {
-  btn.addEventListener('click', async () => {
-    const text = btn.previousElementSibling.textContent;
-    try {
-      await navigator.clipboard.writeText(text);
-      btn.textContent = 'Скопировано';
-      setTimeout(() => { btn.textContent = 'Копировать'; }, 1500);
-    } catch {
-      setStatus(text);
-    }
-  });
+// Список команд: кнопка копирует их по одной, по порядку.
+// Порядок важен: сначала большие объёмы, потом проёмы и детали.
+const cmdList = document.getElementById('cmd-list');
+const copyNext = document.getElementById('copy-next');
+let commands = [];
+let nextCmd = 0;
+
+function showCommands(list) {
+  commands = list;
+  nextCmd = 0;
+  cmdList.replaceChildren(...list.map((text, i) => {
+    const li = document.createElement('li');
+    li.textContent = text;
+    li.title = 'Нажмите, чтобы скопировать';
+    li.addEventListener('click', () => copyCommand(i));
+    return li;
+  }));
+  renderNext();
 }
+
+function renderNext() {
+  [...cmdList.children].forEach((li, i) => {
+    li.classList.toggle('done', i < nextCmd);
+    li.classList.toggle('current', i === nextCmd);
+  });
+  if (nextCmd >= commands.length) {
+    copyNext.textContent = 'Все команды скопированы';
+    copyNext.disabled = true;
+  } else {
+    copyNext.textContent = `Копировать команду ${nextCmd + 1} из ${commands.length}`;
+    copyNext.disabled = false;
+    cmdList.children[nextCmd].scrollIntoView({ block: 'nearest' });
+  }
+}
+
+async function copyCommand(i) {
+  try {
+    await navigator.clipboard.writeText(commands[i]);
+  } catch {
+    setStatus('Не удалось скопировать, выделите команду вручную');
+    return;
+  }
+  nextCmd = i + 1;
+  setStatus(`Скопирована команда ${i + 1}`);
+  renderNext();
+}
+
+copyNext.addEventListener('click', () => copyCommand(nextCmd));

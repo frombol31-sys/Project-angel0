@@ -315,27 +315,10 @@ fn builder_clear_key(app: AppHandle, provider: Provider) {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct WorldList {
-    saves_dir: Option<String>,
-    worlds: Vec<builder::World>,
-}
-
-#[tauri::command]
-fn builder_worlds() -> WorldList {
-    let saves = builder::minecraft_dir().map(|d| d.join("saves"));
-    WorldList {
-        worlds: saves.as_deref().map(builder::list_worlds).unwrap_or_default(),
-        saves_dir: saves.map(|p| p.display().to_string()),
-    }
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
 struct BuildResult {
     title: String,
     summary: String,
-    function: String,
-    commands: usize,
+    commands: Vec<String>,
     blocks: i64,
     skipped: usize,
 }
@@ -346,7 +329,9 @@ async fn builder_generate(
     provider: Provider,
     request: String,
     size: builder::Size,
-    world: String,
+    x: i32,
+    y: i32,
+    z: i32,
 ) -> Result<BuildResult, String> {
     let request = request.trim();
     if request.is_empty() {
@@ -357,12 +342,8 @@ async fn builder_generate(
     }
     let key = load_key(&app, provider).ok_or_else(|| format!("Сначала добавьте ключ {} API.", provider.name()))?;
 
-    // Мир можно выбрать только из папки saves: так лаунчер не пишет никуда ещё.
-    let saves = builder::minecraft_dir().ok_or("Не найдена папка Minecraft")?.join("saves");
-    let world_path = PathBuf::from(&world);
-    let ok = world_path.parent() == Some(saves.as_path()) && world_path.join("level.dat").exists();
-    if !ok {
-        return Err("Мир не найден. Обновите список миров.".into());
+    if x.abs() > 29_999_000 || z.abs() > 29_999_000 || !(-64..=319).contains(&y) {
+        return Err("Координаты вне мира. Посмотрите их в игре на экране F3.".into());
     }
 
     let progress_app = app.clone();
@@ -381,19 +362,21 @@ async fn builder_generate(
         }
     };
 
-    let (commands, stats) = builder::to_commands(&plan, size);
+    let (commands, stats) = builder::to_commands(&plan, size, builder::Pos { x, y, z });
     if stats.commands == 0 {
         return Err(format!("{} не прислал ни одного подходящего блока. Попробуйте описать иначе.", provider.name()));
     }
-    let id = builder::clean_id(&plan.id);
-    let function = builder::write_datapack(&world_path, &id, &plan.title, &commands, size)
-        .map_err(|e| format!("Не удалось записать датапак в мир: {e}"))?;
+    if stats.commands > builder::MAX_COMMANDS {
+        return Err(format!(
+            "Получилось больше {} команд, вручную их не вставить. Выберите размер поменьше или упростите описание.",
+            builder::MAX_COMMANDS
+        ));
+    }
 
     Ok(BuildResult {
         title: plan.title,
         summary: plan.summary,
-        function,
-        commands: stats.commands,
+        commands,
         blocks: stats.blocks,
         skipped: stats.skipped,
     })
@@ -439,7 +422,6 @@ pub fn run() {
             builder_keys,
             builder_set_key,
             builder_clear_key,
-            builder_worlds,
             builder_generate
         ])
         .run(tauri::generate_context!())

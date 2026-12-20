@@ -1,7 +1,7 @@
 //! Ангел-строитель через Gemini API (Google AI Studio).
 //!
 //! Gemini получает те же правила и ту же схему ответа, что и Claude, и тоже
-//! присылает только список операций. Проверка блоков и сборка датапака общие (builder.rs).
+//! присылает только список операций. Проверка блоков и сборка команд общие (builder.rs).
 
 use crate::builder::{system_prompt, BuildPlan, Size};
 use serde_json::{json, Map, Value};
@@ -286,7 +286,7 @@ mod tests {
         let http = reqwest::Client::new();
         let progress = std::cell::Cell::new(0);
         let got = generate(&http, &server.url(), "AIzaTEST", "башня", Size::Small, |n| progress.set(n)).await.unwrap();
-        assert_eq!(got.id, "tower");
+        assert_eq!(got.title, "Башня");
         assert_eq!(got.operations.len(), 1);
         assert_eq!(progress.get(), plan.len());
         models.assert_async().await;

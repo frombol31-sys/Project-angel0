@@ -1,22 +1,20 @@
-//! Ангел-строитель: Claude придумывает постройку, лаунчер превращает её
-//! в датапак с командами `fill` и `setblock`.
+//! Ангел-строитель: ИИ придумывает постройку, лаунчер превращает её
+//! в команды `/fill` и `/setblock`, которые игрок вставляет в чат.
 //!
-//! Claude выдаёт не команды, а список операций (прямоугольник или один блок).
+//! ИИ выдаёт не команды, а список операций (прямоугольник или один блок).
 //! Лаунчер проверяет каждую: координаты в пределах размера, ID блока без лишних
-//! символов. Поэтому в мир попадает только размещение блоков и никаких других команд.
+//! символов. Поэтому в командах только размещение блоков и ничего другого.
+//! Координаты в командах точные (от места, которое указал игрок), чтобы постройка
+//! не съехала, если игрок отойдёт между командами.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
 
 // ---------- Что возвращает Claude ----------
 
 /// Постройка целиком.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct BuildPlan {
-    /// Short lowercase Latin identifier for the in-game command, letters, digits and _ only, e.g. eiffel_tower
-    pub id: String,
     /// Name of the build in Russian, e.g. Эйфелева башня
     pub title: String,
     /// One or two sentences in Russian: what was built, its real-world size and what was simplified
@@ -94,21 +92,13 @@ impl Size {
 const DEPTH: i32 = 8;
 /// Ограничение игры на одну команду `fill`.
 const FILL_LIMIT: i64 = 32_768;
-/// Игра выполняет за раз не больше 65 536 команд; оставляем запас.
-const MAX_COMMANDS: usize = 60_000;
+/// Больше команд вручную в чат никто не вставит.
+pub const MAX_COMMANDS: usize = 1000;
+/// Высота мира в Java Edition 1.18+.
+const WORLD_MIN_Y: i32 = -64;
+const WORLD_MAX_Y: i32 = 319;
 
 // ---------- Проверка и перевод в команды ----------
-
-/// Безопасное имя функции: латиница, цифры и `_`.
-pub fn clean_id(id: &str) -> String {
-    let s: String = id
-        .to_ascii_lowercase()
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' })
-        .collect();
-    let s = s.trim_matches('_').chars().take(40).collect::<String>();
-    if s.is_empty() { "build".into() } else { s }
-}
 
 /// ID блока: `minecraft:name` и, по желанию, состояния `[key=value,...]`.
 /// Всё остальное (пробелы, кавычки, фигурные скобки с NBT) отклоняется,
@@ -188,33 +178,37 @@ fn faces(lo: Pos, hi: Pos) -> Vec<(Pos, Pos)> {
     ]
 }
 
-fn fill_line(out: &mut String, lo: Pos, hi: Pos, block: &str, mode: &str) {
-    let _ = writeln!(
-        out,
-        "fill ~{} ~{} ~{} ~{} ~{} ~{} {}{}",
-        lo.x, lo.y, lo.z, hi.x, hi.y, hi.z, block, mode
-    );
+fn fill_line(out: &mut Vec<String>, o: Pos, lo: Pos, hi: Pos, block: &str, mode: &str) {
+    out.push(format!(
+        "/fill {} {} {} {} {} {} {}{}",
+        o.x + lo.x, o.y + lo.y, o.z + lo.z, o.x + hi.x, o.y + hi.y, o.z + hi.z, block, mode
+    ));
 }
 
-/// Переводит план в строки `.mcfunction`. Операции вне размера или с плохим
+fn in_world(o: Pos, p: Pos) -> bool {
+    (WORLD_MIN_Y..=WORLD_MAX_Y).contains(&(o.y + p.y))
+}
+
+/// Переводит план в команды для чата с точными координатами от `origin`. Операции вне размера или с плохим
 /// блоком пропускаются и считаются в `skipped`.
-pub fn to_commands(plan: &BuildPlan, size: Size) -> (String, Stats) {
-    let mut out = String::new();
+pub fn to_commands(plan: &BuildPlan, size: Size, origin: Pos) -> (Vec<String>, Stats) {
+    let o = origin;
+    let mut out = Vec::new();
     let mut st = Stats::default();
 
     for op in &plan.operations {
-        if !valid_block(&op.block) || !in_bounds(op.from, size) {
+        if !valid_block(&op.block) || !in_bounds(op.from, size) || !in_world(o, op.from) {
             st.skipped += 1;
             continue;
         }
         if op.kind == OpKind::Setblock {
             let p = op.from;
-            let _ = writeln!(out, "setblock ~{} ~{} ~{} {}", p.x, p.y, p.z, op.block);
+            out.push(format!("/setblock {} {} {} {}", o.x + p.x, o.y + p.y, o.z + p.z, op.block));
             st.commands += 1;
             st.blocks += 1;
             continue;
         }
-        if !in_bounds(op.to, size) {
+        if !in_bounds(op.to, size) || !in_world(o, op.to) {
             st.skipped += 1;
             continue;
         }
@@ -233,7 +227,7 @@ pub fn to_commands(plan: &BuildPlan, size: Size) -> (String, Stats) {
                     let mut inner = Vec::new();
                     split(ilo, ihi, &mut inner);
                     for (a, b) in inner {
-                        fill_line(&mut out, a, b, "minecraft:air", "");
+                        fill_line(&mut out, o, a, b, "minecraft:air", "");
                         st.commands += 1;
                     }
                 }
@@ -241,7 +235,7 @@ pub fn to_commands(plan: &BuildPlan, size: Size) -> (String, Stats) {
                     split(a, b, &mut parts);
                 }
                 for (a, b) in parts {
-                    fill_line(&mut out, a, b, &op.block, "");
+                    fill_line(&mut out, o, a, b, &op.block, "");
                     st.commands += 1;
                 }
             }
@@ -253,7 +247,7 @@ pub fn to_commands(plan: &BuildPlan, size: Size) -> (String, Stats) {
                     FillMode::Outline => " outline",
                 };
                 for (a, b) in parts {
-                    fill_line(&mut out, a, b, &op.block, suffix);
+                    fill_line(&mut out, o, a, b, &op.block, suffix);
                     st.commands += 1;
                 }
             }
@@ -263,103 +257,6 @@ pub fn to_commands(plan: &BuildPlan, size: Size) -> (String, Stats) {
         }
     }
     (out, st)
-}
-
-// ---------- Датапак ----------
-
-const PACK_DIR: &str = "angel_builds";
-
-/// Пишет датапак в мир. Возвращает имя функции для команды `/function`.
-///
-/// Как работает в игре: `/function angel:build/<id>` ставит невидимый маркер
-/// на место игрока и подгружает чанки вокруг; через 2 секунды постройка
-/// ставится от маркера, затем маркер и подгрузка убираются.
-pub fn write_datapack(world: &Path, id: &str, title: &str, commands: &str, size: Size) -> std::io::Result<String> {
-    let pack = world.join("datapacks").join(PACK_DIR);
-    std::fs::create_dir_all(&pack)?;
-    let mcmeta = serde_json::json!({
-        "pack": {
-            "description": "Постройки Angel Launcher",
-            "pack_format": 48,
-            "supported_formats": { "min_inclusive": 15, "max_inclusive": 999 },
-            "min_format": 15,
-            "max_format": 999
-        }
-    });
-    std::fs::write(pack.join("pack.mcmeta"), serde_json::to_string_pretty(&mcmeta).unwrap())?;
-
-    let r = size.radius();
-    let tag = format!("angel_{id}");
-    let title_json = serde_json::to_string(&format!("Ангел: «{title}» построено")).unwrap();
-    let start = format!(
-        "# {title} — Angel Launcher\n\
-         summon minecraft:marker ~ ~ ~ {{Tags:[\"{tag}\"]}}\n\
-         forceload add ~-{r} ~-{r} ~{r} ~{r}\n\
-         tellraw @s {{\"text\":\"Ангел: строю, подождите пару секунд…\",\"color\":\"gold\"}}\n\
-         schedule function angel:build/{id}_run 2s\n"
-    );
-    let run = format!(
-        "execute as @e[type=minecraft:marker,tag={tag},limit=1] at @s run function angel:build/{id}_blocks\n\
-         execute as @e[type=minecraft:marker,tag={tag},limit=1] at @s run forceload remove ~-{r} ~-{r} ~{r} ~{r}\n\
-         kill @e[type=minecraft:marker,tag={tag}]\n\
-         tellraw @a {{\"text\":{title_json},\"color\":\"gold\"}}\n"
-    );
-
-    // До 1.21 папка называлась functions, с 1.21 — function. Пишем в обе.
-    for folder in ["function", "functions"] {
-        let dir = pack.join("data").join("angel").join(folder).join("build");
-        std::fs::create_dir_all(&dir)?;
-        std::fs::write(dir.join(format!("{id}.mcfunction")), &start)?;
-        std::fs::write(dir.join(format!("{id}_run.mcfunction")), &run)?;
-        std::fs::write(dir.join(format!("{id}_blocks.mcfunction")), commands)?;
-    }
-    Ok(format!("angel:build/{id}"))
-}
-
-// ---------- Миры ----------
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct World {
-    pub name: String,
-    pub path: String,
-    pub last_played: u64,
-}
-
-/// Папка игры официального лаунчера (её же используют многие другие).
-pub fn minecraft_dir() -> Option<PathBuf> {
-    #[cfg(target_os = "windows")]
-    {
-        std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join(".minecraft"))
-    }
-    #[cfg(target_os = "macos")]
-    {
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support/minecraft"))
-    }
-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-    {
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".minecraft"))
-    }
-}
-
-pub fn list_worlds(saves: &Path) -> Vec<World> {
-    let mut worlds: Vec<World> = std::fs::read_dir(saves)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| e.path().join("level.dat").exists())
-        .map(|e| {
-            let last_played = std::fs::metadata(e.path().join("level.dat"))
-                .and_then(|m| m.modified())
-                .ok()
-                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                .map(|d| d.as_secs())
-                .unwrap_or(0);
-            World { name: e.file_name().to_string_lossy().into_owned(), path: e.path().display().to_string(), last_played }
-        })
-        .collect();
-    worlds.sort_by(|a, b| b.last_played.cmp(&a.last_played));
-    worlds
 }
 
 // ---------- Запрос к Claude ----------
@@ -381,7 +278,10 @@ pub fn system_prompt(size: Size) -> String {
          Work like a builder: foundation and main volumes as large fill boxes, then walls (hollow), openings with\n\
          minecraft:air, then roofs, windows, stairs and details. Use real block IDs from the current Java Edition and\n\
          block states where they matter (stairs facing, slabs type, logs axis). Prefer fill over many setblocks.\n\
-         Recognisable silhouette and correct proportions matter most. Stay under about 3000 operations.\n\
+         Recognisable silhouette and correct proportions matter most.\n\
+         Every operation becomes a chat command the player pastes by hand, so use as few operations as possible:\n\
+         big fill boxes, hollow walls, and only the details that make the build recognisable.\n\
+         Stay under 150 operations.\n\
          \n\
          The user writes in Russian. Answer with the build plan only."
     )
@@ -466,6 +366,9 @@ fn api_error(e: anthropic::CallError) -> String {
 mod tests {
     use super::*;
 
+    /// Место постройки, как его ввёл игрок.
+    const O: Pos = Pos { x: 100, y: 64, z: -200 };
+
     fn p(x: i32, y: i32, z: i32) -> Pos {
         Pos { x, y, z }
     }
@@ -473,7 +376,7 @@ mod tests {
         Operation { kind: OpKind::Fill, from: a, to: b, block: block.into(), mode }
     }
     fn plan(ops: Vec<Operation>) -> BuildPlan {
-        BuildPlan { id: "test".into(), title: "Тест".into(), summary: String::new(), operations: ops }
+        BuildPlan { title: "Тест".into(), summary: String::new(), operations: ops }
     }
 
     #[test]
@@ -489,21 +392,14 @@ mod tests {
     }
 
     #[test]
-    fn ids_are_safe_for_file_names() {
-        assert_eq!(clean_id("Eiffel Tower!"), "eiffel_tower");
-        assert_eq!(clean_id("../../evil"), "evil");
-        assert_eq!(clean_id("!!!"), "build");
-    }
-
-    #[test]
     fn big_fill_is_split_under_game_limit() {
-        let (cmds, st) = to_commands(&plan(vec![fill(p(-40, 0, -40), p(40, 40, 40), "minecraft:stone", FillMode::Replace)]), Size::Medium);
+        let (cmds, st) = to_commands(&plan(vec![fill(p(-40, 0, -40), p(40, 40, 40), "minecraft:stone", FillMode::Replace)]), Size::Medium, O);
         assert_eq!(st.blocks, 81 * 41 * 81);
         assert!(st.commands > 1);
         // Каждая команда не больше 32768 блоков, и вместе они покрывают весь объём.
         let mut total = 0i64;
-        for line in cmds.lines() {
-            let n: Vec<i64> = line.split_whitespace().skip(1).take(6).map(|t| t.trim_start_matches('~').parse().unwrap()).collect();
+        for line in &cmds {
+            let n: Vec<i64> = line.split_whitespace().skip(1).take(6).map(|t| t.parse().unwrap()).collect();
             let v = (n[3] - n[0] + 1) * (n[4] - n[1] + 1) * (n[5] - n[2] + 1);
             assert!(v <= FILL_LIMIT, "{line}");
             total += v;
@@ -513,12 +409,12 @@ mod tests {
 
     #[test]
     fn small_hollow_keeps_mode_big_hollow_becomes_walls() {
-        let (c, _) = to_commands(&plan(vec![fill(p(0, 0, 3), p(5, 5, 8), "minecraft:bricks", FillMode::Hollow)]), Size::Small);
-        assert_eq!(c.trim(), "fill ~0 ~0 ~3 ~5 ~5 ~8 minecraft:bricks hollow");
+        let (c, _) = to_commands(&plan(vec![fill(p(0, 0, 3), p(5, 5, 8), "minecraft:bricks", FillMode::Hollow)]), Size::Small, O);
+        assert_eq!(c, ["/fill 100 64 -197 105 69 -192 minecraft:bricks hollow"]);
 
-        let (c, st) = to_commands(&plan(vec![fill(p(-40, 0, -40), p(40, 40, 40), "minecraft:bricks", FillMode::Hollow)]), Size::Medium);
-        assert!(c.contains("minecraft:air"), "внутренность выдувается воздухом");
-        assert!(!c.contains("hollow"));
+        let (c, st) = to_commands(&plan(vec![fill(p(-40, 0, -40), p(40, 40, 40), "minecraft:bricks", FillMode::Hollow)]), Size::Medium, O);
+        assert!(c.iter().any(|l| l.contains("minecraft:air")), "внутренность выдувается воздухом");
+        assert!(!c.iter().any(|l| l.contains("hollow")));
         assert!(st.commands > 6);
     }
 
@@ -532,10 +428,11 @@ mod tests {
                 Operation { kind: OpKind::Setblock, from: p(0, 40, 0), to: p(0, 0, 0), block: "minecraft:glowstone".into(), mode: FillMode::Replace },
             ]),
             Size::Small,
+            O,
         );
         assert_eq!(st.commands, 1);
         assert_eq!(st.skipped, 3);
-        assert_eq!(c.lines().count(), 1);
+        assert_eq!(c.len(), 1);
     }
 
     #[test]
@@ -545,30 +442,22 @@ mod tests {
             fill(p(-5, 1, 3), p(5, 8, 13), "minecraft:oak_planks", FillMode::Hollow),
             Operation { kind: OpKind::Setblock, from: p(0, 9, 8), to: p(0, 9, 8), block: "minecraft:lantern[hanging=false]".into(), mode: FillMode::Replace },
         ];
-        let (c, _) = to_commands(&plan(ops), Size::Small);
-        assert!(c.lines().all(|l| l.starts_with("fill ~") || l.starts_with("setblock ~")));
+        let (c, _) = to_commands(&plan(ops), Size::Small, O);
+        assert!(c.iter().all(|l| l.starts_with("/fill ") || l.starts_with("/setblock ")));
+        assert!(c.iter().all(|l| !l.contains('~')), "только точные координаты");
+        assert!(c.contains(&"/setblock 100 73 -192 minecraft:lantern[hanging=false]".to_string()));
     }
 
     #[test]
-    fn datapack_layout() {
-        let dir = tempfile::tempdir().unwrap();
-        let f = write_datapack(dir.path(), "tower", "Башня \"с кавычками\"", "setblock ~0 ~0 ~3 minecraft:stone\n", Size::Small).unwrap();
-        assert_eq!(f, "angel:build/tower");
-        let pack = dir.path().join("datapacks/angel_builds");
-        let meta: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(pack.join("pack.mcmeta")).unwrap()).unwrap();
-        assert_eq!(meta["pack"]["pack_format"], 48);
-        for folder in ["function", "functions"] {
-            let d = pack.join("data/angel").join(folder).join("build");
-            let start = std::fs::read_to_string(d.join("tower.mcfunction")).unwrap();
-            assert!(start.contains("summon minecraft:marker ~ ~ ~ {Tags:[\"angel_tower\"]}"));
-            assert!(start.contains("forceload add ~-16 ~-16 ~16 ~16"));
-            assert!(start.contains("schedule function angel:build/tower_run 2s"));
-            let run = std::fs::read_to_string(d.join("tower_run.mcfunction")).unwrap();
-            assert!(run.contains("at @s run function angel:build/tower_blocks"));
-            // Кавычки в названии экранированы, JSON в tellraw не ломается.
-            assert!(run.contains(r#"Башня \"с кавычками\""#));
-            assert!(d.join("tower_blocks.mcfunction").exists());
-        }
+    fn parts_above_world_height_are_skipped() {
+        let high = Pos { x: 0, y: 310, z: 0 };
+        let ops = vec![
+            fill(p(0, 0, 3), p(2, 5, 5), "minecraft:stone", FillMode::Replace),
+            fill(p(0, 0, 3), p(2, 12, 5), "minecraft:stone", FillMode::Replace),
+        ];
+        let (c, st) = to_commands(&plan(ops), Size::Small, high);
+        assert_eq!(c, ["/fill 0 310 3 2 315 5 minecraft:stone"]);
+        assert_eq!(st.skipped, 1);
     }
 
     #[test]
@@ -604,7 +493,7 @@ mod tests {
         ]);
         let progress = std::cell::Cell::new(0usize);
         let plan = generate_with(&api.client(), "маленький домик", Size::Small, |n| progress.set(n)).await.unwrap();
-        assert_eq!(plan.id, "small_house");
+        assert_eq!(plan.title, "Домик");
         assert_eq!(plan.operations.len(), 2);
         assert_eq!(plan.operations[0].mode, FillMode::Hollow);
         assert_eq!(progress.get(), plan_json.len());

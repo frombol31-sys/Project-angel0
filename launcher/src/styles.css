@@ -484,3 +484,23 @@ button { cursor: pointer; }
 .ai-seg span { padding: 6px 14px; }
 [data-ai][hidden] { display: none; }
 .key-panel .small + .small { margin-top: 6px; }
+.coords { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.coords label { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; color: var(--ink-2); }
+.coords .text-input { min-width: 0; height: 36px; }
+.coords-hint { margin-top: 6px; }
+.copy-hint { margin: 6px 0 8px; }
+.cmd-list {
+  max-height: 150px;
+  overflow: auto;
+  margin-bottom: 8px;
+  padding: 4px 4px 4px 34px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid rgba(44, 40, 56, 0.1);
+  font: 600 11.5px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  color: var(--ink-2);
+}
+.cmd-list li { padding: 1px 4px; border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; }
+.cmd-list li:hover { background: rgba(44, 40, 56, 0.05); }
+.cmd-list li.done { color: var(--ink-3); text-decoration: line-through; text-decoration-color: rgba(44, 40, 56, 0.25); }
+.cmd-list li.current { background: rgba(210, 162, 49, 0.16); color: var(--ink); }
