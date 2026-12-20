@@ -1,3 +1,4 @@
+import { TR } from '../../shared/i18n.js';
 import * as THREE from 'three';
 import { decorateStation } from './life.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -527,7 +528,7 @@ export class World {
     const body = new THREE.Mesh(own(new THREE.BoxGeometry(5, 2.7, 2.1)), own(new THREE.MeshStandardMaterial({ color: 0x2b3a2f, roughness: 0.5, metalness: 0.4 })));
     body.position.y = 1.35; body.castShadow = true; body.receiveShadow = true;
     kiosk.add(body);
-    const kTex = own(signTexture('СНАРЯГА', { w: 512, h: 128, bg: '#111', fg: '#ffcc00', font: '900 82px Oswald, Impact, Arial', border: '#ffcc00' }));
+    const kTex = own(signTexture(TR('СНАРЯГА'), { w: 512, h: 128, bg: '#111', fg: '#ffcc00', font: '900 82px Oswald, Impact, Arial', border: '#ffcc00' }));
     const kMat = own(new THREE.MeshStandardMaterial({ map: kTex, emissive: 0xffffff, emissiveMap: kTex, emissiveIntensity: 1.8 }));
     for (const sz of [-1, 1]) {
       const sg = new THREE.Mesh(own(new THREE.PlaneGeometry(4.2, 0.75)), kMat);
@@ -564,7 +565,7 @@ export class World {
       const w = new THREE.Mesh(own(new THREE.PlaneGeometry(1.6, 2)), this.mGlass);
       w.position.set(x, 2.8, 17.99); w.rotation.y = Math.PI; g.add(w);
     }
-    const ktTex = own(signTexture('КАССЫ', { w: 512, h: 128 }));
+    const ktTex = own(signTexture(TR('КАССЫ'), { w: 512, h: 128 }));
     const kt = new THREE.Mesh(own(new THREE.PlaneGeometry(4, 1)), own(new THREE.MeshStandardMaterial({ map: ktTex, emissive: 0xffffff, emissiveMap: ktTex, emissiveIntensity: 0.4 })));
     kt.position.set(10, 4.3, 17.98); kt.rotation.y = Math.PI; g.add(kt);
     boxes.push(box(X + 10, 0, 9, 5, 4, 22));
@@ -597,7 +598,7 @@ export class World {
     const clockM = own(new THREE.MeshStandardMaterial({ map: ct, emissive: 0xffffff, emissiveMap: ct, emissiveIntensity: 0.5, transparent: true }));
     const clk = new THREE.Mesh(own(new THREE.CircleGeometry(2.6, 32)), clockM);
     clk.position.set(5, 15, 22.47); clk.rotation.y = Math.PI; g.add(clk);
-    const tTex = own(signTexture('ВОКЗАЛ ' + name.toUpperCase(), { w: 1024, h: 128 }));
+    const tTex = own(signTexture(TR('ВОКЗАЛ ') + name.toUpperCase(), { w: 1024, h: 128 }));
     const tl = new THREE.Mesh(own(new THREE.PlaneGeometry(20, 2.5)), own(new THREE.MeshStandardMaterial({ map: tTex, emissive: 0xffffff, emissiveMap: tTex, emissiveIntensity: 0.6 })));
     tl.position.set(-14, 8, 19.97); tl.rotation.y = Math.PI; g.add(tl);
     boxes.push(box(X + 5, 0, 28, 9, 6, 26));

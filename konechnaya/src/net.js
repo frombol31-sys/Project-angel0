@@ -1,5 +1,6 @@
 // Мультиплеер: подключение к серверу комнат, другие игроки в мире, синхронизация поездов и чат.
 // Хост (первый в комнате) ведёт поезда, время и погоду; гости получают от него снимки.
+import { TR } from '../../shared/i18n.js';
 import * as THREE from 'three';
 import { PlayerModel } from './player.js';
 import { TrainManager } from './trains.js';
@@ -73,16 +74,16 @@ export class Net {
     this.leave();
     return new Promise((resolve, reject) => {
       let ws;
-      try { ws = new WebSocket(normalizeUrl(url)); } catch (e) { reject(new Error('Неверный адрес сервера')); return; }
+      try { ws = new WebSocket(normalizeUrl(url)); } catch (e) { reject(new Error(TR('Неверный адрес сервера'))); return; }
       this.ws = ws;
-      const fail = setTimeout(() => { ws.close(); reject(new Error('Сервер не отвечает')); }, 8000);
+      const fail = setTimeout(() => { ws.close(); reject(new Error(TR('Сервер не отвечает'))); }, 8000);
       ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name, create: !room, room }));
-      ws.onerror = () => { clearTimeout(fail); if (!this.id) reject(new Error('Не удалось подключиться к серверу')); };
+      ws.onerror = () => { clearTimeout(fail); if (!this.id) reject(new Error(TR('Не удалось подключиться к серверу'))); };
       ws.onclose = () => {
         clearTimeout(fail);
         if (this.ws !== ws) return;
         const was = this.id; this.cleanup();
-        if (was) { this.ui.toast('Связь с сервером потеряна', 'warn'); if (this.onDrop) this.onDrop(); }
+        if (was) { this.ui.toast(TR('Связь с сервером потеряна'), 'warn'); if (this.onDrop) this.onDrop(); }
       };
       ws.onmessage = (e) => {
         let m; try { m = JSON.parse(e.data); } catch (er) { return; }
@@ -101,7 +102,7 @@ export class Net {
     for (const p of m.players) if (p.id !== this.id) this.addRemote(p);
     if (!this.isHost) { this.trains.clearAll(); this.trains.remote = true; } // поезда пришлёт хост
     $('chatWrap').classList.remove('hidden');
-    this.sys(`Комната ${this.room}. ${this.isHost ? 'Ты хост: поезда и время идут у тебя.' : 'Поезда ведёт хост.'} Enter — чат.`);
+    this.sys(TR`Комната ${this.room}. ${this.isHost ? TR('Ты хост: поезда и время идут у тебя.') : TR('Поезда ведёт хост.')} Enter — чат.`);
     this.info();
   }
 
@@ -138,15 +139,15 @@ export class Net {
       }
     } else if (m.t === 'joined') {
       this.players.set(m.id, m); this.addRemote(m);
-      this.sys(`${m.name} зашёл в комнату`, m.color); this.audio.tone && this.audio.tone(880, 0.12, 0.05, 'sine'); this.info();
+      this.sys(TR`${m.name} зашёл в комнату`, m.color); this.audio.tone && this.audio.tone(880, 0.12, 0.05, 'sine'); this.info();
     } else if (m.t === 'left') {
       this.players.delete(m.id); const r = this.remotes.get(m.id); if (r) { r.dispose(); this.remotes.delete(m.id); }
-      this.sys(`${m.name} вышел`); this.info();
+      this.sys(TR`${m.name} вышел`); this.info();
     } else if (m.t === 'host') {
       this.hostId = m.id;
       for (const p of this.players.values()) p.host = p.id === m.id;
-      if (this.isHost) { this.trains.remote = false; this.sys('Хост вышел — теперь поезда ведёшь ты'); }
-      else this.sys(`Новый хост: ${(this.players.get(m.id) || {}).name || '?'}`);
+      if (this.isHost) { this.trains.remote = false; this.sys(TR('Хост вышел — теперь поезда ведёшь ты')); }
+      else this.sys(TR`Новый хост: ${(this.players.get(m.id) || {}).name || '?'}`);
       this.info();
     } else if (m.t === 'chat') {
       this.line(m.name, m.text, m.color);
@@ -213,7 +214,7 @@ export class Net {
     this.evT = performance.now();
     this.send({ t: 'ev', text: name });
   }
-  died() { if (this.active) this.send({ t: 'ev', text: 'сорвался 💀' }); }
+  died() { if (this.active) this.send({ t: 'ev', text: TR('сорвался 💀') }); }
 
   // --- чат ---
   openChat() {
@@ -250,6 +251,6 @@ export class Net {
   }
   info() {
     const ps = [...this.players.values()];
-    $('mpInfo').textContent = `Комната ${this.room} · ${ps.length}/4 · ${ps.map((p) => p.name + (p.host ? ' ★' : '')).join(', ')}`;
+    $('mpInfo').textContent = TR`Комната ${this.room} · ${ps.length}/4 · ${ps.map((p) => p.name + (p.host ? ' ★' : '')).join(', ')}`;
   }
 }

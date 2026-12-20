@@ -1,6 +1,7 @@
 // Интро в духе «загрузочных» роликов: заставка студии, титул, затем герои игры по одному —
 // в полном цвете на светлом обесцвеченном фоне нашего же мира, медленный наезд камеры, подпись имени.
 // Персонажи, лого и музыка — свои: собраны из моделей игры, мелодия написана здесь нотами.
+import { TR } from '../../shared/i18n.js';
 import * as THREE from 'three';
 import { makeCast } from './cast.js';
 import { STATION_SPACING, PLATFORM_H, stationIndexAt } from './config.js';
@@ -62,7 +63,7 @@ export class Intro {
     // составы у платформы дождутся конца интро — они в кадре
     for (const tr of this.trains.trains) if (tr.state === 'dwell' && Math.abs(tr.x - this.X) < 400) tr.dwell = Math.max(tr.dwell, INTRO_LEN + 8);
     this.tryMusic();
-    this.hint(this.audio.ctx && this.audio.ctx.state === 'running' ? 'Любая клавиша — пропустить' : 'Коснись — включить звук · ещё раз — пропустить');
+    this.hint(this.audio.ctx && this.audio.ctx.state === 'running' ? TR('Любая клавиша — пропустить') : TR('Коснись — включить звук · ещё раз — пропустить'));
   }
 
   hint(s) { $('inSkip').textContent = s; }
@@ -75,7 +76,7 @@ export class Intro {
       this.soundAsked = true;
       this.audio.init();
       setTimeout(() => this.tryMusic(), 60);
-      this.hint('Любая клавиша — пропустить');
+      this.hint(TR('Любая клавиша — пропустить'));
       return;
     }
     this.finish();

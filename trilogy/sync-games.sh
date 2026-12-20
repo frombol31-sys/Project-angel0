@@ -1,23 +1,25 @@
 #!/usr/bin/env bash
 # Copies the finished games into trilogy/ so the menu can launch them from the
 # same site (they share localStorage, which is how the menu knows what has been
-# completed). Зацепер and Gore Zone come from their branches, Конечная is built
-# from konechnaya/ on this branch. Every copy is made to work offline: Google
+# completed). Зацепер and Конечная are built from zaceper/ and konechnaya/ on
+# this branch (both with English, shared/i18n.js + shared/en.js); Gore Zone comes
+# from its branch. To take a newer Зацепер from its branch, copy its train-surfer/src
+# into zaceper/src and wrap new Russian strings in TR(...) (see shared/i18n.js). Every copy is made to work offline: Google
 # Fonts links point at trilogy/fonts, Gore Zone loads its local three.js.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-ZACEPER_BRANCH=claude/serene-mccarthy-krycc3
 GOREZONE_BRANCH=claude/mobile-goreboks-game-c3asxq
-git fetch origin "$ZACEPER_BRANCH" "$GOREZONE_BRANCH"
+git fetch origin "$GOREZONE_BRANCH"
 
 rm -rf trilogy/zaceper trilogy/gorezone trilogy/konechnaya
 mkdir -p trilogy/zaceper trilogy/gorezone trilogy/konechnaya
-git show "origin/$ZACEPER_BRANCH:train-surfer/dist/index.html" > trilogy/zaceper/index.html
 git archive "origin/$GOREZONE_BRANCH" game | tar -x -C trilogy/gorezone --strip-components=1
 rm -f trilogy/gorezone/README.md trilogy/gorezone/index2d.html
 
-(cd konechnaya && { [ -d node_modules ] || npm ci --silent; } && node build.mjs)
-cp konechnaya/dist/index.html trilogy/konechnaya/index.html
+for g in zaceper konechnaya; do
+  (cd $g && { [ -d node_modules ] || npm ci --silent; } && node build.mjs)
+  cp $g/dist/index.html trilogy/$g/index.html
+done
 
 # офлайн: шрифты из trilogy/fonts вместо Google Fonts, three.js без CDN
 for f in trilogy/zaceper/index.html trilogy/konechnaya/index.html; do
@@ -31,6 +33,6 @@ if grep -l 'fonts.googleapis\|cdnjs' trilogy/zaceper/index.html trilogy/konechna
   echo "В копиях остались ссылки в интернет" >&2; exit 1
 fi
 
-echo "Зацепер:  $(git log -1 --format='%h %s' "origin/$ZACEPER_BRANCH")"
+echo "Зацепер:  $(git log -1 --format='%h %s' -- zaceper)"
 echo "Конечная: $(git log -1 --format='%h %s' -- konechnaya)"
 echo "Gore Zone: $(git log -1 --format='%h %s' "origin/$GOREZONE_BRANCH")"

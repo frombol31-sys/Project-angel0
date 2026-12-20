@@ -1,3 +1,4 @@
+import { TR } from '../../shared/i18n.js';
 import { ITEMS, CATS } from './game.js';
 import { ICONS } from './icons.js';
 import { STATION_SPACING, TRACK_Z, stationIndexAt, stationName } from './config.js';
@@ -31,8 +32,8 @@ export class UI {
     $('btnCloseShop').onclick = () => this.emit('closeShop');
     $('btnReset').onclick = () => {
       const b = $('btnReset');
-      if (b.dataset.armed) { game.reset(); this.emit('reset'); this.toast('Прогресс сброшен'); delete b.dataset.armed; b.textContent = 'Сбросить прогресс'; }
-      else { b.dataset.armed = '1'; b.textContent = 'Точно сбросить? Нажми ещё раз'; }
+      if (b.dataset.armed) { game.reset(); this.emit('reset'); this.toast(TR('Прогресс сброшен')); delete b.dataset.armed; b.textContent = TR('Сбросить прогресс'); }
+      else { b.dataset.armed = '1'; b.textContent = TR('Точно сбросить? Нажми ещё раз'); }
     };
     this.shopCat = 'hands'; this.shopSel = null;
     $('shopTabs').addEventListener('click', (e) => {
@@ -81,18 +82,18 @@ export class UI {
   showDeath(c, lost) {
     const sp = c.speed ? Math.round(c.speed) : 0;
     const text = {
-      hit: `Сбит поездом${c.train ? ` «${c.train}»` : ''}${sp ? ` на ${sp} км/ч` : ''}`,
-      fall: `Сорвался и разбился на скорости ${sp} км/ч`,
-      platform: `Снесло о край платформы на ${sp} км/ч`,
-      shock: c.direct ? 'Коснулся контактного провода: 3000 вольт' : 'Пробило электрической дугой 3 кВ',
-      pantograph: 'Полез к токоприёмнику под напряжением',
-      cold: 'Замёрз насмерть. Зимой на станции без огня не выжить',
-      hunger: 'Ослаб от голода и холода',
-    }[c.cause] || 'Погиб';
+      hit: TR`Сбит поездом${c.train ? ` «${c.train}»` : ''}${sp ? TR` на ${sp} км/ч` : ''}`,
+      fall: TR`Сорвался и разбился на скорости ${sp} км/ч`,
+      platform: TR`Снесло о край платформы на ${sp} км/ч`,
+      shock: c.direct ? TR('Коснулся контактного провода: 3000 вольт') : TR('Пробило электрической дугой 3 кВ'),
+      pantograph: TR('Полез к токоприёмнику под напряжением'),
+      cold: TR('Замёрз насмерть. Зимой на станции без огня не выжить'),
+      hunger: TR('Ослаб от голода и холода'),
+    }[c.cause] || TR('Погиб');
     $('deathCause').textContent = text;
     const b = this.game.best || {};
-    $('deathStats').textContent = `Рекорд скорости: ${Math.round(b.speed || 0)} км/ч`;
-    $('deathLost').textContent = lost > 0 ? `Потеряно ${fmt(lost)} ₽ на лечение и штраф` : 'Денег на лечение не было';
+    $('deathStats').textContent = TR`Рекорд скорости: ${Math.round(b.speed || 0)} км/ч`;
+    $('deathLost').textContent = lost > 0 ? TR`Потеряно ${fmt(lost)} ₽ на лечение и штраф` : TR('Денег на лечение не было');
     this.emit('dead');
   }
 
@@ -118,18 +119,18 @@ export class UI {
     if (!list.some((i) => i.id === this.shopSel)) this.shopSel = (list.find((i) => !this.itemState(i).owned) || list[0]).id;
     $('shopList').innerHTML = list.map((it) => {
       const st = this.itemState(it);
-      const tag = st.owned ? '<span class="tag own">Куплено</span>' : st.locked ? '<span class="tag lock">Закрыто</span>' : st.cnt != null ? `<span class="tag cnt">×${st.cnt}</span>` : '';
+      const tag = st.owned ? TR('<span class="tag own">Куплено</span>') : st.locked ? TR('<span class="tag lock">Закрыто</span>') : st.cnt != null ? `<span class="tag cnt">×${st.cnt}</span>` : '';
       return `<button class="card ${it.id === this.shopSel ? 'sel' : ''} ${st.owned ? 'owned' : ''}" data-id="${it.id}">
         ${tag}${ICONS[it.icon] || ''}<span class="n">${it.name}</span><span class="f">${it.fx}</span>
         <span class="p ${st.owned || st.locked ? 'no' : ''}">${st.owned ? '—' : fmt(it.price) + ' ₽'}</span></button>`;
     }).join('');
     const it = ITEMS.find((i) => i.id === this.shopSel);
     const st = this.itemState(it);
-    const req = st.locked ? `<div class="req">Сначала нужно: ${ITEMS.find((i) => i.id === it.req).name}</div>` : '';
-    const btn = st.owned ? '<button disabled>Уже есть</button>'
-      : st.locked ? '<button disabled>Закрыто</button>'
-      : `<button data-buy="${it.id}" ${st.can ? '' : 'disabled'}>${st.can ? 'Купить' : 'Не хватает'}</button>`;
-    const after = !st.owned && !st.locked ? `<div class="after">${st.can ? `Останется ${fmt(g.money - it.price)} ₽` : `Ещё ${fmt(it.price - g.money)} ₽`}${st.cnt != null ? ` · в сумке ${st.cnt}` : ''}</div>` : '';
+    const req = st.locked ? TR`<div class="req">Сначала нужно: ${ITEMS.find((i) => i.id === it.req).name}</div>` : '';
+    const btn = st.owned ? TR('<button disabled>Уже есть</button>')
+      : st.locked ? TR('<button disabled>Закрыто</button>')
+      : `<button data-buy="${it.id}" ${st.can ? '' : 'disabled'}>${st.can ? TR('Купить') : TR('Не хватает')}</button>`;
+    const after = !st.owned && !st.locked ? `<div class="after">${st.can ? TR`Останется ${fmt(g.money - it.price)} ₽` : TR`Ещё ${fmt(it.price - g.money)} ₽`}${st.cnt != null ? TR` · в сумке ${st.cnt}` : ''}</div>` : '';
     $('shopDetail').innerHTML = `${ICONS[it.icon] || ''}
       <div class="cat">${CATS.find((c) => c.id === it.cat).name}</div>
       <h4>${it.name}</h4><span class="fx">${it.fx}</span><p>${it.desc}</p>${req}
@@ -139,7 +140,7 @@ export class UI {
   update(dt, s) {
     const g = this.game;
     $('money').textContent = fmt(g.money) + ' ₽';
-    $('rate').textContent = g.rate > 0 ? `+${g.rate.toFixed(1)} ₽/с` : '';
+    $('rate').textContent = g.rate > 0 ? TR`+${g.rate.toFixed(1)} ₽/с` : '';
     $('hpBar').style.width = Math.max(0, g.hp) + '%';
     $('gripBar').style.width = g.grip + '%';
     $('gripBar').classList.toggle('low', g.grip < 25);
@@ -148,14 +149,14 @@ export class UI {
       $('warmBar').style.width = sv.warmth + '%'; $('warmBar').classList.toggle('low', sv.warmth < 20);
       $('foodBar').style.width = sv.food + '%'; $('foodBar').classList.toggle('low', sv.food < 15);
     }
-    const bag = sv ? ` · Дрова ×${sv.wood} · Лом ×${sv.scrap}` : '';
-    $('inv').textContent = document.body.classList.contains('touch') ? `Чай ×${g.drinks} · Аптечка ×${g.medkits}${bag}` : `Чай ×${g.drinks} (Q) · Аптечка ×${g.medkits} (H)${bag}`;
+    const bag = sv ? TR` · Дрова ×${sv.wood} · Лом ×${sv.scrap}` : '';
+    $('inv').textContent = document.body.classList.contains('touch') ? TR`Чай ×${g.drinks} · Аптечка ×${g.medkits}${bag}` : TR`Чай ×${g.drinks} (Q) · Аптечка ×${g.medkits} (H)${bag}`;
     $('speed').textContent = Math.round(s.speedKmh);
-    $('trainInfo').textContent = s.trainLabel || 'Пешком';
+    $('trainInfo').textContent = s.trainLabel || TR('Пешком');
     $('weather').textContent = s.weather;
     $('station').textContent = s.station;
     const T = this.touch ??= document.body.classList.contains('touch');
-    const tr = (x) => !T || !x ? x : x.replace('Пробел', 'Прыжок').replace('F —', 'Наверх —').replace('(F)', '(Наверх)').replace('(C)', '(Присесть)').replace('Q —', 'Чай —');
+    const tr = (x) => !T || !x ? x : x.replace(TR('Пробел'), TR('Прыжок')).replace('F —', TR('Наверх —')).replace('(F)', TR('(Наверх)')).replace('(C)', TR('(Присесть)')).replace('Q —', TR('Чай —'));
     $('prompt').textContent = tr(g.prompt);
     $('prompt').classList.toggle('hidden', !g.prompt);
     const w = $('warning');
@@ -164,7 +165,7 @@ export class UI {
     const wire = $('wire');
     if (s.wireDist != null) {
       wire.classList.remove('hidden');
-      wire.textContent = `До провода ${s.wireDist.toFixed(2)} м`;
+      wire.textContent = TR`До провода ${s.wireDist.toFixed(2)} м`;
       wire.classList.toggle('danger', s.wireDanger);
     } else wire.classList.add('hidden');
 
@@ -174,7 +175,7 @@ export class UI {
     this.photoV = Math.max(0, (this.photoV || 0) - dt * 2.5);
     this.flashEl.style.opacity = Math.max(this.flashV, this.photoV);
     const cb = document.getElementById('combo');
-    cb.textContent = g.combo > 1 ? `Комбо ×${g.combo.toFixed(1)} · ${Math.ceil(g.comboT)} с` : '';
+    cb.textContent = g.combo > 1 ? TR`Комбо ×${g.combo.toFixed(1)} · ${Math.ceil(g.comboT)} с` : '';
     cb.classList.toggle('hidden', !(g.combo > 1));
     this.drawMap(s);
   }
@@ -211,7 +212,7 @@ export class UI {
     x.fillStyle = '#ffd400'; x.beginPath(); x.arc(W / 2, py, 4, 0, 7); x.fill();
     x.strokeStyle = '#000'; x.stroke();
     x.textAlign = 'left'; x.fillStyle = 'rgba(255,255,255,0.55)';
-    x.fillText('→ путь 1', 4, ty[0] - 6); x.fillText('← путь 2', 4, ty[1] - 6);
+    x.fillText(TR('→ путь 1'), 4, ty[0] - 6); x.fillText(TR('← путь 2'), 4, ty[1] - 6);
   }
 
   legend() {

@@ -35,6 +35,10 @@
   h1 { font-family: 'Russo One', sans-serif; font-weight: 400; font-size: clamp(22px, 3.2vw, 34px); letter-spacing: .08em; }
   .progress { font-size: 14px; letter-spacing: .14em; color: var(--dim); text-transform: uppercase; white-space: nowrap; }
   .progress b { color: var(--ink); font-weight: 500; }
+  .side-r { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .lang { display: flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .lang button { background: none; border: 0; color: var(--dim); font: 500 12px 'Oswald', sans-serif; letter-spacing: .16em; padding: 5px 10px; cursor: pointer; }
+  .lang button.on { background: var(--ink); color: var(--bg); }
 
   main {
     flex: 1; min-height: 0;
@@ -175,10 +179,10 @@
 <body>
 <header>
   <div>
-    <div class="brand"><b>AI PROTOCOL</b> · ТРИЛОГИЯ · <span class="de">DEFINITIVE EDITION</span></div>
-    <h1>ОДНА ЛИНИЯ. ТРИ ИСТОРИИ.</h1>
+    <div class="brand"><b>AI PROTOCOL</b> · <span id="brandT">ТРИЛОГИЯ</span> · <span class="de">DEFINITIVE EDITION</span></div>
+    <h1 id="tagline">ОДНА ЛИНИЯ. ТРИ ИСТОРИИ.</h1>
   </div>
-  <div class="progress">Пройдено <b id="count">0</b> из 3</div>
+  <div class="side-r"><div class="lang" id="lang"><button data-l="ru">RU</button><button data-l="en">EN</button></div><div class="progress" id="progress"></div></div>
 </header>
 
 <main id="games"></main>
@@ -190,6 +194,33 @@
 <script>
 // Progress lives in each game's own localStorage keys. The games are served
 // from this same site, so the menu reads exactly what the games save.
+// Язык общий для трилогии: trilogy.lang ('ru' | 'en'). Gore Zone хранит свой в gz_settings.lang.
+const LANG = (() => {
+  try { const v = localStorage.getItem('trilogy.lang'); if (v === 'ru' || v === 'en') return v; } catch (e) {}
+  return /^(ru|uk|be|kk)/i.test(navigator.language || 'ru') ? 'ru' : 'en';
+})();
+const EN = {
+  'ОДНА ЛИНИЯ. ТРИ ИСТОРИИ.': 'ONE LINE. THREE STORIES.',
+  'ТРИЛОГИЯ': 'TRILOGY',
+  'Пройдено <b>{0}</b> из 3': 'Completed <b>{0}</b> of 3',
+  'ЧАСТЬ I': 'PART I', 'ЧАСТЬ II': 'PART II', 'ЧАСТЬ III': 'PART III',
+  'ЗАЦЕПЕР': 'ZACEPER', 'КОНЕЧНАЯ': 'KONECHNAYA',
+  'Пригород, электрички и Лёха в красной олимпийке. Провод над головой — три тысячи вольт.': 'Suburbs, commuter trains and Lyokha in a red tracksuit. The wire overhead carries three thousand volts.',
+  'Заброшенная станция, зима и электричка 23:58, которой нет в расписании.': 'An abandoned station, winter and the 23:58 train that isn\'t on any timetable.',
+  'Тест №4471. Оператор: Тестер №0. Каждое убийство кормит Порчу.': 'Test No. 4471. Operator: Tester No. 0. Every kill feeds the Corruption.',
+  'Пройдено': 'Completed',
+  'Пройдено · концовок {0} из {1}': 'Completed · endings {0} of {1}',
+  'Сначала пройди «{0}»': 'Finish «{0}» first',
+  'Эта часть откроется, когда пройдёшь «{0}»': 'This part unlocks once you finish «{0}»',
+  'ИГРАТЬ': 'PLAY', 'ИГРАТЬ СНОВА': 'PLAY AGAIN', 'В РАЗРАБОТКЕ': 'IN DEVELOPMENT',
+  '✕ Трилогия': '✕ Trilogy', 'Игра': 'Game',
+  'Прямой эфир': 'Live stream', 'Миллион просмотров': 'A million views', 'Обычная жизнь': 'An ordinary life', 'Лёха': 'Lyokha', 'Кабина': 'The cab', 'Предатель': 'Traitor', 'Конечная': 'Konechnaya',
+  'Тестер №0': 'Tester No. 0', 'Последний зацеп': 'The last catch',
+  'Последняя лампа': 'The last lamp', 'Красная щель': 'The red crack',
+};
+const L = (s, ...a) => (LANG === 'en' && EN[s] != null ? EN[s] : s).replace(/\{(\d+)\}/g, (m, i) => a[i]);
+const cap = (t) => t.charAt(0) + t.slice(1).toLowerCase();
+
 const ZAC_ENDINGS = { vbad: 'Прямой эфир', bad: 'Миллион просмотров', normal: 'Обычная жизнь', good: 'Лёха', best: 'Кабина', traitor: 'Предатель', secret: 'Конечная' };
 const KON_ENDINGS = { truth: 'Тестер №0', run: 'Последний зацеп' };
 const GZ_ENDINGS = { true: 'Последняя лампа', bad: 'Красная щель', secret: '101' };
@@ -208,7 +239,7 @@ const GAMES = [
       const e = zacEndings();
       if (!e.length) return '';
       const last = ZAC_ENDINGS[e[e.length - 1]] || '';
-      return `Пройдено · концовок ${e.length} из 7` + (last ? ` · «${last}»` : '');
+      return L('Пройдено · концовок {0} из {1}', e.length, 7) + (last ? ` · «${L(last)}»` : '');
     },
   },
   {
@@ -220,7 +251,7 @@ const GAMES = [
       if (read('konechnaya.done') !== '1') return '';
       const e = konEndings();
       const last = KON_ENDINGS[e[e.length - 1]] || '';
-      return `Пройдено · концовок ${e.length || 1} из 2` + (last ? ` · «${last}»` : '');
+      return L('Пройдено · концовок {0} из {1}', e.length || 1, 2) + (last ? ` · «${L(last)}»` : '');
     },
   },
   {
@@ -231,7 +262,7 @@ const GAMES = [
     status: () => {
       if (read('gz_story_done') !== '1') return '';
       const e = GZ_ENDINGS[read('gz_story_end')];
-      return 'Пройдено' + (e ? ` · «${e}»` : '');
+      return L('Пройдено') + (e ? ` · «${L(e)}»` : '');
     },
   },
 ];
@@ -251,21 +282,21 @@ function render() {
     el.className = `game ${g.id}` + (locked ? ' locked' : '');
     const status = g.status();
     let action;
-    if (!g.src) action = '<button class="btn ghost" disabled>В РАЗРАБОТКЕ</button>';
-    else action = `<button class="btn">${done ? 'ИГРАТЬ СНОВА' : 'ИГРАТЬ'}</button>`;
+    if (!g.src) action = `<button class="btn ghost" disabled>${L('В РАЗРАБОТКЕ')}</button>`;
+    else action = `<button class="btn">${L(done ? 'ИГРАТЬ СНОВА' : 'ИГРАТЬ')}</button>`;
     el.innerHTML = `
       <div class="art"></div><div class="shade"></div>
-      <div class="num">${g.num}</div>
+      <div class="num">${L(g.num)}</div>
       <div class="years">${g.years}</div>
-      <div class="title">${g.title}</div>
-      <div class="tag">${g.tag}</div>
+      <div class="title">${L(g.title)}</div>
+      <div class="tag">${L(g.tag)}</div>
       <div class="status ${done ? 'done' : ''}">${status}</div>
-      <div class="lock">${LOCK_SVG}<span>Сначала пройди «${prev ? prev.title.charAt(0) + prev.title.slice(1).toLowerCase() : ''}»</span></div>
+      <div class="lock">${LOCK_SVG}<span>${prev ? L('Сначала пройди «{0}»', cap(L(prev.title))) : ''}</span></div>
       ${action}`;
     el.addEventListener('click', () => open(g, locked, el));
     box.appendChild(el);
   });
-  document.getElementById('count').textContent = count;
+  document.getElementById('progress').innerHTML = L('Пройдено <b>{0}</b> из 3', count);
 }
 
 let toastTimer;
@@ -279,7 +310,7 @@ function open(g, locked, el) {
   if (locked) {
     el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
     const prev = GAMES[GAMES.indexOf(g) - 1];
-    toast(`Эта часть откроется, когда пройдёшь «${prev.title.charAt(0) + prev.title.slice(1).toLowerCase()}»`);
+    toast(L('Эта часть откроется, когда пройдёшь «{0}»', cap(L(prev.title))));
     return;
   }
   if (!g.src) return;
@@ -308,6 +339,28 @@ window.__back = () => {
 
 // офлайн: кэшируем меню и игры (Gore Zone кэширует себя сама)
 if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
+
+document.documentElement.lang = LANG;
+document.getElementById('tagline').textContent = L('ОДНА ЛИНИЯ. ТРИ ИСТОРИИ.');
+document.getElementById('brandT').textContent = L('ТРИЛОГИЯ');
+document.getElementById('back').textContent = L('✕ Трилогия');
+document.getElementById('frame').title = L('Игра');
+for (const b of document.querySelectorAll('#lang button')) {
+  b.classList.toggle('on', b.dataset.l === LANG);
+  b.addEventListener('click', () => {
+    const l = b.dataset.l;
+    if (l === LANG) return;
+    try {
+      localStorage.setItem('trilogy.lang', l);
+      // Gore Zone: свой выбор английского (en-GB / en-US) не трогаем, украинский меняем
+      const gz = JSON.parse(localStorage.getItem('gz_settings') || '{}');
+      if (l === 'ru') gz.lang = 'ru';
+      else if (gz.lang !== 'en-GB' && gz.lang !== 'en-US') gz.lang = 'en-GB';
+      localStorage.setItem('gz_settings', JSON.stringify(gz));
+    } catch (e) {}
+    location.reload();
+  });
+}
 
 // a game finishing while it runs (it writes to localStorage) updates the menu behind it
 window.addEventListener('storage', render);

@@ -1,3 +1,4 @@
+import { TR } from '../../shared/i18n.js';
 import * as THREE from 'three';
 import { clamp, lerp } from './config.js';
 
@@ -159,9 +160,9 @@ export class Weather {
 
   label() {
     const t = Math.round(-6 - this.snow * 10 - (this.dark || 0) * 8);
-    if (this.snow > 0.8) return `Метель · ${t}°`;
-    if (this.snow > 0.35) return `Снег · ${t}°`;
-    return `Мороз · ${t}°`;
+    if (this.snow > 0.8) return TR`Метель · ${t}°`;
+    if (this.snow > 0.35) return TR`Снег · ${t}°`;
+    return TR`Мороз · ${t}°`;
   }
 
   // время суток: dark 0 — день, 1 — ночь; dusk — тёплый оттенок на рассвете и закате

@@ -1,3 +1,4 @@
+import { TR } from '../../shared/i18n.js';
 import * as THREE from 'three';
 import { genMaps, fbm, vnoise, rng, canvas, tex } from './util.js';
 
@@ -123,7 +124,7 @@ function makeFenceTex() {
     x.fillRect(sx, R() * 40, 2 + R() * 6, 60 + R() * 200);
   }
   // граффити
-  const words = ['ZACEP', 'RAIL', 'KRS', 'ВАСЯ', 'NOFEAR', '3KV', 'DEPO', 'ТУТ БЫЛ', 'GRIP', 'RIDE'];
+  const words = ['ZACEP', 'RAIL', 'KRS', TR('ВАСЯ'), 'NOFEAR', '3KV', 'DEPO', TR('ТУТ БЫЛ'), 'GRIP', 'RIDE'];
   const cols = ['#e63b2e', '#2fa4e7', '#f2c12e', '#7bd148', '#c33cd9', '#ffffff', '#ff7a1a', '#14c7a8'];
   for (let i = 0; i < 6; i++) {
     const wd = words[Math.floor(R() * words.length)];

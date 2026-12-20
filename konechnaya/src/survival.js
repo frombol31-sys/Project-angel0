@@ -1,5 +1,6 @@
 // Выживание на Конечной: тепло, сытость, лагерь в старом вагоне, костёр в бочке,
 // дрова и металлолом, которые можно подобрать, и находки по сюжету.
+import { TR } from '../../shared/i18n.js';
 import * as THREE from 'three';
 import { STATION_SPACING, PLATFORM_H, PROTO_I, clamp } from './config.js';
 
@@ -17,7 +18,7 @@ const SPOTS = [
   { id: 'bag', kind: 'bag', x: PX + 18, z: 1.2, y: PLATFORM_H, story: 'bag' },
   { id: 'note', kind: 'note', x: PX + 2, z: 12.5, story: 'note' },
 ];
-const NAMES = { wood: 'дрова', scrap: 'металлолом', camera: 'старую экшн-камеру', bag: 'сумку', note: 'записку' };
+const NAMES = { wood: TR('дрова'), scrap: TR('металлолом'), camera: TR('старую экшн-камеру'), bag: TR('сумку'), note: TR('записку') };
 
 function scratchTexture() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 512;
@@ -26,7 +27,7 @@ function scratchTexture() {
   for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '40,42,45' : '200,204,208'},${Math.random() * 0.18})`; x.fillRect(Math.random() * 256, Math.random() * 512, 2 + Math.random() * 6, 2 + Math.random() * 6); }
   x.save(); x.translate(128, 250); x.rotate(-0.06);
   x.strokeStyle = 'rgba(235,238,240,0.9)'; x.lineWidth = 3; x.font = '700 52px Arial'; x.textAlign = 'center';
-  x.strokeText('ЛЁХА', 0, -10); x.font = '700 46px Arial'; x.strokeText('2006', 0, 48);
+  x.strokeText(TR('ЛЁХА'), 0, -10); x.font = '700 46px Arial'; x.strokeText('2006', 0, 48);
   x.restore();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
@@ -149,12 +150,12 @@ export class Survival {
     return null;
   }
   prompt(n) {
-    const T = this.game.touch, E = T ? 'Кнопка «Взять»' : 'E';
+    const T = this.game.touch, E = T ? TR('Кнопка «Взять»') : 'E';
     if (!n) return '';
-    if (n.type === 'item') return `${E} — подобрать ${NAMES[n.it.kind]}`;
-    if (n.type === 'fire') return this.wood > 0 ? `${E} — ${this.fuel > 0 ? 'подбросить дров' : 'разжечь огонь'} (дров: ${this.wood})` : this.fuel > 0 ? 'Огонь горит. Дрова — у лесополосы за вагоном' : 'Чтобы разжечь огонь, нужны дрова — они у лесополосы';
-    if (n.type === 'sleep') return `${E} — лечь спать в вагоне до утра`;
-    if (n.type === 'pole') return `${E} — рассмотреть надпись на столбе`;
+    if (n.type === 'item') return TR`${E} — подобрать ${NAMES[n.it.kind]}`;
+    if (n.type === 'fire') return this.wood > 0 ? TR`${E} — ${this.fuel > 0 ? TR('подбросить дров') : TR('разжечь огонь')} (дров: ${this.wood})` : this.fuel > 0 ? TR('Огонь горит. Дрова — у лесополосы за вагоном') : TR('Чтобы разжечь огонь, нужны дрова — они у лесополосы');
+    if (n.type === 'sleep') return TR`${E} — лечь спать в вагоне до утра`;
+    if (n.type === 'pole') return TR`${E} — рассмотреть надпись на столбе`;
     return '';
   }
   interact() {
@@ -164,25 +165,25 @@ export class Survival {
     if (n.type === 'item') {
       const it = n.it;
       this.taken[it.id] = true;
-      if (it.kind === 'wood') { this.wood++; F.woodTotal = (F.woodTotal || 0) + 1; this.ui.toast(`Дрова: ${this.wood}`, 'good'); }
-      else if (it.kind === 'scrap') { this.scrap++; F.scrapTotal = (F.scrapTotal || 0) + 1; this.ui.toast(`Металлолом: ${this.scrap}. Сдать можно в любом ларьке`, 'good'); }
-      else { F[it.kind] = true; this.ui.toast(`Подобрал ${NAMES[it.kind]}`, 'good'); }
+      if (it.kind === 'wood') { this.wood++; F.woodTotal = (F.woodTotal || 0) + 1; this.ui.toast(TR`Дрова: ${this.wood}`, 'good'); }
+      else if (it.kind === 'scrap') { this.scrap++; F.scrapTotal = (F.scrapTotal || 0) + 1; this.ui.toast(TR`Металлолом: ${this.scrap}. Сдать можно в любом ларьке`, 'good'); }
+      else { F[it.kind] = true; this.ui.toast(TR`Подобрал ${NAMES[it.kind]}`, 'good'); }
       this.audio.tone && this.audio.tone(620, 0.1, 0.08, 'triangle');
       this.refresh(); this.save();
       return true;
     }
     if (n.type === 'fire') {
-      if (this.wood <= 0) { this.audio.denied && this.audio.denied(); this.ui.toast('Нет дров', 'bad'); return true; }
+      if (this.wood <= 0) { this.audio.denied && this.audio.denied(); this.ui.toast(TR('Нет дров'), 'bad'); return true; }
       this.wood--; this.fuel = Math.min(600, this.fuel + 180);
       if (!F.fire) F.fire = true;
-      this.ui.toast(this.fuel > 180 ? 'Подбросил дров' : 'Огонь разгорается', 'good');
+      this.ui.toast(this.fuel > 180 ? TR('Подбросил дров') : TR('Огонь разгорается'), 'good');
       this.audio.tone && this.audio.tone(180, 0.4, 0.06, 'sawtooth');
       this.save(); return true;
     }
     if (n.type === 'sleep') { this.sleep(); return true; }
     if (n.type === 'pole') {
       F.pole = true; this.save();
-      this.ui.toast('На бетоне выцарапано: «ЛЁХА, 2006»', 'warn');
+      this.ui.toast(TR('На бетоне выцарапано: «ЛЁХА, 2006»'), 'warn');
       return true;
     }
     return false;
@@ -190,14 +191,14 @@ export class Survival {
 
   sleep() {
     const c = this.game.clock, h = c.hour;
-    if (h > 6 && h < 17) { this.ui.toast('Днём не уснуть: холодно и светло. Ложись вечером', 'warn'); return; }
-    if (this.fuel <= 0 && this.warmth < 40) { this.ui.toast('Без огня ночью замёрзнешь. Сначала разожги бочку', 'bad'); return; }
+    if (h > 6 && h < 17) { this.ui.toast(TR('Днём не уснуть: холодно и светло. Ложись вечером'), 'warn'); return; }
+    if (this.fuel <= 0 && this.warmth < 40) { this.ui.toast(TR('Без огня ночью замёрзнешь. Сначала разожги бочку'), 'bad'); return; }
     this.fade(() => {
       if (h >= 12) { c.day++; if (this.game.newDay) this.game.newDay(c.day); }
       c.min = 6 * 60 + 40;
       this.fuel = 0; this.warmth = Math.max(45, this.warmth); this.food = Math.max(5, this.food - 20);
       this.flags.slept = true; this.save();
-      this.ui.toast('Утро. Бочка прогорела, в вагоне иней', 'warn');
+      this.ui.toast(TR('Утро. Бочка прогорела, в вагоне иней'), 'warn');
     });
   }
   // затемнение экрана: на время сна и сюжетных переездов
@@ -213,7 +214,7 @@ export class Survival {
   sellScrap() {
     if (this.scrap <= 0) return 0;
     const n = this.scrap, sum = n * 35;
-    this.scrap = 0; this.game.money += sum; this.game.addLog(`Сдал металлолом: ${n} шт.`, sum);
+    this.scrap = 0; this.game.money += sum; this.game.addLog(TR`Сдал металлолом: ${n} шт.`, sum);
     this.flags.sold = true; this.save();
     return sum;
   }
@@ -248,9 +249,9 @@ export class Survival {
     this.warmth = clamp(this.warmth + (gain - loss) * dt, 0, 100);
     this.food = clamp(this.food - 0.04 * dt, 0, 100);
     g.noRegen = this.warmth <= 0 || this.food <= 0;
-    if (this.warmth <= 0) { g.damage(1.4 * dt, { cause: 'cold' }); g.warning = 'Ты замерзаешь! Беги к огню или в тепло'; }
-    else if (this.warmth < 18 && !g.warning) g.warning = 'Холодно. Пальцы не слушаются — нужен огонь';
-    if (this.food <= 0) { g.damage(0.5 * dt, { cause: 'hunger' }); if (!g.warning) g.warning = 'Голод. Купи еды в ларьке на соседней станции'; }
+    if (this.warmth <= 0) { g.damage(1.4 * dt, { cause: 'cold' }); g.warning = TR('Ты замерзаешь! Беги к огню или в тепло'); }
+    else if (this.warmth < 18 && !g.warning) g.warning = TR('Холодно. Пальцы не слушаются — нужен огонь');
+    if (this.food <= 0) { g.damage(0.5 * dt, { cause: 'hunger' }); if (!g.warning) g.warning = TR('Голод. Купи еды в ларьке на соседней станции'); }
     // холод и голод забирают хват
     if (this.warmth < 25) g.grip = Math.max(0, g.grip - (25 - this.warmth) * 0.03 * dt * 10);
     // подсказка у предмета

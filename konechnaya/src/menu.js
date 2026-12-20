@@ -1,3 +1,4 @@
+import { TR, LANG, setLang } from '../../shared/i18n.js';
 import { TYPES } from './trains.js';
 import { ITEMS } from './game.js';
 
@@ -63,6 +64,7 @@ export function initMenu({ settings, game, audio, onView, onSens, onVol, onQuali
     $('qHint').textContent = '';
     onQuality(v);
   });
+  segs('sLang', LANG, (v) => { if (v !== LANG) setLang(v); });
   const paintView = segs('sView', settings.view, (v) => { settings.view = v; saveSettings(settings); onView(v === '1'); });
   const sens = $('sSens'), vol = $('sVol');
   sens.value = settings.sens; vol.value = settings.vol;
@@ -73,7 +75,7 @@ export function initMenu({ settings, game, audio, onView, onSens, onVol, onQuali
 
   // составы
   $('trainRows').innerHTML = Object.entries(TYPES).map(([k, t]) =>
-    `<tr><td><i style="background:${COL[k]}"></i>${t.name}</td><td>${Math.round(t.vmax * 3.6)} км/ч</td><td>×${t.mult}</td><td>${t.stopEvery === 1 ? 'везде' : 'каждая ' + t.stopEvery + '-я'}</td></tr>`).join('');
+    TR`<tr><td><i style="background:${COL[k]}"></i>${t.name}</td><td>${Math.round(t.vmax * 3.6)} км/ч</td><td>×${t.mult}</td><td>${t.stopEvery === 1 ? TR('везде') : TR('каждая {0}-я', t.stopEvery)}</td></tr>`).join('');
 
   // клавиатура в меню
   addEventListener('keydown', (e) => {
@@ -96,7 +98,7 @@ export function initMenu({ settings, game, audio, onView, onSens, onVol, onQuali
       $('pStrip').textContent = strip;
       const b = game.best || {};
       const gear = [...game.owned].length;
-      $('profile').innerHTML = `<b>Профиль</b><div class="big">${fmt(game.money)} ₽</div>
+      $('profile').innerHTML = TR`<b>Профиль</b><div class="big">${fmt(game.money)} ₽</div>
         <div class="r"><span>Рекорд скорости</span><span>${Math.round(b.speed || 0)} км/ч</span></div>
         <div class="r"><span>Трюков</span><span>${b.tricks || 0}</span></div>
         <div class="r"><span>Снаряжение</span><span>${gear} из ${ITEMS.filter((i) => !i.consumable).length}</span></div>`;

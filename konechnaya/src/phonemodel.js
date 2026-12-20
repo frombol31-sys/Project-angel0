@@ -1,4 +1,5 @@
 // Телефон в руке персонажа: корпус с фаской, стекло, экран-текстура с часами, кнопка «Домой», камера сзади.
+import { TR } from '../../shared/i18n.js';
 import * as THREE from 'three';
 
 const W = 0.0586 * 1.25, H = 0.1238 * 1.25, D = 0.0076 * 1.25; // чуть крупнее реального, чтобы читался в кадре
@@ -56,8 +57,8 @@ export class PhoneModel {
     g.font = '13px "Helvetica Neue",Arial,sans-serif'; g.fillText(clock.date || '', w / 2, 100);
     if (unread) {
       g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(12, 130, w - 24, 40);
-      g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '600 12px Arial,sans-serif'; g.fillText('Сообщения', 22, 147);
-      g.font = '12px Arial,sans-serif'; g.fillText(`Новых: ${unread}`, 22, 163);
+      g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '600 12px Arial,sans-serif'; g.fillText(TR('Сообщения'), 22, 147);
+      g.font = '12px Arial,sans-serif'; g.fillText(TR`Новых: ${unread}`, 22, 163);
     }
     this.tex.needsUpdate = true;
   }

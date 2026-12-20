@@ -1,3 +1,4 @@
+import { TR } from '../../shared/i18n.js';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -64,7 +65,7 @@ function makeRenderer() {
 }
 
 async function boot() {
-  await step('Запуск графики…', 5);
+  await step(TR('Запуск графики…'), 5);
   const TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   if (TOUCH) document.body.classList.add('touch');
   const settings = loadSettings(TOUCH);
@@ -72,14 +73,14 @@ async function boot() {
   const DPR = dprFor(Q);
   const renderer = makeRenderer();
   if (!renderer) {
-    showNoGL('3D не запускается', 'Браузер не дал игре доступ к 3D-графике (WebGL 2). Так бывает, когда отключено аппаратное ускорение, видеокарта в чёрном списке браузера или игра открыта во встроенном окне приложения.');
+    showNoGL(TR('3D не запускается'), TR('Браузер не дал игре доступ к 3D-графике (WebGL 2). Так бывает, когда отключено аппаратное ускорение, видеокарта в чёрном списке браузера или игра открыта во встроенном окне приложения.'));
     return;
   }
   let usePost = Q.post, shaderFail = false;
   renderer.debug.onShaderError = (gl, prog, vs, fs) => { shaderFail = true; console.error('shader', gl.getProgramInfoLog(prog), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs)); };
   renderer.domElement.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
-    showNoGL('Видеокарта сбросила графику', 'Браузер потерял 3D-контекст (часто из-за нехватки видеопамяти или сна устройства). Перезапусти игру, а если повторяется — выбери низкую графику.');
+    showNoGL(TR('Видеокарта сбросила графику'), TR('Браузер потерял 3D-контекст (часто из-за нехватки видеопамяти или сна устройства). Перезапусти игру, а если повторяется — выбери низкую графику.'));
   });
   const W0 = () => Math.max(1, innerWidth), H0 = () => Math.max(1, innerHeight);
   renderer.setPixelRatio(DPR);
@@ -93,12 +94,12 @@ async function boot() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, W0() / H0(), 0.08, 4500);
 
-  await step('Текстуры…', 15);
+  await step(TR('Текстуры…'), 15);
   const T = makeTextures();
-  await step('Небо и погода…', 45);
+  await step(TR('Небо и погода…'), 45);
   const weather = new Weather(scene, renderer);
   if (Q.shadow) weather.sun.shadow.mapSize.set(TOUCH ? Math.min(2048, Q.shadow) : Q.shadow, TOUCH ? Math.min(2048, Q.shadow) : Q.shadow);
-  await step('Пути и станции…', 60);
+  await step(TR('Пути и станции…'), 60);
   const world = new World(scene, T);
   const trains = new TrainManager(scene);
   const audio = new GameAudio();
@@ -171,7 +172,7 @@ async function boot() {
   weather.onThunder = () => audio.thunder(0.6 + Math.random() * 0.4);
 
   world.update(game.p.x);
-  await step('Поезда выходят на линию…', 80);
+  await step(TR('Поезда выходят на линию…'), 80);
   trains.spawnAtStation('elektrichka', 0, 0, 40);
   const t2 = trains.spawnAtStation('lastochka', 1, 0, 70);
   t2.x += 0; // стоит на втором пути
@@ -448,18 +449,18 @@ async function boot() {
   };
   const protoScene = () => { trains.clearAll(); putAt(PROTO_I * STATION_SPACING - 10, PLATFORM_H, 0.4); trains.spawnAtStation('protocol', 0, PROTO_I, 1e6); };
   story.hooks = {
-    teleportProto: () => surv.fade(() => { protoScene(); game.clock.min = 2 * 60 + 10; weather.force = 0.3; ui.toast(`Станция «${stationName(PROTO_I)}»`, 'warn'); }, 1600),
+    teleportProto: () => surv.fade(() => { protoScene(); game.clock.min = 2 * 60 + 10; weather.force = 0.3; ui.toast(TR`Станция «${stationName(PROTO_I)}»`, 'warn'); }, 1600),
     enterSim: () => surv.fade(() => {
       const k = PROTO_I - 6; trains.clearAll(); putAt(k * STATION_SPACING + 12, PLATFORM_H, 0);
       trains.spawnAtStation('lastochka', 0, k, 30); simWant = 1; story.warmZone = true; weather.force = 0.15; game.clock.min = 12 * 60;
-      ui.toast('СИМУЛЯЦИЯ · модель линии по записям 2015 года', 'warn');
+      ui.toast(TR('СИМУЛЯЦИЯ · модель линии по записям 2015 года'), 'warn');
     }, 1400),
-    exitSim: () => setTimeout(() => surv.fade(() => { simWant = 0; story.warmZone = false; weather.force = null; protoScene(); ui.toast('Сеанс окончен', 'warn'); }, 1200), 5000),
+    exitSim: () => setTimeout(() => surv.fade(() => { simWant = 0; story.warmZone = false; weather.force = null; protoScene(); ui.toast(TR('Сеанс окончен'), 'warn'); }, 1200), 5000),
     protocolTrain: (k) => {
       const own = trains.trains.find((t) => t.typeKey === 'protocol' && Math.abs(t.x - game.p.x) < 3000);
       if (own) { if (own.state === 'dwell') own.dwell = Math.min(own.dwell, 30); return true; }
       const tr = trains.scriptArrival('protocol', k, game.p.x);
-      if (tr) ui.toast('Издалека, без гудка, идёт состав с чёрными окнами', 'warn');
+      if (tr) ui.toast(TR('Издалека, без гудка, идёт состав с чёрными окнами'), 'warn');
       return !!tr;
     },
   };
@@ -469,10 +470,10 @@ async function boot() {
   function useCrusher() {
     const k = stationIndexAt(game.p.x), ty = CRUSH[Math.floor(Math.random() * CRUSH.length)];
     const tr = trains.scriptArrival(ty, k, game.p.x);
-    if (!tr) { ui.toast('Реалити-крашер: путь занят, попробуй ещё раз', 'bad'); return; }
+    if (!tr) { ui.toast(TR('Реалити-крашер: путь занят, попробуй ещё раз'), 'bad'); return; }
     surv.flags.created = true; surv.save();
     ui.flash(); audio.tone(880, 0.3, 0.1, 'square'); audio.tone(440, 0.6, 0.08, 'sawtooth', 0.1);
-    ui.toast(`Реалити-крашер · Создать → «${tr.type.name}»`, 'good');
+    ui.toast(TR`Реалити-крашер · Создать → «${tr.type.name}»`, 'good');
   }
   // --- мультиплеер ---
   const net = new Net({ scene, game, trains, weather, ui, audio });
@@ -486,19 +487,19 @@ async function boot() {
   mpCode.addEventListener('input', () => { mpCode.value = mpCode.value.replace(/\D/g, '').slice(0, 4); });
   const mpSay = (t, err) => { mpStatus.textContent = t; mpStatus.classList.toggle('err', !!err); };
   async function mpGo(create) {
-    const name = mpName.value.trim() || 'Игрок', server = mpServer.value.trim(), code = mpCode.value.trim();
-    if (!server) { mpSay('Укажи адрес сервера', true); mpServer.focus(); return; }
-    if (!create && code.length !== 4) { mpSay('Код комнаты — 4 цифры', true); mpCode.focus(); return; }
+    const name = mpName.value.trim() || TR('Игрок'), server = mpServer.value.trim(), code = mpCode.value.trim();
+    if (!server) { mpSay(TR('Укажи адрес сервера'), true); mpServer.focus(); return; }
+    if (!create && code.length !== 4) { mpSay(TR('Код комнаты — 4 цифры'), true); mpCode.focus(); return; }
     try { localStorage.setItem(MPKEY, JSON.stringify({ name, server })); } catch (e) { /* */ }
-    mpSay('Подключаюсь…');
+    mpSay(TR('Подключаюсь…'));
     try {
       const w = await net.connect(server, name, create ? null : code);
       mpSay('');
       story.stop(); audio.init();
       if (!net.isHost) net.needTeleport = true; // гостя — к хосту
       setState('play'); lockPointer();
-      ui.toast(create ? `Комната ${w.room} создана — скажи код друзьям` : `Ты в комнате ${w.room}`);
-    } catch (e) { mpSay(e.message || 'Ошибка подключения', true); }
+      ui.toast(create ? TR`Комната ${w.room} создана — скажи код друзьям` : TR`Ты в комнате ${w.room}`);
+    } catch (e) { mpSay(e.message || TR('Ошибка подключения'), true); }
   }
   document.getElementById('mpCreate').onclick = () => mpGo(true);
   document.getElementById('mpJoin').onclick = () => mpGo(false);
@@ -506,10 +507,10 @@ async function boot() {
     const k = stationIndexAt(x);
     game.p.set(k * STATION_SPACING + 8 + Math.random() * 8, PLATFORM_H, (Math.random() - 0.5) * 2);
     game.vel.set(0, 0, 0); game.mode = 'walk'; game.carrier = null; game.attach = null; game.hands = [null, null];
-    ui.toast(`Ты на станции «${stationName(k)}», рядом с хостом`);
+    ui.toast(TR`Ты на станции «${stationName(k)}», рядом с хостом`);
   };
   // --- Лёха на месте встречи и разговор сценкой ---
-  const npcs = {}, NPC_WITH = { lexa: 'Лёхой', vika: 'Викой', guard: 'Серёгой', driver: 'Петровичем', valera: 'Валерой', sci: 'Мариной', dir: 'директором' };
+  const npcs = {}, NPC_WITH = { lexa: TR('Лёхой'), vika: TR('Викой'), guard: TR('Серёгой'), driver: TR('Петровичем'), valera: TR('Валерой'), sci: TR('Мариной'), dir: TR('директором') };
   const npcOf = (k) => npcs[k] || (npcs[k] = makeCast(scene, k));
   let lexaNpc = npcOf('lexa');
   model.root.traverse((o) => { if (o.isMesh) o.layers.enable(2); });
@@ -533,9 +534,9 @@ async function boot() {
     talk.i++; talk.lt = 0; talk.at = now;
     if (talk.i >= talk.lines.length) { endTalk(); return; }
     const [who, text] = talk.lines[talk.i];
-    tkWho.textContent = who; tkWho.className = who !== 'Ты' ? 'lx' : 'me'; tkText.textContent = text;
+    tkWho.textContent = who; tkWho.className = who !== TR('Ты') ? 'lx' : 'me'; tkText.textContent = text;
     talk.dur = 2.6 + text.length * 0.055;
-    if (audio.tone) audio.tone(who !== 'Ты' ? 520 : 700, 0.05, 0.025, 'sine');
+    if (audio.tone) audio.tone(who !== TR('Ты') ? 520 : 700, 0.05, 0.025, 'sine');
   }
   function endTalk() {
     talkEl.classList.remove('on'); setTimeout(() => { if (!talk) talkEl.classList.add('hidden'); }, 500);
@@ -555,7 +556,7 @@ async function boot() {
     const yaw = d < 25 ? Math.atan2(dx, dz) : Math.PI / 2 + Math.sin(performance.now() / 4000) * 0.6;
     lexaNpc.phoneArm = talk || key !== 'lexa' ? -1 : 0;
     let hands = null;
-    if (talk && talk.lines[talk.i] && talk.lines[talk.i][0] !== 'Ты') {
+    if (talk && talk.lines[talk.i] && talk.lines[talk.i][0] !== TR('Ты')) {
       // жестикулирует, пока говорит
       const sy = Math.sin(yaw), cy = Math.cos(yaw), a = lexaNpc.arms[1], w = Math.sin(talk.lt * 3.2) * 0.06;
       hands = [null, null];
@@ -605,7 +606,7 @@ async function boot() {
     if (s !== 'play' && document.pointerLockElement && s !== 'dead') document.exitPointerLock();
   }
   const lockPointer = () => { if (TOUCH) return; try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* */ } };
-  ui.on('play', () => { story.stop(); audio.init(); setState('play'); lockPointer(); ui.toast(TOUCH ? 'Кнопки «Л» и «П» — руки. Дотянись до поручня поезда' : 'ЛКМ — правая рука, ПКМ — левая. Дотянись до поручня'); });
+  ui.on('play', () => { story.stop(); audio.init(); setState('play'); lockPointer(); ui.toast(TOUCH ? TR('Кнопки «Л» и «П» — руки. Дотянись до поручня поезда') : TR('ЛКМ — правая рука, ПКМ — левая. Дотянись до поручня')); });
   ui.on('resume', () => { audio.init(); setState('play'); lockPointer(); });
   ui.on('respawn', () => { ragdoll.stop(); fx.clearDecals(); audio.deathMuffle(false); timeScale = 1; death = null; deathArc = 0; game.respawn();
     const k = Math.round(game.p.x / STATION_SPACING);
@@ -621,7 +622,7 @@ async function boot() {
   let shopFrom = 'play';
   ui.openShop = (from = 'play') => {
     shopFrom = from;
-    ui.renderShop(from === 'play' ? `Ларёк на станции «${stationName(stationIndexAt(game.p.x))}»` : 'Заказ с доставкой на станцию');
+    ui.renderShop(from === 'play' ? TR`Ларёк на станции «${stationName(stationIndexAt(game.p.x))}»` : TR('Заказ с доставкой на станцию'));
     setState('shop');
   };
   ui.on('tick', () => audio.tone && audio.tone(1800, 0.02, 0.04, 'square'));
@@ -629,14 +630,14 @@ async function boot() {
   btnStory.onclick = () => {
     net.leave();
     audio.init(); story.start(); setState('play'); lockPointer();
-    if (story.idx < story.missions.length) ui.toast(TOUCH ? 'Сюжет: цель — вверху экрана, заметки — в телефоне' : 'Сюжет: цель — вверху экрана, Tab — заметки в телефоне');
+    if (story.idx < story.missions.length) ui.toast(TOUCH ? TR('Сюжет: цель — вверху экрана, заметки — в телефоне') : TR('Сюжет: цель — вверху экрана, Tab — заметки в телефоне'));
   };
   ui.on('reset', () => { story.reset(); surv.reset(); });
   // --- выбор в финале и концовки ---
   story.onChoice = (opts, meta = {}) => {
     setState('cine');
-    document.querySelector('#choice .chin i').textContent = meta.sub || 'Решай';
-    const h2 = document.querySelector('#choice .chin h2'); h2.textContent = meta.title || 'Что дальше?'; h2.classList.toggle('q', h2.textContent.length > 24);
+    document.querySelector('#choice .chin i').textContent = meta.sub || TR('Решай');
+    const h2 = document.querySelector('#choice .chin h2'); h2.textContent = meta.title || TR('Что дальше?'); h2.classList.toggle('q', h2.textContent.length > 24);
     const box = document.getElementById('chOpts');
     box.innerHTML = '';
     for (const o of opts) {
@@ -668,7 +669,7 @@ async function boot() {
       }
       el.onclick = null; line.classList.add('hidden'); document.getElementById('enSkip').classList.add('hidden');
       const got = unlockedEndings();
-      document.getElementById('enKind').textContent = `Концовка · ${E.kind}`;
+      document.getElementById('enKind').textContent = TR`Концовка · ${E.kind}`;
       document.getElementById('enName').textContent = `«${E.name}»`;
       document.getElementById('enGrid').innerHTML = ENDING_ORDER.map((k) => {
         const e = ENDINGS[k], has = got.includes(k);
@@ -710,7 +711,7 @@ async function boot() {
     lastW = 0; syncSize();
     const ms = Math.min(N.msaa, maxSamples);
     if (composer.renderTarget1.samples !== ms) for (const r of [composer.renderTarget1, composer.renderTarget2]) { r.samples = ms; r.dispose(); }
-    ui.toast(`Графика: ${q === 'ultra' ? 'HD (ультра)' : q === 'high' ? 'высокая' : q === 'low' ? 'низкая' : 'средняя'}`);
+    ui.toast(TR`Графика: ${q === 'ultra' ? TR('HD (ультра)') : q === 'high' ? TR('высокая') : q === 'low' ? TR('низкая') : TR('средняя')}`);
   }
   // размер окна проверяем каждый кадр: во встроенных окнах resize может не прийти, а стартовый размер бывает нулевым
   let lastW = 0, lastH = 0;
@@ -744,7 +745,7 @@ async function boot() {
   let camDist = 4.2, menuT = 0, shake = 0;
   const ped = {};
 
-  await step('Готово', 100);
+  await step(TR('Готово'), 100);
   await loader.waitKey(window.__fastBoot ? 0 : 2500);
   audio.init();
   loader.hide();
@@ -770,7 +771,7 @@ async function boot() {
     requestAnimationFrame(frame);
     try { frameBody(); errCount = 0; } catch (e) {
       console.error(e);
-      if (++errCount > 5) { showNoGL('Игра упала', 'Ошибка: ' + e.message + '. Перезапусти игру; если повторяется — включи низкую графику.'); errCount = -1e9; }
+      if (++errCount > 5) { showNoGL(TR('Игра упала'), TR('Ошибка: ') + e.message + TR('. Перезапусти игру; если повторяется — включи низкую графику.')); errCount = -1e9; }
     }
   }
   function frameBody() {
@@ -800,8 +801,8 @@ async function boot() {
       if (pressed.KeyE) { if (nearLexa) startTalk(); else if (crusherReady()) useCrusher(); else game.interact(); }
       if (pressed.KeyQ) game.useDrink();
       if (pressed.KeyH) game.useMedkit();
-      if (pressed.KeyV) { firstPerson = !firstPerson; menu.setView(firstPerson); ui.toast(firstPerson ? 'Вид от первого лица' : 'Вид от третьего лица'); }
-      if (pressed.KeyM) ui.toast(audio.toggleMute() ? 'Звук выключен' : 'Звук включён');
+      if (pressed.KeyV) { firstPerson = !firstPerson; menu.setView(firstPerson); ui.toast(firstPerson ? TR('Вид от первого лица') : TR('Вид от третьего лица')); }
+      if (pressed.KeyM) ui.toast(audio.toggleMute() ? TR('Звук выключен') : TR('Звук включён'));
     }
     for (const k in pressed) delete pressed[k];
 
@@ -823,9 +824,9 @@ async function boot() {
         game.update(dt, input, yaw, aimV, aimRay);
         story.update(dt);
         surv.update(dt, { weather, story });
-        if (crusherReady() && !game.prompt) game.prompt = TOUCH ? 'Кнопка «Создать» — Реалити-крашер' : 'E — Реалити-крашер: «Создать»';
+        if (crusherReady() && !game.prompt) game.prompt = TOUCH ? TR('Кнопка «Создать» — Реалити-крашер') : TR('E — Реалити-крашер: «Создать»');
         if (talk) { talk.lt += rdt; if (talk.lt > talk.dur) nextLine(); }
-        if (nearLexa) game.prompt = TOUCH ? `Кнопка «Говорить» — поговорить с ${NPC_WITH[story.npc]}` : `E — поговорить с ${NPC_WITH[story.npc]}`;
+        if (nearLexa) game.prompt = TOUCH ? TR`Кнопка «Говорить» — поговорить с ${NPC_WITH[story.npc]}` : TR`E — поговорить с ${NPC_WITH[story.npc]}`;
         if (game.dropHand) {
           game.dropHand = false;
           if (TOUCH) { keys.HandL = keys.HandR = false; for (const b of handBtns) b.classList.remove('active'); }
@@ -884,7 +885,7 @@ async function boot() {
       if (t.state === 'dwell' && t.dwell < 4 && !t.flags.doors) {
         t.flags.doors = true;
         const near = Math.min(Math.abs(t.x - game.p.x), Math.abs(t.tailX() - game.p.x)) < 120 || t === carrier;
-        if (near && state === 'play') { audio.chime(); ui.toast(`«${t.type.name}»: осторожно, двери закрываются!`, 'warn'); }
+        if (near && state === 'play') { audio.chime(); ui.toast(TR`«${t.type.name}»: осторожно, двери закрываются!`, 'warn'); }
       }
       const s = (t.x - game.p.x) * t.dir;
       if (t.state === 'run' && t.v > 22 && s > 250 && s < 600 && Math.abs(t.z - game.p.z) < 30 && !ped[t.id]) {
@@ -976,7 +977,7 @@ async function boot() {
         tC.set((A.x + P.x) / 2, (A.y + P.y) / 2, (A.z + P.z) / 2);
         camera.position.copy(tC).addScaledVector(tB, 3.4 - drift * 0.6); camera.position.y += 1.5;
         camera.lookAt(tC.x, tC.y + 1.3, tC.z); talkFov = 42;
-      } else if (ln[0] !== 'Ты') {
+      } else if (ln[0] !== TR('Ты')) {
         camera.position.set(P.x, P.y + 1.62, P.z).addScaledVector(tA, 0.6 - drift * 0.15).addScaledVector(tB, 0.5);
         camera.lookAt(A.x - tB.x * 0.15, A.y + 1.45, A.z - tB.z * 0.15); talkFov = 34;
       } else {
@@ -1085,7 +1086,7 @@ async function boot() {
       btnChat.classList.toggle('hidden', !net.active);
       const kiosk = game.mode === 'walk' && !game.carrier && world.kioskNear(game.p), cr = crusherReady();
       btnE.classList.toggle('hidden', !(nearLexa || kiosk || surv.near || cr));
-      btnE.textContent = nearLexa ? 'Говорить' : cr ? 'Создать' : surv.near ? (surv.near.type === 'sleep' ? 'Спать' : surv.near.type === 'fire' ? 'Огонь' : surv.near.type === 'pole' ? 'Смотреть' : 'Взять') : 'Ларёк';
+      btnE.textContent = nearLexa ? TR('Говорить') : cr ? TR('Создать') : surv.near ? (surv.near.type === 'sleep' ? TR('Спать') : surv.near.type === 'fire' ? TR('Огонь') : surv.near.type === 'pole' ? TR('Смотреть') : TR('Взять')) : TR('Ларёк');
 
     }
     if (state === 'play' || state === 'dead') {
@@ -1095,12 +1096,12 @@ async function boot() {
       const dS = Math.round(Math.abs(game.p.x - k * STATION_SPACING));
       let trainLabel = '';
       if (carrier && game.mode !== 'dead' && (game.mode === 'walk' || game.attach)) {
-        const pos = game.mode === 'walk' ? 'на крыше ×2' : { side: 'на поручне ×1', coupler: 'на сцепке ×0.8', tail: 'на хвосте ×1.3' }[game.attach.pt.kind];
+        const pos = game.mode === 'walk' ? TR('на крыше ×2') : { side: TR('на поручне ×1'), coupler: TR('на сцепке ×0.8'), tail: TR('на хвосте ×1.3') }[game.attach.pt.kind];
         trainLabel = `«${carrier.type.name}» · ${pos}`;
       }
       ui.update(rdt, {
         speedKmh, trainLabel, weather: weather.label(),
-        station: dS < 200 ? `Станция «${stationName(k)}»` : `До «${stationName(k + (game.p.x > k * STATION_SPACING ? 1 : -1) * (dS > STATION_SPACING / 2 ? 0 : 0))}» ${dS} м`,
+        station: dS < 200 ? TR`Станция «${stationName(k)}»` : TR`До «${stationName(k + (game.p.x > k * STATION_SPACING ? 1 : -1) * (dS > STATION_SPACING / 2 ? 0 : 0))}» ${dS} м`,
         trains: trains.trains,
         wireDist: game.carrier && game.mode === 'walk' ? game.wireDist : null,
         wireDanger: game.carrier && game.wireDist < 0.92 + weather.wet * 0.38,
@@ -1119,7 +1120,7 @@ async function boot() {
     grade.uniforms.uWet.value = weather.rain;
     grade.uniforms.uFlash.value = weather.flash * 0.35 + ui.flashV * 0.6;
     grade.uniforms.uDead.value += ((state === 'dead' ? 1 : death ? 0.45 : 0) - grade.uniforms.uDead.value) * Math.min(1, rdt * 2);
-    if (shaderFail && usePost) { usePost = false; shaderFail = false; console.warn('Постобработка отключена из-за ошибки шейдера'); }
+    if (shaderFail && usePost) { usePost = false; shaderFail = false; console.warn(TR('Постобработка отключена из-за ошибки шейдера')); }
     const sel = state === 'intro' ? intro.sel : talkSel;
     grade.uniforms.uSel.value = usePost ? sel : 0;
     if (usePost && sel > 0.001) renderMask();
@@ -1127,23 +1128,23 @@ async function boot() {
     // в игре тоже следим: если кадр стал чёрным несколько раз подряд — выключаем эффекты
     if ((state === 'play' || state === 'pause') && usePost && (playCheck -= rdt) <= 0) {
       playCheck = 6; // редко: чтение пикселей тормозит видеочип
-      if (looksBlack()) { if (++playBlack >= 3) { usePost = false; playBlack = 0; ui.toast('Экран темнел — эффекты постобработки выключены'); } } else playBlack = 0;
+      if (looksBlack()) { if (++playBlack >= 3) { usePost = false; playBlack = 0; ui.toast(TR('Экран темнел — эффекты постобработки выключены')); } } else playBlack = 0;
     }
     // через ~1.5 с в меню убеждаемся, что картинка не чёрная
     if (state === 'menu' && blackChecks < 2 && ++checkFrames === 45) {
       checkFrames = 0;
       if (looksBlack()) {
         blackChecks++;
-        if (usePost) { usePost = false; console.warn('Чёрный кадр: выключаю постобработку'); }
+        if (usePost) { usePost = false; console.warn(TR('Чёрный кадр: выключаю постобработку')); }
         else if (renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
-        else showNoGL('Картинка не выводится', 'Видеокарта отрисовывает пустой кадр. Попробуй низкую графику или другой браузер.');
+        else showNoGL(TR('Картинка не выводится'), TR('Видеокарта отрисовывает пустой кадр. Попробуй низкую графику или другой браузер.'));
       } else blackChecks = 2;
     }
     if ((state === 'menu' || state === 'pause') && (menuTick -= rdt) <= 0) {
       menuTick = 0.5;
       const k = stationIndexAt(game.p.x);
-      menu.refresh(`о.п. ${stationName(k)} · ${weather.label()} · ${game.clock.time}`);
-      btnStory.textContent = story.finished ? 'Сюжет пройден' : story.idx >= story.missions.length ? 'Сюжет · финал' : story.idx ? `Сюжет · миссия ${story.idx + 1}/${story.missions.length}` : 'Сюжет';
+      menu.refresh(TR`о.п. ${stationName(k)} · ${weather.label()} · ${game.clock.time}`);
+      btnStory.textContent = story.finished ? TR('Сюжет пройден') : story.idx >= story.missions.length ? TR('Сюжет · финал') : story.idx ? TR`Сюжет · миссия ${story.idx + 1}/${story.missions.length}` : TR('Сюжет');
     }
   }
   frame();
@@ -1151,5 +1152,5 @@ async function boot() {
 
 boot().catch((e) => {
   console.error(e);
-  showNoGL('Игра не запустилась', 'Ошибка: ' + e.message + '. Чаще всего помогает включить аппаратное ускорение в браузере или открыть игру в Chrome.');
+  showNoGL(TR('Игра не запустилась'), TR('Ошибка: ') + e.message + TR('. Чаще всего помогает включить аппаратное ускорение в браузере или открыть игру в Chrome.'));
 });

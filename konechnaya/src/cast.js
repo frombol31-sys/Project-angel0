@@ -1,19 +1,20 @@
 // Персонажи для интро и встреч: перекрашенная модель героя + аксессуары (кепка, фуражка, жилет, хвост...)
+import { TR } from '../../shared/i18n.js';
 import * as THREE from 'three';
 import { PlayerModel } from './player.js';
 
 const M = (c, r = 0.7, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
 
 export const CAST = {
-  hero: { name: 'ТЫ', role: 'живёшь на Конечной, без документов', keep: true, acc: [], prop: null },
-  lexa: { name: 'ЛЁХА', role: 'только на старых записях · 2015', top: 0xb3202a, top2: 0x7e141b, pants: 0x1d1f24, skin: 0xd9a888, shoe: 0xf0f0f0, acc: ['cap', 'stripes'], prop: 'phone' },
-  driver: { name: 'ПЕТРОВИЧ', role: 'машинист электрички', top: 0x1f2c48, top2: 0x16203a, pants: 0x1a2236, skin: 0xc48d6c, shoe: 0x111111, acc: ['peak', 'mustache'], prop: 'lamp' },
-  duty: { name: 'ГАЛИНА', role: 'дежурная по станции', top: 0x2a2e36, top2: 0x22252c, pants: 0x20232a, skin: 0xe2b49a, shoe: 0x222222, acc: ['vest', 'bun'], prop: 'flag' },
-  guard: { name: 'СЕРЁГА', role: 'охрана вокзала', top: 0x111214, top2: 0x0b0b0c, pants: 0x131416, skin: 0xb98463, shoe: 0x0a0a0a, acc: ['beanie', 'badge'], prop: null },
-  valera: { name: 'ДЕД ВАЛЕРА', role: 'живёт в будке за вокзалом', top: 0x4a3b2a, top2: 0x3a2e21, pants: 0x2b2a26, skin: 0xc28f72, shoe: 0x1a1612, acc: ['beanie', 'mustache'], prop: null },
-  sci: { name: 'МАРИНА', role: 'ведущий инженер AI PROTOCOL', top: 0xeef1f4, top2: 0xd9dde1, pants: 0x2a3040, skin: 0xe6bca2, shoe: 0x202020, acc: ['bun', 'glasses'], prop: null },
-  dir: { name: 'ДИРЕКТОР', role: 'программа AI PROTOCOL', top: 0x15171b, top2: 0x0f1013, pants: 0x15171b, skin: 0xd2a48a, shoe: 0x0a0a0a, acc: ['badge'], prop: null },
-  vika: { name: 'ВИКА', role: 'монтажёр, снимает всё', top: 0xe6c21a, top2: 0xc9a612, pants: 0x2b3450, skin: 0xe8bfa4, shoe: 0xd8d8d8, acc: ['ponytail', 'glasses'], prop: 'camera' },
+  hero: { name: TR('ТЫ'), role: TR('живёшь на Конечной, без документов'), keep: true, acc: [], prop: null },
+  lexa: { name: TR('ЛЁХА'), role: TR('только на старых записях · 2015'), top: 0xb3202a, top2: 0x7e141b, pants: 0x1d1f24, skin: 0xd9a888, shoe: 0xf0f0f0, acc: ['cap', 'stripes'], prop: 'phone' },
+  driver: { name: TR('ПЕТРОВИЧ'), role: TR('машинист электрички'), top: 0x1f2c48, top2: 0x16203a, pants: 0x1a2236, skin: 0xc48d6c, shoe: 0x111111, acc: ['peak', 'mustache'], prop: 'lamp' },
+  duty: { name: TR('ГАЛИНА'), role: TR('дежурная по станции'), top: 0x2a2e36, top2: 0x22252c, pants: 0x20232a, skin: 0xe2b49a, shoe: 0x222222, acc: ['vest', 'bun'], prop: 'flag' },
+  guard: { name: TR('СЕРЁГА'), role: TR('охрана вокзала'), top: 0x111214, top2: 0x0b0b0c, pants: 0x131416, skin: 0xb98463, shoe: 0x0a0a0a, acc: ['beanie', 'badge'], prop: null },
+  valera: { name: TR('ДЕД ВАЛЕРА'), role: TR('живёт в будке за вокзалом'), top: 0x4a3b2a, top2: 0x3a2e21, pants: 0x2b2a26, skin: 0xc28f72, shoe: 0x1a1612, acc: ['beanie', 'mustache'], prop: null },
+  sci: { name: TR('МАРИНА'), role: TR('ведущий инженер AI PROTOCOL'), top: 0xeef1f4, top2: 0xd9dde1, pants: 0x2a3040, skin: 0xe6bca2, shoe: 0x202020, acc: ['bun', 'glasses'], prop: null },
+  dir: { name: TR('ДИРЕКТОР'), role: TR('программа AI PROTOCOL'), top: 0x15171b, top2: 0x0f1013, pants: 0x15171b, skin: 0xd2a48a, shoe: 0x0a0a0a, acc: ['badge'], prop: null },
+  vika: { name: TR('ВИКА'), role: TR('монтажёр, снимает всё'), top: 0xe6c21a, top2: 0xc9a612, pants: 0x2b3450, skin: 0xe8bfa4, shoe: 0xd8d8d8, acc: ['ponytail', 'glasses'], prop: 'camera' },
 };
 
 // Собирает персонажа. Все меши получают слой 2 — для цветной маски в интро.

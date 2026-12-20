@@ -1,5 +1,6 @@
 // Загрузочный экран: нарисованные кодом иллюстрации в духе комикса,
 // медленный наезд камеры, смена слайдов, подсказки и «нажми любую клавишу».
+import { TR } from '../../shared/i18n.js';
 const W = 1600, H = 900;
 const rnd = (() => { let s = 1337; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
 
@@ -185,24 +186,24 @@ function artCity() {
 }
 
 const TIPS = [
-  'Хватайся двумя руками: ЛКМ и ПКМ. Одной рукой хват кончается вдвое быстрее.',
-  'Чтобы залезть на крышу — повисни на поручне и зажми W (на телефоне — «Наверх ↑» или стик вверх).',
-  'Не цепляйся на ходу быстрее 34 км/ч: может вырвать руку. Выше 60 — верная смерть.',
-  'Контактный провод под 3 кВ. На крыше не вставай во весь рост под проводом.',
-  'Холод убивает медленнее поезда, но наверняка. Следи за полоской «Тепло».',
-  'Дрова лежат у лесополосы за вагоном. Каждый день появляются новые.',
-  'Металлолом вдоль путей сдаётся в любом ларьке. Это твои единственные деньги.',
-  'Горячий чай (Q) греет и возвращает хват.',
-  'Ночью электрички не ходят — только товарняки. Ровно с 0:45 до 5:00.',
-  'Телефон — Tab. Там расписание и заметки по сюжету.',
-  'Ватник в ларьке — лучшая покупка зимой: тепло уходит вдвое медленнее.',
-  'Всё это — игра. В жизни зацеп убивает тех, кто «умеет».',
+  TR('Хватайся двумя руками: ЛКМ и ПКМ. Одной рукой хват кончается вдвое быстрее.'),
+  TR('Чтобы залезть на крышу — повисни на поручне и зажми W (на телефоне — «Наверх ↑» или стик вверх).'),
+  TR('Не цепляйся на ходу быстрее 34 км/ч: может вырвать руку. Выше 60 — верная смерть.'),
+  TR('Контактный провод под 3 кВ. На крыше не вставай во весь рост под проводом.'),
+  TR('Холод убивает медленнее поезда, но наверняка. Следи за полоской «Тепло».'),
+  TR('Дрова лежат у лесополосы за вагоном. Каждый день появляются новые.'),
+  TR('Металлолом вдоль путей сдаётся в любом ларьке. Это твои единственные деньги.'),
+  TR('Горячий чай (Q) греет и возвращает хват.'),
+  TR('Ночью электрички не ходят — только товарняки. Ровно с 0:45 до 5:00.'),
+  TR('Телефон — Tab. Там расписание и заметки по сюжету.'),
+  TR('Ватник в ларьке — лучшая покупка зимой: тепло уходит вдвое медленнее.'),
+  TR('Всё это — игра. В жизни зацеп убивает тех, кто «умеет».'),
 ];
 
 export class Loader {
   constructor(root) {
     this.root = root;
-    root.innerHTML = `<div class="ld-art"><canvas></canvas></div>
+    root.innerHTML = TR`<div class="ld-art"><canvas></canvas></div>
       <div class="ld-cap"></div>
       <div class="ld-tip"><b>Совет</b><span></span></div>
       <div class="ld-logo"><svg viewBox="0 0 100 88"><rect x="6" y="10" width="88" height="68" rx="8" fill="#e8eef3" stroke="#111" stroke-width="6"/><rect x="22" y="38" width="56" height="12" fill="#111"/><path d="M50 18v10M50 60v10" stroke="#111" stroke-width="6"/></svg><span>КОНЕЧНАЯ</span></div>
@@ -217,7 +218,7 @@ export class Loader {
     this.cap = root.querySelector('.ld-cap');
     this.any = root.querySelector('.ld-any');
     this.arts = [];
-    this.caps = ['Конечная', 'Зима 2040', 'Состав без номера', 'Минус восемнадцать', '23:58'];
+    this.caps = [TR('Конечная'), TR('Зима 2040'), TR('Состав без номера'), TR('Минус восемнадцать'), '23:58'];
     this.makers = [artRoof, artLights, artHand, artCity];
     this.t0 = performance.now();
     this.listenSkip();
@@ -233,7 +234,7 @@ export class Loader {
   resize() { const d = Math.min(devicePixelRatio || 1, 1.5); this.cv.width = innerWidth * d; this.cv.height = innerHeight * d; }
   nextTip() { this.tip.textContent = TIPS[this.tipI++ % TIPS.length]; }
   more() { if (this.arts.length < this.makers.length) this.arts.push(this.makers[this.arts.length]()); }
-  set(text, pct) { this.st.textContent = text + (this.skip ? ' · сейчас начнём' : ''); if (pct != null) this.bar.style.width = pct + '%'; this.more(); }
+  set(text, pct) { this.st.textContent = text + (this.skip ? TR(' · сейчас начнём') : ''); if (pct != null) this.bar.style.width = pct + '%'; this.more(); }
   draw(art, t, alpha, dir) {
     const g = this.g, cw = this.cv.width, ch = this.cv.height;
     const s = Math.max(cw / W, ch / H) * (1.08 + t * 0.1);
@@ -263,7 +264,7 @@ export class Loader {
       e.stopImmediatePropagation();
       if (e.type !== 'keydown') { const eat = (c) => { c.stopImmediatePropagation(); c.preventDefault(); }; addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => removeEventListener('click', eat, true), 700); }
       this.skip = true;
-      if (this.ready) this.ready(); else this.st.textContent = 'Загрузка… сейчас начнём';
+      if (this.ready) this.ready(); else this.st.textContent = TR('Загрузка… сейчас начнём');
     };
     for (const t of ['keydown', 'pointerdown', 'touchstart']) addEventListener(t, this.onSkip, { capture: true, passive: false });
   }

@@ -1,3 +1,4 @@
+import { TR } from '../../shared/i18n.js';
 import * as THREE from 'three';
 import {
   STATION_SPACING, PLATFORM_H, PLATFORM_HALF_W, WIRE_Y, GRAVITY, stationIndexAt, stationName, clamp,
@@ -5,30 +6,30 @@ import {
 import { GameClock, makeTasks, doneLine } from './clock.js';
 
 export const CATS = [
-  { id: 'food', name: 'Еда' },
-  { id: 'wear', name: 'Одежда' },
-  { id: 'hands', name: 'Руки' },
-  { id: 'safe', name: 'Защита' },
-  { id: 'use', name: 'В дорогу' },
+  { id: 'food', name: TR('Еда') },
+  { id: 'wear', name: TR('Одежда') },
+  { id: 'hands', name: TR('Руки') },
+  { id: 'safe', name: TR('Защита') },
+  { id: 'use', name: TR('В дорогу') },
 ];
 // ларёк на станции в 2040-м: еда, тёплые вещи, кое-что для зацепа. Деньги — за сданный металлолом.
 export const ITEMS = [
-  { id: 'bread', cat: 'food', icon: 'can', name: 'Батон и кефир', fx: 'Сытость +35', desc: 'Съешь сразу, у ларька. Самое дешёвое, что тут есть.', price: 40, consumable: true, food: 35 },
-  { id: 'stew', cat: 'food', icon: 'can', name: 'Тушёнка и хлеб', fx: 'Сытость +70', desc: 'Банку можно разогреть на бочке, но и холодной сойдёт.', price: 95, consumable: true, food: 70 },
-  { id: 'jacket', cat: 'wear', icon: 'coat', name: 'Ватник', fx: 'Тепло уходит вдвое медленнее', desc: 'Старый рабочий ватник с чужим логотипом. Пахнет соляркой, зато греет.', price: 260 },
-  { id: 'sneakers', cat: 'wear', icon: 'shoe', name: 'Кроссовки б/у', fx: 'Бег 22 → 27 км/ч', desc: 'Почти целые. Легче догнать поезд, который уже тронулся.', price: 180 },
-  { id: 'gloves', cat: 'hands', icon: 'glove', name: 'Рабочие перчатки', fx: 'Хват −35% расхода, теплее', desc: 'Строительные перчатки с резиновым напылением. На морозе без них пальцы не держат поручень.', price: 120 },
-  { id: 'chalk', cat: 'hands', icon: 'chalk', name: 'Магнезия', fx: 'Зона хвата ×1.5', desc: 'Мешочек с магнезией. Пальцы не скользят по обледеневшему поручню.', price: 90 },
-  { id: 'hook', cat: 'hands', icon: 'hook', name: 'Крюк-карабин', fx: 'Рука длиннее на 0.6 м', desc: 'Карабин на коротком стропе. Достаёшь до поручня, до которого рукой не дотянуться.', price: 300 },
-  { id: 'helmet', cat: 'safe', icon: 'helmet', name: 'Каска', fx: 'Безопасный прыжок до 38 км/ч', desc: 'Строительная каска с ремнём. Без неё прыгать можно максимум на 22 км/ч.', price: 220 },
-  { id: 'pads', cat: 'safe', icon: 'pads', name: 'Наколенники', fx: 'Урон от падения −40%', desc: 'Пластиковые щитки. Падать на лёд всё равно больно, но кости целы.', price: 160 },
-  { id: 'drink', cat: 'use', icon: 'can', name: 'Горячий чай в термосе', fx: '+60 хвата, +30 тепла', desc: 'Выпить прямо на ходу. Клавиша Q.', price: 35, consumable: true },
-  { id: 'medkit', cat: 'use', icon: 'med', name: 'Аптечка', fx: '+50 здоровья', desc: 'Бинт, жгут и обезболивающее. Клавиша H.', price: 80, consumable: true },
+  { id: 'bread', cat: 'food', icon: 'can', name: TR('Батон и кефир'), fx: TR('Сытость +35'), desc: TR('Съешь сразу, у ларька. Самое дешёвое, что тут есть.'), price: 40, consumable: true, food: 35 },
+  { id: 'stew', cat: 'food', icon: 'can', name: TR('Тушёнка и хлеб'), fx: TR('Сытость +70'), desc: TR('Банку можно разогреть на бочке, но и холодной сойдёт.'), price: 95, consumable: true, food: 70 },
+  { id: 'jacket', cat: 'wear', icon: 'coat', name: TR('Ватник'), fx: TR('Тепло уходит вдвое медленнее'), desc: TR('Старый рабочий ватник с чужим логотипом. Пахнет соляркой, зато греет.'), price: 260 },
+  { id: 'sneakers', cat: 'wear', icon: 'shoe', name: TR('Кроссовки б/у'), fx: TR('Бег 22 → 27 км/ч'), desc: TR('Почти целые. Легче догнать поезд, который уже тронулся.'), price: 180 },
+  { id: 'gloves', cat: 'hands', icon: 'glove', name: TR('Рабочие перчатки'), fx: TR('Хват −35% расхода, теплее'), desc: TR('Строительные перчатки с резиновым напылением. На морозе без них пальцы не держат поручень.'), price: 120 },
+  { id: 'chalk', cat: 'hands', icon: 'chalk', name: TR('Магнезия'), fx: TR('Зона хвата ×1.5'), desc: TR('Мешочек с магнезией. Пальцы не скользят по обледеневшему поручню.'), price: 90 },
+  { id: 'hook', cat: 'hands', icon: 'hook', name: TR('Крюк-карабин'), fx: TR('Рука длиннее на 0.6 м'), desc: TR('Карабин на коротком стропе. Достаёшь до поручня, до которого рукой не дотянуться.'), price: 300 },
+  { id: 'helmet', cat: 'safe', icon: 'helmet', name: TR('Каска'), fx: TR('Безопасный прыжок до 38 км/ч'), desc: TR('Строительная каска с ремнём. Без неё прыгать можно максимум на 22 км/ч.'), price: 220 },
+  { id: 'pads', cat: 'safe', icon: 'pads', name: TR('Наколенники'), fx: TR('Урон от падения −40%'), desc: TR('Пластиковые щитки. Падать на лёд всё равно больно, но кости целы.'), price: 160 },
+  { id: 'drink', cat: 'use', icon: 'can', name: TR('Горячий чай в термосе'), fx: TR('+60 хвата, +30 тепла'), desc: TR('Выпить прямо на ходу. Клавиша Q.'), price: 35, consumable: true },
+  { id: 'medkit', cat: 'use', icon: 'med', name: TR('Аптечка'), fx: TR('+50 здоровья'), desc: TR('Бинт, жгут и обезболивающее. Клавиша H.'), price: 80, consumable: true },
 ];
 
 const POS_MULT = { side: 1.0, coupler: 0.8, tail: 1.3, roof: 2.0 };
 const GRIP_MULT = { side: 1.0, coupler: 0.55, tail: 0.85, roof: 0.35 };
-const POS_NAME = { side: 'на поручне', coupler: 'на сцепке', tail: 'на хвосте', roof: 'на крыше' };
+const POS_NAME = { side: TR('на поручне'), coupler: TR('на сцепке'), tail: TR('на хвосте'), roof: TR('на крыше') };
 
 const tmp = { x: 0, y: 0, z: 0 };
 const ga = new THREE.Vector3(), gb = new THREE.Vector3(), sh = new THREE.Vector3(), hp = new THREE.Vector3(), q = new THREE.Vector3(), cp = new THREE.Vector3();
@@ -96,7 +97,7 @@ export class Game {
     if (text) this.addLog(text, amount);
   }
   flushRide() {
-    if (this.rideEarn >= 1) this.addLog(`Поездка: «${this.rideName}»`, this.rideEarn);
+    if (this.rideEarn >= 1) this.addLog(TR`Поездка: «${this.rideName}»`, this.rideEarn);
     this.rideEarn = 0;
   }
   newDay(d) {
@@ -131,9 +132,9 @@ export class Game {
       if (task.prog >= task.goal) {
         task.done = true; task.doneLine = doneLine();
         this.money += task.reward;
-        this.addLog(`Задание: ${task.text}`, task.reward);
+        this.addLog(TR`Задание: ${task.text}`, task.reward);
         this.audio.coin();
-        this.ui.toast(`Задание выполнено: ${task.text} · +${task.reward} ₽`, 'money');
+        this.ui.toast(TR`Задание выполнено: ${task.text} · +${task.reward} ₽`, 'money');
         if (this.onMessage) this.onMessage();
         this.save();
       }
@@ -184,17 +185,17 @@ export class Game {
     const it = ITEMS.find((i) => i.id === id);
     if (!it) return false;
     if (!it.consumable && this.owned.has(id)) return false;
-    if (it.req && !this.owned.has(it.req)) { this.audio.denied(); this.ui.toast(`Сначала купи: ${ITEMS.find((i) => i.id === it.req).name}`, 'bad'); return false; }
-    if (this.money < it.price) { this.audio.denied(); this.ui.toast('Не хватает денег', 'bad'); return false; }
+    if (it.req && !this.owned.has(it.req)) { this.audio.denied(); this.ui.toast(TR`Сначала купи: ${ITEMS.find((i) => i.id === it.req).name}`, 'bad'); return false; }
+    if (this.money < it.price) { this.audio.denied(); this.ui.toast(TR('Не хватает денег'), 'bad'); return false; }
     this.money -= it.price;
-    this.addLog(`Покупка: ${it.name}`, -it.price);
-    if (it.food) { if (this.surv) this.surv.eat(it.food); this.audio.buy(); this.ui.toast(`${it.name}: сытость +${it.food}`, 'good'); this.save(); return true; }
+    this.addLog(TR`Покупка: ${it.name}`, -it.price);
+    if (it.food) { if (this.surv) this.surv.eat(it.food); this.audio.buy(); this.ui.toast(TR`${it.name}: сытость +${it.food}`, 'good'); this.save(); return true; }
     if (it.id === 'drink') this.drinks++;
     else if (it.id === 'medkit') this.medkits++;
     else this.owned.add(id);
     this.model.equip(this.owned);
     this.audio.buy();
-    this.ui.toast(`Куплено: ${it.name}`, 'good');
+    this.ui.toast(TR`Куплено: ${it.name}`, 'good');
     this.save();
     return true;
   }
@@ -202,12 +203,12 @@ export class Game {
   useDrink() {
     if (this.drinks <= 0 || this.mode === 'dead') return;
     this.drinks--; this.grip = Math.min(100, this.grip + 60); if (this.surv) this.surv.warm(30);
-    this.audio.tone(500, 0.15, 0.12, 'triangle'); this.ui.toast('Горячий чай: +60 хвата, +30 тепла', 'good'); this.save();
+    this.audio.tone(500, 0.15, 0.12, 'triangle'); this.ui.toast(TR('Горячий чай: +60 хвата, +30 тепла'), 'good'); this.save();
   }
   useMedkit() {
     if (this.medkits <= 0 || this.mode === 'dead' || this.hp >= 100) return;
     this.medkits--; this.hp = Math.min(100, this.hp + 50);
-    this.audio.tone(700, 0.2, 0.12, 'triangle'); this.ui.toast('Аптечка: +50 здоровья', 'good'); this.save();
+    this.audio.tone(700, 0.2, 0.12, 'triangle'); this.ui.toast(TR('Аптечка: +50 здоровья'), 'good'); this.save();
   }
 
   worldVel(out) {
@@ -233,7 +234,7 @@ export class Game {
     const lost = Math.floor(this.money * 0.1);
     this.money -= lost;
     this.flushRide();
-    if (lost > 0) this.addLog('Лечение и штраф', -lost);
+    if (lost > 0) this.addLog(TR('Лечение и штраф'), -lost);
     this.carrier = null; this.attach = null; this.ridingTrain = null; this.hands = [null, null];
     this.combo = 1; this.comboT = 0;
     this.save();
@@ -246,15 +247,15 @@ export class Game {
     this.p.set(k * STATION_SPACING + 12, PLATFORM_H, 0);
     this.vel.set(0, 0, 0);
     this.hp = 100; this.grip = 100; this.mode = 'walk'; this.carrier = null; this.attach = null; this.crouch = false; this.hands = [null, null];
-    this.ui.toast(`Ты на станции «${stationName(k)}»`);
+    this.ui.toast(TR`Ты на станции «${stationName(k)}»`);
     if (this.surv) this.surv.respawned();
   }
 
   trick(name, base) {
     const bonus = Math.round(base * this.combo * this.moneyMul);
-    this.earn(bonus, `Трюк: ${name}`);
+    this.earn(bonus, TR`Трюк: ${name}`);
     this.today.tricks++;
-    if (name === 'Залез на крышу' && this.attach && this.attach.train.v > 3) this.today.climb = 1;
+    if (name === TR('Залез на крышу') && this.attach && this.attach.train.v > 3) this.today.climb = 1;
     this.combo = Math.min(5, this.combo + 0.5);
     this.comboT = 20;
     this.audio.coin();
@@ -276,25 +277,25 @@ export class Game {
       if (ps != null && ps > 0 && s <= 0) {
         const lat = Math.abs(this.p.z - o.z);
         const rel = Math.abs(o.velX() - t.velX()) * 3.6;
-        if (lat < 4.2 && rel > 60) { this.trick(lat < 2.6 ? 'На волоске!' : 'Встречный рядом', rel * (lat < 2.6 ? 2.2 : 1.2)); this.ui.shake = 1; }
+        if (lat < 4.2 && rel > 60) { this.trick(lat < 2.6 ? TR('На волоске!') : TR('Встречный рядом'), rel * (lat < 2.6 ? 2.2 : 1.2)); this.ui.shake = 1; }
       }
     }
     // Селфи на ходу (держи R)
     if (input.selfie && v > 30 && this.selfieCd <= 0) {
       this.selfieT += dt;
-      this.warning = this.warning || `Селфи… держи руку (${Math.max(0, 1.6 - this.selfieT).toFixed(1)} с)`;
+      this.warning = this.warning || TR`Селфи… держи руку (${Math.max(0, 1.6 - this.selfieT).toFixed(1)} с)`;
       if (this.selfieT >= 1.6) {
         this.selfieT = 0; this.selfieCd = 12;
         const danger = (kind === 'roof' ? 1.6 : kind === 'tail' ? 1.3 : 1) * (this.owned.has('camera2') ? 1.5 : 1);
         this.ui.photo();
         this.audio.tone(2400, 0.05, 0.15, 'square'); this.audio.burst({ dur: 0.08, f: 4000, vol: 0.2 });
-        this.trick('Селфи на ' + Math.round(v) + ' км/ч', v * 1.2 * danger);
+        this.trick(TR('Селфи на ') + Math.round(v) + TR(' км/ч'), v * 1.2 * danger);
       }
     } else this.selfieT = 0;
     // Сёрфинг: стоять на крыше в полный рост
     if (kind === 'roof' && !this.crouch && v > 50) {
       this.surfT += dt;
-      if (this.surfT > 3) { this.surfT = -2; this.trick('Сёрфинг на крыше', v * 2); }
+      if (this.surfT > 3) { this.surfT = -2; this.trick(TR('Сёрфинг на крыше'), v * 2); }
     } else if (this.surfT > 0) this.surfT = 0; else this.surfT = Math.min(0, this.surfT + dt);
   }
 
@@ -323,7 +324,7 @@ export class Game {
     if (this.surv && this.surv.interact()) return;
     if (this.mode === 'walk' && !this.carrier && this.world.kioskNear(this.p)) {
       const sold = this.surv ? this.surv.sellScrap() : 0;
-      if (sold) { this.audio.coin(); this.ui.toast(`Сдал металлолом: +${sold} ₽`, 'money'); }
+      if (sold) { this.audio.coin(); this.ui.toast(TR`Сдал металлолом: +${sold} ₽`, 'money'); }
       this.ui.openShop();
     }
   }
@@ -419,7 +420,7 @@ export class Game {
       if (Math.random() < (rel - 34) / 26 + 0.2) {
         this.damage(30, { cause: 'hit', train: train.type.name, speed: rel });
         if (this.mode === 'dead') return;
-        this.ui.toast(`Руку вырвало на ${Math.round(rel)} км/ч!`, 'bad');
+        this.ui.toast(TR`Руку вырвало на ${Math.round(rel)} км/ч!`, 'bad');
         this.audio.thud(0.6);
         this.vel.x += (train.velX() - wv.x) * 0.3;
         this.regrabT = 0.8; this.dropHand = true;
@@ -437,8 +438,8 @@ export class Game {
     this.attachTo(train, pt);
     this.hands[i] = this.makeHold(train, pt, b.kind, b.mark);
     this.hangY = b.kind === 'rail' ? clamp(Math.max(footY, this.hands[i].y - 1.72), 1.0, 2.2) : 1.12;
-    if (rel > 8) this.trick((air ? 'Зацеп в прыжке' : 'Зацеп на ходу') + ` · ${Math.round(rel)} км/ч`, 20 + rel * (air ? 4.5 : 3));
-    else if (air) this.trick('Зацеп в прыжке', 25);
+    if (rel > 8) this.trick((air ? TR('Зацеп в прыжке') : TR('Зацеп на ходу')) + TR` · ${Math.round(rel)} км/ч`, 20 + rel * (air ? 4.5 : 3));
+    else if (air) this.trick(TR('Зацеп в прыжке'), 25);
   }
 
   attachTo(train, pt) {
@@ -450,7 +451,7 @@ export class Game {
     this.crouch = false;
     if (this.ridingTrain !== train) { this.ridingTrain = train; this.rideDist = 0; }
     this.audio.burst({ dur: 0.1, f: 1500, vol: 0.25 });
-    if (!this.best.firstRide) { this.best.firstRide = true; this.ui.toast('Первый зацеп! Держись крепче.', 'good'); }
+    if (!this.best.firstRide) { this.best.firstRide = true; this.ui.toast(TR('Первый зацеп! Держись крепче.'), 'good'); }
   }
 
   release() {
@@ -475,7 +476,7 @@ export class Game {
     this.carrier = train; this.onGround = true; this.mode = 'walk'; this.crouch = true; this.attach = null;
     this.hands = [null, null]; this.roofCar = pt.car;
     this.holdStill = true; // W ещё зажата после подъёма — не уходим с крыши, пока не отпустишь
-    this.ui.toast('Ты на крыше. Не вставай — над тобой 3000 вольт!', 'warn');
+    this.ui.toast(TR('Ты на крыше. Не вставай — над тобой 3000 вольт!'), 'warn');
   }
 
   // Машина на крыше которой мы стоим/можем стоять
@@ -519,8 +520,8 @@ export class Game {
     if (this.mode === 'walk') this.reachFor(aim, input); else if (this.mode !== 'hang') this.reachMark = null;
     if (this.mode === 'walk' && !this.prompt && this.reachMark && this.reachMark.d < 2.5) {
       this.prompt = this.hand
-        ? (this.reachMark.d < this.catchR * 2.5 ? 'Ещё чуть-чуть — дотянись до поручня!' : 'Наведи руку на поручень')
-        : (this.touch ? 'Жми «Л» или «П» и дотянись рукой до поручня' : 'Зажми ЛКМ (правая рука) или ПКМ (левая) и дотянись до поручня');
+        ? (this.reachMark.d < this.catchR * 2.5 ? TR('Ещё чуть-чуть — дотянись до поручня!') : TR('Наведи руку на поручень'))
+        : (this.touch ? TR('Жми «Л» или «П» и дотянись рукой до поручня') : TR('Зажми ЛКМ (правая рука) или ПКМ (левая) и дотянись до поручня'));
     }
     this.updateHandTargets(aim, input);
 
@@ -551,9 +552,9 @@ export class Game {
       if (t.flags.arrived) {
         if (this.rideDist > 400 && this.moneyMul > 0) {
           const bonus = Math.round((50 + this.rideDist * 0.04) * t.type.mult * POS_MULT[kind] * this.moneyMul);
-          this.earn(bonus, `Доехал до «${stationName(stationIndexAt(t.x))}»`);
+          this.earn(bonus, TR`Доехал до «${stationName(stationIndexAt(t.x))}»`);
           this.audio.coin();
-          this.ui.toast(`Доехал до «${stationName(stationIndexAt(t.x))}» ${POS_NAME[kind]}: +${bonus} ₽`, 'money');
+          this.ui.toast(TR`Доехал до «${stationName(stationIndexAt(t.x))}» ${POS_NAME[kind]}: +${bonus} ₽`, 'money');
           this.rideDist = 0;
           this.save();
         }
@@ -599,7 +600,7 @@ export class Game {
     for (let i = 0; i < 2; i++) if (this.hands[i] && !input.hands[i] && prev[i]) { this.hands[i] = null; this.audio.burst({ dur: 0.05, f: 900, vol: 0.08 }); }
     this.prevHands = [input.hands[0], input.hands[1]];
     if (input.jump || this.holdCount === 0) {
-      if (!input.jump) this.ui.toast('Отпустил поручень');
+      if (!input.jump) this.ui.toast(TR('Отпустил поручень'));
       this.autoClimb = false;
       this.release();
       return;
@@ -648,7 +649,7 @@ export class Game {
     if (this.hands[0] && this.hands[1] && this.hands[0].kind === 'roof' && this.hands[1].kind === 'roof') {
       this.mode = 'climb'; this.climbT = 0; this.climbY0 = this.p.y; this.autoClimb = false;
       this.audio.burst({ dur: 0.25, f: 600, vol: 0.22 });
-      this.trick('Залез на крышу', 15 + train.v * 3.6 * 0.5);
+      this.trick(TR('Залез на крышу'), 15 + train.v * 3.6 * 0.5);
       return;
     }
     // тело висит под руками, ногами стоит на подножке или упирается в борт
@@ -670,19 +671,19 @@ export class Game {
     else drain = 0.8 * (1 + v / 80) * train.type.grip * GRIP_MULT[ap.kind] * this.gripMul * this.rainGrip * (this.selfieT > 0 ? 2.5 : 1) * (one || this.phoneOpen ? 2 : 1);
     this.grip = clamp(this.grip - drain * dt, 0, 100);
     if (this.grip <= 0) {
-      this.ui.toast('Руки соскользнули!', 'bad');
+      this.ui.toast(TR('Руки соскользнули!'), 'bad');
       this.release();
       return;
     }
-    if (this.grip < 25) this.warning = 'Хват на исходе! Q — энергетик, Пробел — спрыгнуть';
-    else if (this.phoneOpen && train.v > 3) this.warning = 'Телефон в руке — держишься одной! Хват тает вдвое быстрее';
-    else if (one && train.v > 3) this.warning = this.touch ? 'Держишься одной рукой! Хватайся второй' : 'Держишься одной рукой! Хватайся второй';
+    if (this.grip < 25) this.warning = TR('Хват на исходе! Q — энергетик, Пробел — спрыгнуть');
+    else if (this.phoneOpen && train.v > 3) this.warning = TR('Телефон в руке — держишься одной! Хват тает вдвое быстрее');
+    else if (one && train.v > 3) this.warning = this.touch ? TR('Держишься одной рукой! Хватайся второй') : TR('Держишься одной рукой! Хватайся второй');
     const roofOk = ap.side !== 0;
     this.prompt = one
-      ? (this.touch ? 'Вторая рука — «Л»/«П» · Отпустишь обе — сорвёшься' : 'Хватайся второй рукой · отпустишь обе — сорвёшься')
+      ? (this.touch ? TR('Вторая рука — «Л»/«П» · Отпустишь обе — сорвёшься') : TR('Хватайся второй рукой · отпустишь обе — сорвёшься'))
       : roofOk
-        ? (this.touch ? '«Наверх» или стик вверх — залезть на крышу' : 'W или F — залезть на крышу · Пробел — спрыгнуть')
-        : 'Пробел — спрыгнуть';
+        ? (this.touch ? TR('«Наверх» или стик вверх — залезть на крышу') : TR('W или F — залезть на крышу · Пробел — спрыгнуть'))
+        : TR('Пробел — спрыгнуть');
   }
 
   updateWalk(dt, input, camYaw) {
@@ -730,10 +731,10 @@ export class Game {
         const a = Math.pow(Math.max(0, v - 30) / 50, 2) * (this.crouch ? 2.5 : 5.5);
         this.vel.x -= this.carrier.dir * a * dt;
         if (!this.crouch) { this.vel.z += (Math.random() - 0.5) * a * 0.6 * dt; }
-        if (a > 2) this.warning = this.warning || 'Встречный ветер сносит! Пригнись (C)';
+        if (a > 2) this.warning = this.warning || TR('Встречный ветер сносит! Пригнись (C)');
       } else {
         this.grip = clamp(this.grip - 0.8 * (1 + v / 80) * this.carrier.type.grip * GRIP_MULT.roof * this.gripMul * this.rainGrip * dt, 0, 100);
-        if (this.grip <= 0) this.ui.toast('Хват кончился — тебя сдувает!', 'bad');
+        if (this.grip <= 0) this.ui.toast(TR('Хват кончился — тебя сдувает!'), 'bad');
       }
     }
     if (input.jump && this.onGround) { this.vel.y = this.crouch ? 4.2 : 5.6; this.onGround = false; this.audio.burst({ dur: 0.08, f: 400, vol: 0.12 }); }
@@ -751,7 +752,7 @@ export class Game {
         this.landed(impact, -this.vel.y, { cause: 'fall', speed: impact });
         this.vel.y = 0; this.onGround = true;
         if (this.ridingTrain !== sup.t) { this.ridingTrain = sup.t; this.rideDist = 0; }
-        if (this.mode !== 'dead' && this.leftRoof && this.leftRoof.t === sup.t && this.leftRoof.i !== sup.i && sup.t.v > 8) this.trick('Прыжок через вагон', 60 + sup.t.v * 3.6 * 1.5);
+        if (this.mode !== 'dead' && this.leftRoof && this.leftRoof.t === sup.t && this.leftRoof.i !== sup.i && sup.t.v > 8) this.trick(TR('Прыжок через вагон'), 60 + sup.t.v * 3.6 * 1.5);
         this.leftRoof = null; this.roofCar = sup.i;
       }
     } else {
@@ -811,13 +812,13 @@ export class Game {
     if (this.carrier && this.onGround) this.roofHazards(dt);
 
     // подсказки
-    if (this.world.kioskNear(this.p) && !this.carrier) this.prompt = this.touch ? 'Магазин — кнопка «Ларёк»' : 'E — магазин снаряжения «Снаряга»';
+    if (this.world.kioskNear(this.p) && !this.carrier) this.prompt = this.touch ? TR('Магазин — кнопка «Ларёк»') : TR('E — магазин снаряжения «Снаряга»');
     if (input.crouchToggle) {
       // встать под проводом = мгновенная смерть: просим нажать второй раз
       const standD = this.carrier ? Math.hypot(this.p.z - this.carrier.z, WIRE_Y - (this.p.y + 1.8)) : 9;
       if (this.crouch && this.carrier && standD < 0.9 && !(this.standConfirmT > 0)) {
         this.standConfirmT = 1.5;
-        this.ui.toast('Над головой провод 3000 В! Нажми ещё раз, если точно хочешь встать', 'warn');
+        this.ui.toast(TR('Над головой провод 3000 В! Нажми ещё раз, если точно хочешь встать'), 'warn');
       } else { this.crouch = !this.crouch; this.standConfirmT = 0; }
     }
     if (this.standConfirmT > 0) this.standConfirmT -= dt;
@@ -828,7 +829,7 @@ export class Game {
     if (dmg > 2) {
       this.audio.thud(Math.min(1, dmg / 60));
       this.damage(dmg, cause);
-      if (this.mode !== 'dead' && dmg > 10) this.ui.toast(`Жёсткое падение на ${Math.round(hsKmh)} км/ч: −${Math.round(dmg)} HP`, 'bad');
+      if (this.mode !== 'dead' && dmg > 10) this.ui.toast(TR`Жёсткое падение на ${Math.round(hsKmh)} км/ч: −${Math.round(dmg)} HP`, 'bad');
     } else if (vs > 4) this.audio.thud(0.25);
   }
 
@@ -843,23 +844,23 @@ export class Game {
       for (const px of t.cars[i].panto) {
         const wx = t.carCenterX(i) + t.dir * px;
         if (Math.abs(this.p.x - wx) < 1.3 && Math.abs(dz) < 1.15) { this.arc(); this.die({ cause: 'pantograph', obj: t }); return; }
-        if (Math.abs(this.p.x - wx) < 6 && Math.abs(dz) < 1.6) this.warning = 'Токоприёмник! Не подходи — убьёт током';
+        if (Math.abs(this.p.x - wx) < 6 && Math.abs(dz) < 1.6) this.warning = TR('Токоприёмник! Не подходи — убьёт током');
       }
     }
     if (d < 0.35) { this.arc(); this.die({ cause: 'shock', direct: true, obj: t }); return; }
     const R = 0.92 + this.weather.wet * 0.38;
     if (d < R) {
-      this.warning = this.weather.wet > 0.3 ? 'Мокро! Дуга может пробить — отползи к краю крыши' : 'Слишком близко к контактному проводу!';
+      this.warning = this.weather.wet > 0.3 ? TR('Мокро! Дуга может пробить — отползи к краю крыши') : TR('Слишком близко к контактному проводу!');
       this.arcT += dt;
       const p = (0.55 + this.weather.rain * 0.6) * (1 - this.arcProtect);
       if (this.arcT > 0.25 && Math.random() < p * dt) {
         this.arcT = 0;
         this.arc();
         this.damage(65 * (1 - this.arcProtect * 0.6), { cause: 'shock', obj: t });
-        if (this.mode !== 'dead') this.ui.toast('Тебя ударило дугой!', 'bad');
+        if (this.mode !== 'dead') this.ui.toast(TR('Тебя ударило дугой!'), 'bad');
       }
     } else this.arcT = 0;
-    if (!this.crouch && d < 1.2) this.warning = 'ВСТАНЕШЬ — СГОРИШЬ. Пригнись (C)!';
+    if (!this.crouch && d < 1.2) this.warning = TR('ВСТАНЕШЬ — СГОРИШЬ. Пригнись (C)!');
   }
 
   arc() {

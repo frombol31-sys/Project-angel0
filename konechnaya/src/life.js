@@ -1,4 +1,5 @@
 // Жизнь на станциях: лужи с бликами, люди (в дождь — с зонтами), голуби и табло отправлений.
+import { TR } from '../../shared/i18n.js';
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { PLATFORM_H, PLATFORM_HALF, PLATFORM_HALF_W, STATION_SPACING, stationName } from './config.js';
@@ -120,10 +121,10 @@ function drawBoard(b, name, rows, clockStr) {
   const x = b.c.getContext('2d');
   x.fillStyle = '#07080a'; x.fillRect(0, 0, 512, 160);
   x.fillStyle = '#ffb21c'; x.font = '600 22px Oswald, Arial Narrow, Arial'; x.textBaseline = 'middle';
-  x.fillText('ОТПРАВЛЕНИЕ', 14, 18); x.textAlign = 'right'; x.fillText(clockStr, 498, 18); x.textAlign = 'left';
+  x.fillText(TR('ОТПРАВЛЕНИЕ'), 14, 18); x.textAlign = 'right'; x.fillText(clockStr, 498, 18); x.textAlign = 'left';
   x.fillStyle = '#ffb21c33'; x.fillRect(10, 33, 492, 2);
   x.font = '500 21px Oswald, Arial Narrow, Arial';
-  const list = rows.length ? rows : [{ t: '--:--', n: 'Ожидайте объявления', s: '' }];
+  const list = rows.length ? rows : [{ t: '--:--', n: TR('Ожидайте объявления'), s: '' }];
   list.slice(0, 4).forEach((r, i) => {
     const y = 54 + i * 28;
     x.fillStyle = r.hot ? '#7dff6a' : '#ffb21c';
@@ -303,11 +304,11 @@ export class LifeSystem {
         L.boardT = 1.5;
         const rows = [];
         for (const t of trains) {
-          if (t.state === 'dwell' && Math.abs(t.x - t.stopX(L.i)) < 2) rows.push({ eta: -1, t: 'СЕЙЧАС', n: t.type.name, s: `путь ${t.track + 1}`, hot: true });
+          if (t.state === 'dwell' && Math.abs(t.x - t.stopX(L.i)) < 2) rows.push({ eta: -1, t: TR('СЕЙЧАС'), n: t.type.name, s: TR`путь ${t.track + 1}`, hot: true });
           else if (t.state !== 'dwell' && t.stopIdx === L.i) {
             const d = Math.abs(t.stopX(L.i) - t.x), eta = d / Math.max(8, t.v || t.type.vmax * 0.6) / 60 * clock.rate * 60;
             const m = Math.floor(clock.min + eta + 0.5) % 1440;
-            rows.push({ eta, t: `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, n: t.type.name, s: `путь ${t.track + 1}` });
+            rows.push({ eta, t: `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, n: t.type.name, s: TR`путь ${t.track + 1}` });
           }
         }
         rows.sort((a, b) => a.eta - b.eta);

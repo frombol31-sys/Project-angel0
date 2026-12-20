@@ -1,3 +1,4 @@
+import { TR } from '../../shared/i18n.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { STATION_SPACING, TRACK_Z, TRACK_DIR, WIRE_Y, BODY_BOTTOM, clamp } from './config.js';
@@ -22,53 +23,53 @@ const NOSE = {
 
 export const TYPES = {
   elektrichka: {
-    name: 'Электричка', cars: 8, len: 21.5, gap: 1.2, vmax: 110 * KMH, accel: 0.7, decel: 0.9, dwell: [14, 20],
+    name: TR('Электричка'), cars: 8, len: 21.5, gap: 1.2, vmax: 110 * KMH, accel: 0.7, decel: 0.9, dwell: [14, 20],
     stopEvery: 1, mult: 1.0, grip: 1.0, nose: 'flat', noseLen: 1.4, panto: [1, 3, 5], weight: 30, prof: 'pass',
     liv: { base: '#3d7a53', roof: '#77807a', bands: [[1.05, 1.4, '#284f37'], [1.55, 1.66, '#eadcae']], win: [2.25, 3.1, 1.25, 0.75], doors: 'ends', cab: '#c9352a', cabStripe: '#f0c419' },
   },
   lastochka: {
-    name: 'Ласточка', cars: 5, len: 25.5, gap: 1.0, vmax: 140 * KMH, accel: 0.75, decel: 0.95, dwell: [12, 16],
+    name: TR('Ласточка'), cars: 5, len: 25.5, gap: 1.0, vmax: 140 * KMH, accel: 0.75, decel: 0.95, dwell: [12, 16],
     stopEvery: 2, mult: 1.7, grip: 1.15, nose: 'round', noseLen: 3.4, panto: [1, 3], weight: 22, prof: 'pass',
     liv: { base: '#e7e9eb', roof: '#a4a9ae', bands: [[1.05, 1.35, '#4d5560'], [1.35, 1.72, '#d3202a']], win: [2.25, 3.1, 1.7, 0.35], doors: 'ends', cab: '#d3202a', winTint: '#20262d' },
   },
   dnipro: {
-    name: 'Днепр Экспресс', cars: 9, len: 24.5, gap: 1.0, vmax: 170 * KMH, accel: 0.8, decel: 0.9, dwell: [10, 14],
+    name: TR('Днепр Экспресс'), cars: 9, len: 24.5, gap: 1.0, vmax: 170 * KMH, accel: 0.8, decel: 0.9, dwell: [10, 14],
     stopEvery: 3, mult: 2.2, grip: 1.3, nose: 'medium', noseLen: 4.4, panto: [2, 6], weight: 18, prof: 'pass',
     liv: { base: '#f3f3f1', roof: '#b9bcbf', bands: [[1.05, 1.85, '#1f57b5'], [1.9, 2.02, '#f3c623']], win: [2.3, 3.05, 1.45, 0.5], doors: 'one', cab: '#1f57b5' },
   },
   sapsan: {
-    name: 'Сапсан', cars: 10, len: 25.5, gap: 1.0, vmax: 250 * KMH, accel: 0.95, decel: 0.9, dwell: [35, 45],
+    name: TR('Сапсан'), cars: 10, len: 25.5, gap: 1.0, vmax: 250 * KMH, accel: 0.95, decel: 0.9, dwell: [35, 45],
     stopEvery: 4, mult: 3.0, grip: 1.6, nose: 'sharp', noseLen: 7.5, panto: [2, 7], weight: 14, prof: 'pass',
     liv: { base: '#f4f5f6', roof: '#c4c8cc', bands: [[1.05, 1.25, '#59616b'], [1.25, 1.62, '#d01e2a'], [3.22, 3.28, '#d01e2a']], win: [2.35, 3.0, 1.05, 0.85], doors: 'one', cab: '#f4f5f6' },
   },
   ivolga: {
-    name: 'Иволга', cars: 7, len: 24, gap: 1.0, vmax: 160 * KMH, accel: 0.85, decel: 1.0, dwell: [12, 16],
+    name: TR('Иволга'), cars: 7, len: 24, gap: 1.0, vmax: 160 * KMH, accel: 0.85, decel: 1.0, dwell: [12, 16],
     stopEvery: 1, mult: 1.3, grip: 1.05, nose: 'medium', noseLen: 3.0, panto: [1, 4], weight: 20, prof: 'pass', col: '#9aa5b1',
     liv: { base: '#dfe3e6', roof: '#9aa1a7', bands: [[1.05, 1.35, '#3a4047'], [1.35, 1.6, '#e2312d'], [3.15, 3.22, '#e2312d']], win: [2.25, 3.1, 1.6, 0.4], doors: 'ends', cab: '#e2312d', winTint: '#1d2329' },
   },
   aero: {
-    name: 'Аэроэкспресс', cars: 6, len: 25, gap: 1.0, vmax: 160 * KMH, accel: 0.9, decel: 1.0, dwell: [9, 12],
+    name: TR('Аэроэкспресс'), cars: 6, len: 25, gap: 1.0, vmax: 160 * KMH, accel: 0.9, decel: 1.0, dwell: [9, 12],
     stopEvery: 4, mult: 2.0, grip: 1.2, nose: 'round', noseLen: 3.6, panto: [1, 4], weight: 10, prof: 'pass', col: '#ff5a4a',
     liv: { base: '#d3202a', roof: '#8e9398', bands: [[1.05, 1.3, '#2b2f35'], [1.62, 1.72, '#f4f4f4']], win: [2.3, 3.05, 1.4, 0.55], doors: 'one', cab: '#d3202a', winTint: '#1b2026' },
   },
   strizh: {
-    name: 'Стриж', cars: 12, len: 14, gap: 0.6, vmax: 200 * KMH, accel: 0.8, decel: 0.9, dwell: [9, 12],
+    name: TR('Стриж'), cars: 12, len: 14, gap: 0.6, vmax: 200 * KMH, accel: 0.8, decel: 0.9, dwell: [9, 12],
     stopEvery: 3, mult: 2.5, grip: 1.45, nose: 'sharp', noseLen: 5.5, panto: [0], weight: 9, prof: 'pass', col: '#c78bff',
     liv: { base: '#bfc4c9', roof: '#8d9298', bands: [[1.05, 1.5, '#4b2a6b'], [1.5, 1.62, '#d3202a']], win: [2.3, 2.95, 1.0, 0.5], doors: 'one', cab: '#4b2a6b' },
   },
   passenger: {
-    name: 'Пассажирский', cars: 11, len: 24.5, gap: 1.2, vmax: 120 * KMH, accel: 0.4, decel: 0.7, dwell: [18, 26],
+    name: TR('Пассажирский'), cars: 11, len: 24.5, gap: 1.2, vmax: 120 * KMH, accel: 0.4, decel: 0.7, dwell: [18, 26],
     stopEvery: 2, mult: 1.6, grip: 0.95, nose: 'flat', noseLen: 1.0, panto: [], weight: 14, prof: 'pass', loco: true, col: '#d9a441',
     liv: { base: '#8f2a2a', roof: '#6c7176', bands: [[1.05, 1.45, '#3d4247'], [1.55, 1.63, '#e9e4d8']], win: [2.25, 2.95, 1.1, 0.9], doors: 'ends', cab: '#b72b2b', cabStripe: '#e9e4d8' },
   },
   // состав 23:58: без номера, без огней в окнах. По расписанию не ходит, появляется только по сюжету
   protocol: {
-    name: 'Без номера', cars: 6, len: 25, gap: 1.0, vmax: 120 * KMH, accel: 0.7, decel: 0.9, dwell: [22, 28],
+    name: TR('Без номера'), cars: 6, len: 25, gap: 1.0, vmax: 120 * KMH, accel: 0.7, decel: 0.9, dwell: [22, 28],
     stopEvery: 1, mult: 1, grip: 1.1, nose: 'round', noseLen: 3.4, panto: [1, 4], weight: 0, prof: 'pass', col: '#e8ecf0',
     liv: { base: '#15171a', roof: '#2a2e33', bands: [[1.05, 1.2, '#0c0d0f'], [1.62, 1.68, '#e8ecf0']], win: [2.25, 3.1, 1.7, 0.35], doors: 'ends', cab: '#15171a', winTint: '#050607' },
   },
   freight: {
-    name: 'Грузовой', cars: 18, len: 14.5, gap: 1.1, vmax: 80 * KMH, accel: 0.35, decel: 0.6, dwell: [16, 24],
+    name: TR('Грузовой'), cars: 18, len: 14.5, gap: 1.1, vmax: 80 * KMH, accel: 0.35, decel: 0.6, dwell: [16, 24],
     stopEvery: 2, mult: 1.3, grip: 0.85, nose: 'flat', noseLen: 1.0, panto: [0, 1], weight: 16, prof: 'freight',
     liv: { base: '#355e3b', roof: '#5d6360', bands: [[1.05, 1.3, '#222'], [1.62, 1.74, '#f0c419'], [1.78, 1.9, '#c32a20']], win: [2.7, 3.4, 1.0, 2.5], doors: 'none', cab: '#355e3b', cabStripe: '#f0c419' },
   },
