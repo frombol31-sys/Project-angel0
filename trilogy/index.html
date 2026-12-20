@@ -88,18 +88,8 @@
   @keyframes shake { 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
 
   /* poster art, drawn with CSS so the menu needs no images */
-  .zac .art {
-    background:
-      linear-gradient(176deg, transparent 0 47.6%, rgba(20,20,24,.95) 47.7% 48%, transparent 48.1%),
-      linear-gradient(178deg, transparent 0 52.8%, rgba(20,20,24,.9) 52.9% 53.1%, transparent 53.2%),
-      repeating-linear-gradient(90deg, transparent 0 22%, rgba(16,16,20,.95) 22% 22.8%, transparent 22.8% 45%),
-      radial-gradient(120% 70% at 70% 40%, #ffb36b 0%, #e2604a 26%, #5d2a4a 52%, #1a1626 78%);
-  }
-  .zac .art::after {
-    content: ''; position: absolute; left: -10%; right: -10%; bottom: 22%; height: 16%;
-    background: linear-gradient(180deg, #2a2d33, #0f1013);
-    clip-path: polygon(0 40%, 100% 22%, 100% 100%, 0 100%);
-  }
+  /* кадр из самой игры: электричка, провод, панельки */
+  .zac .art { background: #1c1f24 url(art/zaceper.jpg) 64% 46% / cover no-repeat; }
   .kon .art {
     background:
       radial-gradient(18% 22% at 62% 30%, rgba(255,236,190,.55), transparent 70%),

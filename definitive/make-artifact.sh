@@ -13,6 +13,7 @@ for g in zaceper konechnaya; do
   cp $g/dist/index.html "$OUT/$g/index.html"
 done
 cp trilogy/icon-192.png "$OUT/icon-192.png"
+mkdir -p "$OUT/art" && cp trilogy/art/*.jpg "$OUT/art/"
 python3 - "$GZ_URL" <<'PY'
 import sys
 gz = sys.argv[1]
