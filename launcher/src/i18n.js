@@ -6,6 +6,7 @@
 (() => {
 const EN = {
   "Главная": "Home",
+  "Java для игры ставится сама": "Java for the game installs itself",
   "Английский язык": "English language",
   "Постройки": "Builds",
   "Моды": "Mods",

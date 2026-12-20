@@ -342,8 +342,49 @@ render();
 loadVersions();
 
 // ---------- Кнопки, которые заработают позже ----------
-document.getElementById('btn-play').addEventListener('click', () => {
-  setStatus(t(`${instName(selected)}, ${selected.version}: запуск появится в следующем обновлении`, `${instName(selected)}, ${selected.version}: launching the game is coming in the next update`));
+// ---------- Кнопка «Играть» ----------
+// Сначала нужная версии Java: лаунчер узнаёт у Mojang, какая нужна, и скачивает её сам.
+const playBtn = document.getElementById('btn-play');
+const barFill = document.getElementById('bar-fill');
+let preparing = false;
+
+const mb = (n) => (n / 1048576).toLocaleString(t('ru-RU', 'en-US'), { maximumFractionDigits: 0 });
+
+tauri?.event?.listen('java-progress', (e) => {
+  const p = e.payload;
+  const pct = p.totalBytes ? Math.round((p.doneBytes / p.totalBytes) * 100) : 0;
+  barFill.style.width = `${pct}%`;
+  setStatus(t(
+    `Скачиваем Java: ${mb(p.doneBytes)} из ${mb(p.totalBytes)} МБ (${pct}%)`,
+    `Downloading Java: ${mb(p.doneBytes)} of ${mb(p.totalBytes)} MB (${pct}%)`,
+  ));
+});
+
+playBtn.addEventListener('click', async () => {
+  if (preparing) return;
+  const version = selected.version;
+  if (!invoke) {
+    setStatus(t('Игра запускается только из программы, а не из браузера.', 'The game starts only from the app, not from a browser.'));
+    return;
+  }
+  preparing = true;
+  playBtn.disabled = true;
+  barFill.style.width = '0';
+  setStatus(t(`Проверяем Java для ${version}…`, `Checking Java for ${version}…`));
+  try {
+    const java = await invoke('java_ensure', { version });
+    barFill.style.width = '100%';
+    setStatus(t(
+      `Java ${java.major} готова${java.downloaded ? ' (скачана)' : ''}. Запуск самой игры появится в следующем обновлении.`,
+      `Java ${java.major} is ready${java.downloaded ? ' (downloaded)' : ''}. Starting the game itself is coming in the next update.`,
+    ));
+  } catch (err) {
+    barFill.style.width = '0';
+    setStatus(String(err));
+  } finally {
+    preparing = false;
+    playBtn.disabled = false;
+  }
 });
 for (const el of document.querySelectorAll('[data-soon]')) {
   el.addEventListener('click', () => setStatus(t(`«${el.textContent.trim()}» пока в разработке`, `“${el.textContent.trim()}” is not ready yet`)));

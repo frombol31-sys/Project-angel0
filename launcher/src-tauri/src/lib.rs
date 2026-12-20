@@ -6,6 +6,7 @@ mod offline;
 mod builder;
 mod gemini;
 mod lang;
+mod java;
 
 use auth::{AccountInfo, AuthError, DeviceCode, Endpoints, Session};
 use serde::{Deserialize, Serialize};
@@ -34,6 +35,30 @@ fn client_id() -> Result<&'static str, AuthError> {
 
 /// Какой эффект стекла удалось включить: "acrylic", "blur", "vibrancy" или "none".
 struct Glass(Mutex<&'static str>);
+
+// ---------- Java ----------
+
+/// Готовит Java для версии игры: узнаёт у Mojang, какая нужна, и скачивает,
+/// если её ещё нет. Ход скачивания приходит в окно событием "java-progress".
+#[tauri::command]
+async fn java_ensure(app: AppHandle, version: String) -> Result<java::JavaReady, String> {
+    let http = reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(20))
+        .timeout(std::time::Duration::from_secs(10 * 60))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| lang::tr("Нет папки данных", "No app data folder"))?
+        .join("runtimes");
+    let need = java::required(&http, java::VERSION_MANIFEST, &version).await?;
+    let progress_app = app.clone();
+    java::ensure(&http, java::RUNTIMES, &dir, &need, move |p| {
+        let _ = progress_app.emit("java-progress", p);
+    })
+    .await
+}
 
 /// Окно сообщает выбранный язык: на нём приходят ошибки и ответы ИИ.
 #[tauri::command]
@@ -428,6 +453,7 @@ pub fn run() {
             offline_login,
             offline_logout,
             set_language,
+            java_ensure,
             builder_keys,
             builder_set_key,
             builder_clear_key,
