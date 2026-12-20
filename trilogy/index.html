@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AI PROTOCOL — Трилогия</title>
+<title>AI PROTOCOL — Трилогия · Definitive Edition</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#07080a">
+<link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="gorezone/fonts/fonts.css">
 <style>
   :root {
@@ -28,6 +31,7 @@
   }
   .brand { font-family: 'Russo One', sans-serif; font-size: 13px; letter-spacing: .32em; color: var(--dim); }
   .brand b { color: var(--ink); font-weight: 400; }
+  .brand .de { color: #e8c35a; }
   h1 { font-family: 'Russo One', sans-serif; font-weight: 400; font-size: clamp(22px, 3.2vw, 34px); letter-spacing: .08em; }
   .progress { font-size: 14px; letter-spacing: .14em; color: var(--dim); text-transform: uppercase; white-space: nowrap; }
   .progress b { color: var(--ink); font-weight: 500; }
@@ -171,7 +175,7 @@
 <body>
 <header>
   <div>
-    <div class="brand"><b>AI PROTOCOL</b> · ТРИЛОГИЯ</div>
+    <div class="brand"><b>AI PROTOCOL</b> · ТРИЛОГИЯ · <span class="de">DEFINITIVE EDITION</span></div>
     <h1>ОДНА ЛИНИЯ. ТРИ ИСТОРИИ.</h1>
   </div>
   <div class="progress">Пройдено <b id="count">0</b> из 3</div>
@@ -187,9 +191,11 @@
 // Progress lives in each game's own localStorage keys. The games are served
 // from this same site, so the menu reads exactly what the games save.
 const ZAC_ENDINGS = { vbad: 'Прямой эфир', bad: 'Миллион просмотров', normal: 'Обычная жизнь', good: 'Лёха', best: 'Кабина', traitor: 'Предатель', secret: 'Конечная' };
+const KON_ENDINGS = { truth: 'Тестер №0', run: 'Последний зацеп' };
 const GZ_ENDINGS = { true: 'Последняя лампа', bad: 'Красная щель', secret: '101' };
 
 function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+function konEndings() { try { return JSON.parse(read('konechnaya.endings.v1') || '[]'); } catch (e) { return []; } }
 function zacEndings() { try { return JSON.parse(read('zaceper.endings.v1') || '[]'); } catch (e) { return []; } }
 
 const GAMES = [
@@ -208,9 +214,14 @@ const GAMES = [
   {
     id: 'kon', num: 'ЧАСТЬ II', years: '2040 — 2041', title: 'КОНЕЧНАЯ',
     tag: 'Заброшенная станция, зима и электричка 23:58, которой нет в расписании.',
-    src: null, // ещё в разработке
+    src: 'konechnaya/index.html',
     done: () => read('konechnaya.done') === '1',
-    status: () => read('konechnaya.done') === '1' ? 'Пройдено' : '',
+    status: () => {
+      if (read('konechnaya.done') !== '1') return '';
+      const e = konEndings();
+      const last = KON_ENDINGS[e[e.length - 1]] || '';
+      return `Пройдено · концовок ${e.length || 1} из 2` + (last ? ` · «${last}»` : '');
+    },
   },
   {
     id: 'gz', num: 'ЧАСТЬ III', years: '2041', title: 'GORE ZONE',
@@ -271,7 +282,7 @@ function open(g, locked, el) {
     toast(`Эта часть откроется, когда пройдёшь «${prev.title.charAt(0) + prev.title.slice(1).toLowerCase()}»`);
     return;
   }
-  if (!g.src) { toast('«Конечная» ещё в разработке'); return; }
+  if (!g.src) return;
   document.getElementById('frame').src = g.src;
   document.getElementById('player').classList.add('on');
 }
@@ -285,6 +296,19 @@ function close() {
 }
 document.getElementById('back').addEventListener('click', close);
 
+// «Назад» на Android: в игре — как Esc (пауза, закрыть телефон), в меню — ничего
+window.__back = () => {
+  if (!document.getElementById('player').classList.contains('on')) return false;
+  try {
+    const w = document.getElementById('frame').contentWindow;
+    for (const type of ['keydown', 'keyup']) w.dispatchEvent(new w.KeyboardEvent(type, { code: 'Escape', key: 'Escape', bubbles: true }));
+  } catch (e) {}
+  return true;
+};
+
+// офлайн: кэшируем меню и игры (Gore Zone кэширует себя сама)
+if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
+
 // a game finishing while it runs (it writes to localStorage) updates the menu behind it
 window.addEventListener('storage', render);
 
@@ -297,7 +321,7 @@ if (new URLSearchParams(location.search).has('dev')) {
     if (k === 'zac') localStorage.setItem('zaceper.endings.v1', JSON.stringify(['traitor']));
     if (k === 'kon') localStorage.setItem('konechnaya.done', '1');
     if (k === 'gz') { localStorage.setItem('gz_story_done', '1'); localStorage.setItem('gz_story_end', 'true'); }
-    if (k === 'reset') ['zaceper.endings.v1', 'konechnaya.done', 'gz_story_done', 'gz_story_end'].forEach((x) => localStorage.removeItem(x));
+    if (k === 'reset') ['zaceper.endings.v1', 'konechnaya.done', 'konechnaya.endings.v1', 'gz_story_done', 'gz_story_end'].forEach((x) => localStorage.removeItem(x));
     render();
   });
 }
