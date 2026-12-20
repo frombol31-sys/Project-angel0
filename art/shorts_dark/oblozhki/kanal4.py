@@ -52,7 +52,7 @@ k.title, k.chip, k.tag = title, chip, tag
 k.note = lambda *a, **kw: ''
 k.logo = lambda: ''
 
-ARROWS = {'1_Vse_oslepli_v4': (1414, 420), '4_Nochnoy_poezd_v4': (1420, 190)}
+ARROWS = {}  # автор убрал стрелки (20.12.2026)
 
 if __name__ == '__main__':
     tmp = os.path.join(o.HERE, '_tmp4'); os.makedirs(tmp, exist_ok=True)
