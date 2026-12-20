@@ -370,12 +370,36 @@ const buildBoxes = {
 };
 let building = false;
 
+// Какой ИИ строит: Claude или Gemini. Выбор запоминается.
+const AI_NAMES = { claude: 'Claude', gemini: 'Gemini' };
+let ai = AI_NAMES[localStorage.getItem('builderAI')] ? localStorage.getItem('builderAI') : 'claude';
+document.querySelector(`#ai-choice input[value="${ai}"]`).checked = true;
+
+function renderAi() {
+  for (const el of document.querySelectorAll('.ai-name')) el.textContent = AI_NAMES[ai];
+  for (const el of document.querySelectorAll('[data-ai]')) el.hidden = el.dataset.ai !== ai;
+}
+renderAi();
+
+document.getElementById('ai-choice').addEventListener('change', (e) => {
+  if (building) {
+    document.querySelector(`#ai-choice input[value="${ai}"]`).checked = true;
+    return;
+  }
+  ai = e.target.value;
+  localStorage.setItem('builderAI', ai);
+  keyError.textContent = '';
+  renderAi();
+  openBuilder();
+});
+
 function showBox(name) {
   for (const [k, el] of Object.entries(buildBoxes)) el.hidden = k !== name;
 }
 
 async function openBuilder() {
-  const hasKey = invoke ? await invoke('builder_has_key').catch(() => false) : false;
+  const keys = invoke ? await invoke('builder_keys').catch(() => ({})) : {};
+  const hasKey = Boolean(keys[ai]);
   keyPanel.hidden = hasKey;
   buildMain.hidden = !hasKey;
   if (hasKey && !worldSelect.options.length) loadWorlds();
@@ -402,7 +426,7 @@ document.getElementById('key-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   keyError.textContent = '';
   try {
-    await invoke('builder_set_key', { key: keyInput.value });
+    await invoke('builder_set_key', { provider: ai, key: keyInput.value });
     keyInput.value = '';
     openBuilder();
   } catch (err) {
@@ -412,7 +436,7 @@ document.getElementById('key-form').addEventListener('submit', async (e) => {
 
 document.getElementById('key-change').addEventListener('click', async () => {
   if (building) return;
-  await invoke?.('builder_clear_key');
+  await invoke?.('builder_clear_key', { provider: ai });
   openBuilder();
 });
 
@@ -437,7 +461,7 @@ document.getElementById('build-form').addEventListener('submit', async (e) => {
   showBox('wait');
   try {
     const size = document.querySelector('#build-size input:checked').value;
-    const res = await invoke('builder_generate', { request, size, world: worldSelect.value });
+    const res = await invoke('builder_generate', { provider: ai, request, size, world: worldSelect.value });
     document.getElementById('done-title').textContent = res.title;
     document.getElementById('done-summary').textContent = res.summary;
     const fmt = (n) => n.toLocaleString('ru-RU');

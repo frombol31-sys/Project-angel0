@@ -480,3 +480,7 @@ button { cursor: pointer; }
 .key-steps { margin: 8px 0 12px; line-height: 1.5; }
 .key-form { display: flex; gap: 8px; }
 .key-form .text-input { flex: 1; }
+.ai-seg { grid-template-columns: repeat(2, auto); }
+.ai-seg span { padding: 6px 14px; }
+[data-ai][hidden] { display: none; }
+.key-panel .small + .small { margin-top: 6px; }

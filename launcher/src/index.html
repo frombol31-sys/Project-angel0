@@ -85,6 +85,7 @@
           <section class="panel">
             <header class="panel-head"><h2>Новости</h2></header>
             <ul class="news">
+              <li><time>20.12</time><span>Строитель умеет работать и через Gemini</span></li>
               <li><time>20.12</time><span>Ангел-строитель: постройки по описанию</span></li>
               <li><time>19.12</time><span>Вход через Microsoft и офлайн-режим</span></li>
               <li><time>19.12</time><span>Новый дизайн: полупрозрачное окно</span></li>
@@ -99,27 +100,43 @@
       <section class="instance-head">
         <div>
           <h1>Ангел-строитель</h1>
-          <p class="inst-meta">Опишите постройку словами. Claude соберёт её из блоков, а лаунчер положит в ваш мир.</p>
+          <p class="inst-meta">Опишите постройку словами. ИИ соберёт её из блоков, а лаунчер положит в ваш мир.</p>
+        </div>
+        <div class="seg ai-seg" role="radiogroup" aria-label="Какой ИИ строит" id="ai-choice">
+          <label><input type="radio" name="ai" value="claude" checked /><span>Claude</span></label>
+          <label><input type="radio" name="ai" value="gemini" /><span>Gemini</span></label>
         </div>
       </section>
 
       <!-- Ключа ещё нет -->
       <section class="panel key-panel" id="key-panel" hidden>
-        <header class="panel-head"><h2>Ключ Claude API</h2></header>
-        <p>Строитель работает через Claude, поэтому нужен ваш личный ключ.</p>
-        <ol class="login-list key-steps">
-          <li>Зайдите на <b>console.anthropic.com</b> и войдите или зарегистрируйтесь.</li>
-          <li>Пополните баланс в разделе Billing (от 5 долларов).</li>
-          <li>В разделе API Keys нажмите Create Key и скопируйте ключ.</li>
-        </ol>
+        <header class="panel-head"><h2>Ключ <span class="ai-name">Claude</span> API</h2></header>
+        <div data-ai="claude">
+          <p>Строитель работает через Claude, поэтому нужен ваш личный ключ.</p>
+          <ol class="login-list key-steps">
+            <li>Зайдите на <b>console.anthropic.com</b> и войдите или зарегистрируйтесь.</li>
+            <li>Пополните баланс в разделе Billing (от 5 долларов).</li>
+            <li>В разделе API Keys нажмите Create Key и скопируйте ключ.</li>
+          </ol>
+        </div>
+        <div data-ai="gemini" hidden>
+          <p>Строитель работает через Gemini от Google, поэтому нужен ваш личный ключ.</p>
+          <ol class="login-list key-steps">
+            <li>Зайдите на <b>aistudio.google.com</b> и войдите через аккаунт Google.</li>
+            <li>Нажмите Get API key, затем Create API key.</li>
+            <li>Скопируйте ключ целиком.</li>
+          </ol>
+        </div>
         <form id="key-form" class="key-form">
-          <input class="text-input" id="key-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" />
+          <input class="text-input" id="key-input" type="password" autocomplete="off" spellcheck="false" placeholder="Вставьте ключ" />
           <button type="submit" class="primary narrow">Сохранить</button>
         </form>
         <p class="form-error" id="key-error"></p>
-        <p class="muted small">Ключ хранится только на этом компьютере и никуда, кроме Claude, не отправляется.
-          Каждая постройка списывает деньги с вашего баланса: обычно от 10 центов до 1,5 доллара.
+        <p class="muted small">Ключ хранится только на этом компьютере и отправляется только в <span class="ai-name">Claude</span>.
           Не давайте ключ другим людям.</p>
+        <p class="muted small" data-ai="claude">Каждая постройка списывает деньги с вашего баланса: обычно от 10 центов до 1,5 доллара.</p>
+        <p class="muted small" data-ai="gemini" hidden>У Gemini есть бесплатный тариф с ограничением числа запросов.
+          На бесплатном тарифе Google может использовать ваши запросы для улучшения своих моделей.</p>
       </section>
 
       <!-- Основная форма -->
@@ -144,14 +161,14 @@
 
           <p class="form-error" id="build-error"></p>
           <button type="submit" class="primary" id="build-go">Построить</button>
-          <button type="button" class="link-btn" id="key-change">Сменить ключ Claude API</button>
+          <button type="button" class="link-btn" id="key-change">Сменить ключ <span class="ai-name">Claude</span> API</button>
         </form>
 
         <section class="panel build-side" id="build-side">
           <div id="build-help">
             <header class="panel-head"><h2>Как это работает</h2></header>
             <ol class="login-list">
-              <li>Claude продумывает постройку и присылает список блоков.</li>
+              <li><span class="ai-name">Claude</span> продумывает постройку и присылает список блоков.</li>
               <li>Лаунчер проверяет каждый блок и превращает список в команды <code>fill</code> и <code>setblock</code>.</li>
               <li>Команды попадают в датапак внутри выбранного мира.</li>
               <li>В игре вы вводите две команды, и постройка появляется перед вами.</li>
@@ -161,7 +178,7 @@
           </div>
 
           <div id="build-wait" hidden>
-            <header class="panel-head"><h2>Claude строит…</h2></header>
+            <header class="panel-head"><h2><span class="ai-name">Claude</span> строит…</h2></header>
             <p class="login-wait"><span class="spinner" aria-hidden="true"></span><span id="build-progress">Думает над планом</span></p>
             <p class="muted small">Большие постройки собираются до нескольких минут.</p>
           </div>

@@ -4,9 +4,10 @@
 mod auth;
 mod offline;
 mod builder;
+mod gemini;
 
 use auth::{AccountInfo, AuthError, DeviceCode, Endpoints, Session};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -231,30 +232,68 @@ fn offline_logout(auth: State<'_, Auth>) {
 
 // ---------- Ангел-строитель ----------
 
-/// Ключ Claude API хранится в папке данных лаунчера, только для текущего
-/// пользователя, и никогда не отдаётся обратно в интерфейс.
-fn key_file(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_data_dir().ok().map(|d| d.join("claude_key.json"))
+/// Какой ИИ строит. У каждого свой ключ.
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+enum Provider {
+    Claude,
+    Gemini,
 }
 
-fn load_key(app: &AppHandle) -> Option<String> {
-    let text = std::fs::read_to_string(key_file(app)?).ok()?;
+impl Provider {
+    fn name(self) -> &'static str {
+        match self {
+            Provider::Claude => "Claude",
+            Provider::Gemini => "Gemini",
+        }
+    }
+}
+
+/// Ключи хранятся в папке данных лаунчера, только для текущего
+/// пользователя, и никогда не отдаются обратно в интерфейс.
+fn key_file(app: &AppHandle, provider: Provider) -> Option<PathBuf> {
+    let file = match provider {
+        Provider::Claude => "claude_key.json",
+        Provider::Gemini => "gemini_key.json",
+    };
+    app.path().app_data_dir().ok().map(|d| d.join(file))
+}
+
+fn load_key(app: &AppHandle, provider: Provider) -> Option<String> {
+    let text = std::fs::read_to_string(key_file(app, provider)?).ok()?;
     let v: serde_json::Value = serde_json::from_str(&text).ok()?;
     v.get("api_key")?.as_str().map(str::to_owned)
 }
 
-#[tauri::command]
-fn builder_has_key(app: AppHandle) -> bool {
-    load_key(&app).is_some()
+fn check_key(provider: Provider, key: &str) -> Result<(), String> {
+    let plain = key.len() >= 20 && key.len() <= 300 && key.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
+    match provider {
+        Provider::Claude if plain && key.starts_with("sk-ant-") => Ok(()),
+        Provider::Claude => Err("Это не похоже на ключ Claude API: он начинается с sk-ant-.".into()),
+        Provider::Gemini if plain => Ok(()),
+        Provider::Gemini => Err("Это не похоже на ключ Gemini API: скопируйте его целиком из Google AI Studio.".into()),
+    }
+}
+
+#[derive(Serialize)]
+struct KeyState {
+    claude: bool,
+    gemini: bool,
 }
 
 #[tauri::command]
-fn builder_set_key(app: AppHandle, key: String) -> Result<(), String> {
-    let key = key.trim();
-    if !key.starts_with("sk-ant-") || key.len() < 20 || key.contains(char::is_whitespace) {
-        return Err("Это не похоже на ключ Claude API: он начинается с sk-ant-.".into());
+fn builder_keys(app: AppHandle) -> KeyState {
+    KeyState {
+        claude: load_key(&app, Provider::Claude).is_some(),
+        gemini: load_key(&app, Provider::Gemini).is_some(),
     }
-    let path = key_file(&app).ok_or("Нет папки данных")?;
+}
+
+#[tauri::command]
+fn builder_set_key(app: AppHandle, provider: Provider, key: String) -> Result<(), String> {
+    let key = key.trim();
+    check_key(provider, key)?;
+    let path = key_file(&app, provider).ok_or("Нет папки данных")?;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
@@ -268,8 +307,8 @@ fn builder_set_key(app: AppHandle, key: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn builder_clear_key(app: AppHandle) {
-    if let Some(p) = key_file(&app) {
+fn builder_clear_key(app: AppHandle, provider: Provider) {
+    if let Some(p) = key_file(&app, provider) {
         let _ = std::fs::remove_file(p);
     }
 }
@@ -304,6 +343,7 @@ struct BuildResult {
 #[tauri::command]
 async fn builder_generate(
     app: AppHandle,
+    provider: Provider,
     request: String,
     size: builder::Size,
     world: String,
@@ -315,7 +355,7 @@ async fn builder_generate(
     if request.chars().count() > 2000 {
         return Err("Описание слишком длинное: до 2000 символов.".into());
     }
-    let key = load_key(&app).ok_or("Сначала добавьте ключ Claude API.")?;
+    let key = load_key(&app, provider).ok_or_else(|| format!("Сначала добавьте ключ {} API.", provider.name()))?;
 
     // Мир можно выбрать только из папки saves: так лаунчер не пишет никуда ещё.
     let saves = builder::minecraft_dir().ok_or("Не найдена папка Minecraft")?.join("saves");
@@ -326,14 +366,24 @@ async fn builder_generate(
     }
 
     let progress_app = app.clone();
-    let plan = builder::generate(&key, request, size, move |chars| {
+    let progress = move |chars: usize| {
         let _ = progress_app.emit("builder-progress", chars);
-    })
-    .await?;
+    };
+    let plan = match provider {
+        Provider::Claude => builder::generate(&key, request, size, progress).await?,
+        Provider::Gemini => {
+            let http = reqwest::Client::builder()
+                .connect_timeout(std::time::Duration::from_secs(20))
+                .timeout(std::time::Duration::from_secs(15 * 60))
+                .build()
+                .map_err(|e| e.to_string())?;
+            gemini::generate(&http, gemini::API_BASE, &key, request, size, progress).await?
+        }
+    };
 
     let (commands, stats) = builder::to_commands(&plan, size);
     if stats.commands == 0 {
-        return Err("Claude не прислал ни одного подходящего блока. Попробуйте описать иначе.".into());
+        return Err(format!("{} не прислал ни одного подходящего блока. Попробуйте описать иначе.", provider.name()));
     }
     let id = builder::clean_id(&plan.id);
     let function = builder::write_datapack(&world_path, &id, &plan.title, &commands, size)
@@ -386,7 +436,7 @@ pub fn run() {
             offline_available,
             offline_login,
             offline_logout,
-            builder_has_key,
+            builder_keys,
             builder_set_key,
             builder_clear_key,
             builder_worlds,
