@@ -1,6 +1,6 @@
 [package]
 name = "angel-setup"
-version = "0.12.0"
+version = "0.12.1"
 description = "Установщик Angel Launcher"
 edition = "2021"
 

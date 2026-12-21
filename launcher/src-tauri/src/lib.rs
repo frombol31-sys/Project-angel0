@@ -19,11 +19,12 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
-/// Client ID приложения в Microsoft Azure. Можно задать при сборке
-/// переменной окружения ANGEL_MS_CLIENT_ID или вписать сюда.
+/// Client ID приложения Angel Launcher в Microsoft Azure (студия AI Protocol).
+/// Это не секрет: он виден каждому, кто входит через лаунчер.
+/// Для своей сборки можно задать другой переменной окружения ANGEL_MS_CLIENT_ID.
 const MS_CLIENT_ID: &str = match option_env!("ANGEL_MS_CLIENT_ID") {
-    Some(id) => id,
-    None => "",
+    Some(id) if !id.is_empty() => id,
+    _ => "2d567144-a3b8-4e40-add8-eaf76f419878",
 };
 
 fn client_id() -> Result<&'static str, AuthError> {

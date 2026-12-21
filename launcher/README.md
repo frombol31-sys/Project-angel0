@@ -52,7 +52,8 @@
 4. Общая сборка модов и кнопка «Играть на нашем сервере».
 
 ## Как включить вход через Microsoft
-Лаунчеру нужен свой Client ID в Microsoft. Это бесплатно, делается один раз.
+В лаунчер уже вписан Client ID приложения студии AI Protocol (`src-tauri/src/lib.rs`), ничего задавать не нужно.
+Ниже — как сделать своё приложение для своей сборки (тогда задайте `ANGEL_MS_CLIENT_ID`).
 
 1. Зайдите на [portal.azure.com](https://portal.azure.com) → **App registrations** → **New registration**.
    - Имя: `Angel Launcher`.
