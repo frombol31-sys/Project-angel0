@@ -1,6 +1,6 @@
 //! Вход через аккаунт Microsoft.
 //!
-//! Цепочка: Microsoft (код устройства) → Xbox Live → XSTS → Minecraft → профиль.
+//! Цепочка: Microsoft (окно входа или код устройства) → Xbox Live → XSTS → Minecraft → профиль.
 //! Пароль никогда не проходит через лаунчер: игрок вводит его на сайте Microsoft,
 //! а лаунчер получает только токены.
 
@@ -16,6 +16,7 @@ pub const SCOPE: &str = "XboxLive.signin offline_access";
 /// Адреса сервисов. В тестах подменяются на локальный сервер.
 #[derive(Clone, Debug)]
 pub struct Endpoints {
+    pub authorize: String,
     pub device_code: String,
     pub token: String,
     pub xbox_user: String,
@@ -27,6 +28,7 @@ pub struct Endpoints {
 impl Default for Endpoints {
     fn default() -> Self {
         Self {
+            authorize: "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize".into(),
             device_code: "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode".into(),
             token: "https://login.microsoftonline.com/consumers/oauth2/v2.0/token".into(),
             xbox_user: "https://user.auth.xboxlive.com/user/authenticate".into(),
@@ -87,7 +89,123 @@ impl Serialize for AuthError {
     }
 }
 
-// ---------- Шаг 1: код устройства ----------
+// ---------- Шаг 1, обычный: окно входа Microsoft ----------
+//
+// Лаунчер открывает страницу входа Microsoft в отдельном окне. Игрок вводит
+// почту и пароль прямо на сайте Microsoft. Когда вход закончен, Microsoft
+// переходит на адрес REDIRECT с одноразовым кодом; лаунчер перехватывает этот
+// переход и меняет код на токены. Код защищён PKCE: без секрета `verifier`,
+// который знает только лаунчер, его не обменять.
+
+/// Стандартный адрес возврата для настольных приложений Microsoft.
+/// В Azure его нужно добавить: Authentication → Mobile and desktop applications.
+pub const REDIRECT: &str = "https://login.microsoftonline.com/common/oauth2/nativeclient";
+
+#[derive(Debug, Clone)]
+pub struct Pkce {
+    pub verifier: String,
+    pub challenge: String,
+    pub state: String,
+}
+
+fn b64url(bytes: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut out = String::new();
+    for chunk in bytes.chunks(3) {
+        let n = chunk.iter().enumerate().fold(0u32, |n, (i, b)| n | (*b as u32) << (16 - 8 * i));
+        for i in 0..=chunk.len() {
+            out.push(T[(n >> (18 - 6 * i) & 63) as usize] as char);
+        }
+    }
+    out
+}
+
+fn random_b64(len: usize) -> String {
+    let mut buf = vec![0u8; len];
+    getrandom::fill(&mut buf).expect("системный генератор случайных чисел");
+    b64url(&buf)
+}
+
+impl Pkce {
+    pub fn new() -> Self {
+        Self::from_verifier(random_b64(32), random_b64(16))
+    }
+
+    fn from_verifier(verifier: String, state: String) -> Self {
+        use sha2::Digest;
+        let challenge = b64url(&sha2::Sha256::digest(verifier.as_bytes()));
+        Pkce { verifier, challenge, state }
+    }
+}
+
+/// Адрес страницы входа Microsoft.
+pub fn authorize_url(ep: &Endpoints, client_id: &str, pkce: &Pkce) -> String {
+    reqwest::Url::parse_with_params(
+        &ep.authorize,
+        &[
+            ("client_id", client_id),
+            ("response_type", "code"),
+            ("redirect_uri", REDIRECT),
+            ("response_mode", "query"),
+            ("scope", SCOPE),
+            ("code_challenge", &pkce.challenge),
+            ("code_challenge_method", "S256"),
+            ("state", &pkce.state),
+            // Всегда показывать выбор аккаунта, чтобы можно было войти в другой.
+            ("prompt", "select_account"),
+        ],
+    )
+    .map(String::from)
+    .unwrap_or_default()
+}
+
+/// Это переход на адрес возврата? Тогда в нём код или ошибка.
+pub fn is_redirect(url: &str) -> bool {
+    url.starts_with(REDIRECT)
+}
+
+/// Достаёт одноразовый код из адреса возврата.
+pub fn code_from_redirect(url: &str, pkce: &Pkce) -> Result<String, AuthError> {
+    let u = reqwest::Url::parse(url).map_err(|_| AuthError::Http(0))?;
+    let get = |k: &str| u.query_pairs().find(|(n, _)| n == k).map(|(_, v)| v.into_owned());
+    if get("state").as_deref() != Some(pkce.state.as_str()) {
+        return Err(AuthError::Http(0));
+    }
+    match get("error").as_deref() {
+        None => {}
+        Some("access_denied") => return Err(AuthError::Declined),
+        Some(_) => return Err(AuthError::Http(400)),
+    }
+    get("code").filter(|c| !c.is_empty()).ok_or(AuthError::Http(0))
+}
+
+/// Меняет одноразовый код на токены Microsoft.
+pub async fn exchange_code(
+    http: &reqwest::Client,
+    ep: &Endpoints,
+    client_id: &str,
+    code: &str,
+    pkce: &Pkce,
+) -> Result<MsTokens, AuthError> {
+    let res = http
+        .post(&ep.token)
+        .form(&[
+            ("grant_type", "authorization_code"),
+            ("client_id", client_id),
+            ("code", code),
+            ("redirect_uri", REDIRECT),
+            ("code_verifier", pkce.verifier.as_str()),
+            ("scope", SCOPE),
+        ])
+        .send()
+        .await?;
+    if !res.status().is_success() {
+        return Err(AuthError::Http(res.status().as_u16()));
+    }
+    Ok(res.json().await?)
+}
+
+// ---------- Шаг 1, запасной: код устройства ----------
 
 #[derive(Debug, Deserialize)]
 pub struct DeviceCode {
@@ -356,6 +474,7 @@ mod tests {
 
     fn endpoints(base: &str) -> Endpoints {
         Endpoints {
+            authorize: format!("{base}/authorize"),
             device_code: format!("{base}/devicecode"),
             token: format!("{base}/token"),
             xbox_user: format!("{base}/xbl"),
@@ -363,6 +482,59 @@ mod tests {
             mc_login: format!("{base}/mc_login"),
             mc_profile: format!("{base}/profile"),
         }
+    }
+
+    #[test]
+    fn pkce_matches_rfc_example() {
+        // Пример из RFC 7636, приложение B.
+        let p = Pkce::from_verifier("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk".into(), "s".into());
+        assert_eq!(p.challenge, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+        assert_eq!(b64url(b"f"), "Zg");
+        assert_eq!(b64url(b"fo"), "Zm8");
+        assert_eq!(b64url(b"foo"), "Zm9v");
+        let a = Pkce::new();
+        let b = Pkce::new();
+        assert_eq!(a.verifier.len(), 43);
+        assert_ne!(a.verifier, b.verifier);
+    }
+
+    #[test]
+    fn authorize_and_redirect() {
+        let p = Pkce::from_verifier("v".repeat(43), "STATE1".into());
+        let url = authorize_url(&Endpoints::default(), "CLIENT", &p);
+        assert!(url.starts_with("https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize?client_id=CLIENT&response_type=code"));
+        assert!(url.contains("code_challenge_method=S256") && url.contains("state=STATE1"));
+        assert!(url.contains("redirect_uri=https%3A%2F%2Flogin.microsoftonline.com%2Fcommon%2Foauth2%2Fnativeclient"));
+
+        assert!(is_redirect(&format!("{REDIRECT}?code=C&state=STATE1")));
+        assert!(!is_redirect("https://login.live.com/ppsecure/post.srf"));
+        assert_eq!(code_from_redirect(&format!("{REDIRECT}?code=M.C1_abc&state=STATE1"), &p).unwrap(), "M.C1_abc");
+        // Чужой state: код не принимаем.
+        assert!(code_from_redirect(&format!("{REDIRECT}?code=C&state=OTHER"), &p).is_err());
+        assert!(matches!(
+            code_from_redirect(&format!("{REDIRECT}?error=access_denied&state=STATE1"), &p),
+            Err(AuthError::Declined)
+        ));
+    }
+
+    #[tokio::test]
+    async fn exchanges_code_with_verifier() {
+        let mut s = Server::new_async().await;
+        let p = Pkce::from_verifier("x".repeat(43), "S".into());
+        let m = s
+            .mock("POST", "/token")
+            .match_body(Matcher::AllOf(vec![
+                Matcher::UrlEncoded("grant_type".into(), "authorization_code".into()),
+                Matcher::UrlEncoded("code".into(), "CODE".into()),
+                Matcher::UrlEncoded("code_verifier".into(), "x".repeat(43)),
+                Matcher::UrlEncoded("redirect_uri".into(), REDIRECT.into()),
+            ]))
+            .with_body(r#"{"access_token":"MS_ACCESS","refresh_token":"R"}"#)
+            .create_async()
+            .await;
+        let t = exchange_code(&reqwest::Client::new(), &endpoints(&s.url()), "id", "CODE", &p).await.unwrap();
+        assert_eq!(t.access_token, "MS_ACCESS");
+        m.assert_async().await;
     }
 
     fn code() -> DeviceCode {

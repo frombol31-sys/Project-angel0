@@ -6,6 +6,11 @@
 (() => {
 const EN = {
   "Главная": "Home",
+  "Открылось окно Microsoft. Войдите в аккаунт, на котором куплен Minecraft.": "A Microsoft window has opened. Sign in to the account that owns Minecraft.",
+  "Почта и пароль вводятся на странице Microsoft. Лаунчер их не видит и не хранит, он получает только разрешение на вход в игру. После входа в меню аккаунта появится офлайн-режим.": "You enter your email and password on the Microsoft page. The launcher never sees or stores them, it only gets permission to sign in to the game. After signing in, offline mode appears in the account menu.",
+  "Окно не открылось? Войти по коду": "No window? Sign in with a code",
+  "Войти по коду": "Sign in with a code",
+  "Вход в окне Microsoft": "Sign-in in a Microsoft window",
   "Заставка студии AI Protocol": "AI Protocol studio intro",
   "представляет": "presents",
   "Angel Launcher сделан студией AI Protocol": "Angel Launcher is made by AI Protocol studio",

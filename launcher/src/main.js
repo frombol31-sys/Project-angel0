@@ -136,7 +136,34 @@ function loginError(err) {
   showStep('error');
 }
 
+// Обычный вход: лаунчер открывает окно со страницей Microsoft.
+let loginMode = 'window';
+
+function loggedIn(account) {
+  setMsAccount(account);
+  loginModal.hidden = true;
+  setStatus(t(`Вы вошли как ${account.name}`, `Signed in as ${account.name}`));
+}
+
 async function startLogin() {
+  loginMode = 'window';
+  loginModal.hidden = false;
+  showStep('window');
+  if (!invoke) return loginError(t('Вход работает только в программе, а не в браузере.', 'Sign-in works only in the app, not in a browser.'));
+  try {
+    loggedIn(await invoke('auth_window_login'));
+  } catch (err) {
+    if (loginModal.hidden || loginMode !== 'window') return;
+    // Окно Microsoft закрыли, не войдя: просто закрываем и наше окно.
+    if (/отменён|cancelled/.test(String(err))) { loginModal.hidden = true; return; }
+    loginError(err);
+  }
+}
+
+// Запасной вход по коду: если окно Microsoft не открывается.
+async function startCodeLogin() {
+  loginMode = 'code';
+  invoke?.('auth_cancel');
   loginModal.hidden = false;
   showStep('loading');
   if (!invoke) return loginError(t('Вход работает только в программе, а не в браузере.', 'Sign-in works only in the app, not in a browser.'));
@@ -146,12 +173,9 @@ async function startLogin() {
     loginCode = code.userCode;
     loginCodeEl.textContent = code.userCode;
     showStep('code');
-    const account = await invoke('auth_wait');
-    setMsAccount(account);
-    loginModal.hidden = true;
-    setStatus(t(`Вы вошли как ${account.name}`, `Signed in as ${account.name}`));
+    loggedIn(await invoke('auth_wait'));
   } catch (err) {
-    if (loginModal.hidden || /отменён|cancelled/.test(String(err))) return;
+    if (loginModal.hidden || loginMode !== 'code' || /отменён|cancelled/.test(String(err))) return;
     loginError(err);
   }
 }
@@ -169,7 +193,8 @@ document.getElementById('login-open').addEventListener('click', async () => {
     setStatus(String(err));
   }
 });
-document.getElementById('login-retry').addEventListener('click', startLogin);
+document.getElementById('login-retry').addEventListener('click', () => (loginMode === 'code' ? startCodeLogin() : startLogin()));
+for (const b of document.querySelectorAll('[data-login-code]')) b.addEventListener('click', startCodeLogin);
 document.getElementById('login-close').addEventListener('click', closeLogin);
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !loginModal.hidden) closeLogin();

@@ -101,6 +101,7 @@
           <section class="panel">
             <header class="panel-head"><h2>Новости</h2></header>
             <ul class="news">
+              <li><time>21.12</time><span>Вход в окне Microsoft</span></li>
               <li><time>20.12</time><span>Заставка студии AI Protocol</span></li>
               <li><time>20.12</time><span>Поиск модов с Modrinth</span></li>
               <li><time>20.12</time><span>Запуск игры с Fabric, Forge и NeoForge</span></li>
@@ -276,7 +277,15 @@
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="login-title">
       <h2 id="login-title">Вход через Microsoft</h2>
 
-      <div class="login-step" data-step="loading">
+      <div class="login-step" data-step="window">
+        <p>Открылось окно Microsoft. Войдите в аккаунт, на котором куплен Minecraft.</p>
+        <p class="login-wait"><span class="spinner" aria-hidden="true"></span>Ждём, пока вы войдёте…</p>
+        <p class="muted small">Почта и пароль вводятся на странице Microsoft. Лаунчер их не видит и не хранит,
+          он получает только разрешение на вход в игру. После входа в меню аккаунта появится офлайн-режим.</p>
+        <button class="link-btn" data-login-code>Окно не открылось? Войти по коду</button>
+      </div>
+
+      <div class="login-step" data-step="loading" hidden>
         <p class="muted">Получаем код для входа…</p>
       </div>
 
@@ -295,6 +304,7 @@
       <div class="login-step" data-step="error" hidden>
         <p class="login-error" id="login-error" data-dynamic></p>
         <button class="primary" id="login-retry">Попробовать ещё раз</button>
+        <button class="link-btn" data-login-code>Войти по коду</button>
       </div>
 
       <button class="modal-close" id="login-close" aria-label="Закрыть">

@@ -160,7 +160,66 @@ fn delete_refresh_token(app: &AppHandle) {
     }
 }
 
-/// Шаг 1: получить код, который игрок введёт на странице Microsoft.
+/// Обычный вход: окно со страницей Microsoft. Игрок вводит почту и пароль
+/// на сайте Microsoft; лаунчер ловит только возврат с одноразовым кодом.
+/// Окно закрыли: вход отменён.
+#[tauri::command]
+async fn auth_window_login(app: AppHandle, auth: State<'_, Auth>) -> Result<AccountInfo, AuthError> {
+    let id = client_id()?;
+    // Окно уже открыто: просто показываем его.
+    if let Some(w) = app.get_webview_window(LOGIN_WINDOW) {
+        let _ = w.set_focus();
+        return Err(AuthError::Cancelled);
+    }
+    let pkce = auth::Pkce::new();
+    let url: tauri::Url = auth::authorize_url(&auth.endpoints, id, &pkce).parse().map_err(|_| AuthError::Http(0))?;
+
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Option<String>>();
+    let (tx_nav, tx_load) = (tx.clone(), tx.clone());
+    let window = tauri::WebviewWindowBuilder::new(&app, LOGIN_WINDOW, tauri::WebviewUrl::External(url))
+        .title(lang::tr("Вход в аккаунт Microsoft", "Sign in to Microsoft"))
+        .inner_size(480.0, 640.0)
+        .min_inner_size(380.0, 480.0)
+        .center()
+        // Страница Microsoft не получает доступа к командам лаунчера
+        // (права в capabilities выданы только окну main).
+        .on_navigation(move |u| {
+            if auth::is_redirect(u.as_str()) {
+                let _ = tx_nav.send(Some(u.to_string()));
+                return false;
+            }
+            u.scheme() == "https"
+        })
+        .on_page_load(move |_, p| {
+            if auth::is_redirect(p.url().as_str()) {
+                let _ = tx_load.send(Some(p.url().to_string()));
+            }
+        })
+        .build()
+        .map_err(|_| AuthError::Http(0))?;
+    window.on_window_event(move |e| {
+        if let tauri::WindowEvent::Destroyed = e {
+            let _ = tx.send(None);
+        }
+    });
+
+    let back = rx.recv().await.flatten();
+    let _ = window.destroy();
+    let back = back.ok_or(AuthError::Cancelled)?;
+    let code = auth::code_from_redirect(&back, &pkce)?;
+    let tokens = auth::exchange_code(&auth.http, &auth.endpoints, id, &code, &pkce).await?;
+    let session = auth::minecraft_login(&auth.http, &auth.endpoints, &tokens.access_token).await?;
+    if let Some(rt) = &tokens.refresh_token {
+        save_refresh_token(&app, rt);
+    }
+    let info = AccountInfo::from(&session);
+    set_session(&auth, session);
+    Ok(info)
+}
+
+const LOGIN_WINDOW: &str = "ms-login";
+
+/// Запасной вход по коду: получить код, который игрок введёт на странице Microsoft.
 #[tauri::command]
 async fn auth_start(auth: State<'_, Auth>) -> Result<LoginCode, AuthError> {
     let id = client_id()?;
@@ -203,7 +262,10 @@ async fn auth_wait(app: AppHandle, auth: State<'_, Auth>) -> Result<AccountInfo,
 }
 
 #[tauri::command]
-fn auth_cancel(auth: State<'_, Auth>) {
+fn auth_cancel(app: AppHandle, auth: State<'_, Auth>) {
+    if let Some(w) = app.get_webview_window(LOGIN_WINDOW) {
+        let _ = w.destroy();
+    }
     auth.cancel.store(true, Ordering::Relaxed);
     auth.pending.lock().unwrap().take();
 }
@@ -677,6 +739,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             glass_mode,
+            auth_window_login,
             auth_start,
             auth_open_page,
             auth_wait,

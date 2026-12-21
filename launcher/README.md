@@ -10,7 +10,9 @@
 - Список сборок (пока одна, «Обычная игра»), выбор версии для сборки, новости.
 - Список версий из официального файла Mojang (если интернета нет, показывается запасной список).
 
-- Вход через Microsoft (код на сайте Microsoft, пароль лаунчер не видит). После входа у кнопки аккаунта ник и голова скина.
+- Вход через Microsoft как в официальном лаунчере: открывается окно со страницей Microsoft, там вводятся почта
+  и пароль (лаунчер их не видит, получает только токены, код защищён PKCE). Если окно не открылось,
+  есть запасной вход по коду на сайте microsoft.com/link. После входа у кнопки аккаунта ник и голова скина.
 - Офлайн-режим: игра по нику для игры без интернета, по локальной сети и на своём сервере.
   Включается в меню аккаунта и доступен, только пока в лаунчер добавлен аккаунт Microsoft с купленной игрой
   (так же устроено в Prism Launcher). UUID считается так же, как в самой игре.
@@ -56,7 +58,10 @@
    - Имя: `Angel Launcher`.
    - Supported account types: **Personal Microsoft accounts only**.
    - Redirect URI не нужен.
-2. В приложении откройте **Authentication** и включите **Allow public client flows** → Save.
+2. В приложении откройте **Authentication**:
+   - **Add a platform → Mobile and desktop applications**, отметьте адрес
+     `https://login.microsoftonline.com/common/oauth2/nativeclient` → Configure. Это нужно для входа в окне.
+   - Внизу включите **Allow public client flows** (для запасного входа по коду) → Save.
 3. Скопируйте **Application (client) ID** со страницы Overview.
 4. Подайте заявку Mojang на доступ к Minecraft API с этим Client ID: [aka.ms/mce-reviewappid](https://aka.ms/mce-reviewappid). Пока заявку не одобрили, лаунчер пишет «Mojang ещё не одобрил это приложение».
 5. В репозитории на GitHub: **Settings → Secrets and variables → Actions → Variables → New repository variable**, имя `ANGEL_MS_CLIENT_ID`, значение — Client ID. Следующая сборка подхватит его сама.
