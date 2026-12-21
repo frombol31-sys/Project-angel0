@@ -20,6 +20,8 @@ for g in zaceper konechnaya; do
   (cd $g && { [ -d node_modules ] || npm ci --silent; } && node build.mjs)
   cp $g/dist/index.html trilogy/$g/index.html
 done
+# 3D-катсцены между частями — на движке «Конечной»
+node cutscenes/build.mjs && mkdir -p trilogy/cutscenes && cp cutscenes/dist/index.html trilogy/cutscenes/index.html
 
 # офлайн: шрифты из trilogy/fonts вместо Google Fonts, three.js без CDN
 for f in trilogy/zaceper/index.html trilogy/konechnaya/index.html; do

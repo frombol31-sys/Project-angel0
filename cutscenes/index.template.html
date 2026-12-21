@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI PROTOCOL — катсцена</title>
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../gorezone/fonts/fonts.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: #000; overflow: hidden; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .bar { position: fixed; left: 0; right: 0; height: 9vh; background: #000; z-index: 2; transition: transform 1.2s ease; }
+  .bar.t { top: 0; transform: translateY(-100%); } .bar.b { bottom: 0; transform: translateY(100%); }
+  body.on .bar { transform: none; }
+  #year { position: fixed; left: 0; right: 0; top: calc(9vh + 2vh); text-align: center; z-index: 3; font-family: 'Russo One', sans-serif; font-size: clamp(34px, 7vw, 84px); letter-spacing: .06em; color: rgba(255,255,255,.92); text-shadow: 0 4px 30px rgba(0,0,0,.7); font-variant-numeric: tabular-nums; transition: opacity .6s; }
+  #lines { position: fixed; left: 50%; bottom: calc(9vh + 3vh); transform: translateX(-50%); width: min(760px, 90vw); text-align: center; z-index: 3; transition: opacity .6s; }
+  #lines p { font-family: 'Oswald', sans-serif; font-size: clamp(16px, 2.2vw, 25px); line-height: 1.35; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.95), 0 0 2px #000; margin-top: 8px; opacity: 0; transform: translateY(10px); transition: opacity .7s, transform .7s; }
+  #lines p.on { opacity: 1; transform: none; }
+  #lines p.old { opacity: .4; }
+  #lines p.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: clamp(12px, 1.6vw, 17px); color: #ff5a5a; letter-spacing: .03em; }
+  #skip { position: fixed; z-index: 4; right: calc(16px + env(safe-area-inset-right)); bottom: calc(9vh + 12px); background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.25); color: rgba(255,255,255,.85); font: 500 12px 'Oswald', sans-serif; letter-spacing: .2em; text-transform: uppercase; padding: 7px 14px; border-radius: 20px; cursor: pointer; }
+  #load { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: #000; color: rgba(255,255,255,.5); font: 500 12px 'Oswald', sans-serif; letter-spacing: .3em; text-transform: uppercase; transition: opacity .8s; }
+  body.ready #load { opacity: 0; pointer-events: none; }
+  body.fin #lines, body.fin #year, body.fin #skip { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="bar t"></div><div class="bar b"></div>
+<div id="year"></div><div id="lines"></div><button id="skip"></button>
+<div id="load">· · ·</div>
+<script>/*__CS__*/</script>
+</body>
+</html>
