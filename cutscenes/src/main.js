@@ -364,16 +364,21 @@ const SCENES = {
         const hero = actor(st.k2.hero.m);
         const tr = train('winter', 'protocol', 0, X + 70);
         const pl = new THREE.PointLight(0xdff2ff, 14, 30, 1.6); pl.position.set(X, 7, 12); s.scene.add(pl);
+        const fill = new THREE.PointLight(0xcfe6ff, 9, 16, 1.6); fill.position.set(X + 2, 2.6, 13.5); s.scene.add(fill);
         st.proto = { hero, tr };
         st.k2.tr.group.visible = false;
       }
       s.weather.force = 0.35;
       const { hero } = st.proto;
       const k = t / STEP;
-      const z = lerp(0.5, 12.5, k);
-      hero.pos.set(X + 0.4, z < 2.6 ? PH : 0, z); hero.yaw = FACE_Z; hero.speed = 1.4; hero.mode = 'walk'; hero.side = 0; hero.tick(dt);
+      const z = lerp(1.5, 11.8, k);
+      const hy = z < 2.6 ? PH : Math.max(0, PH - (z - 2.6) * 1.6);
+      hero.pos.set(X + 0.4, hy, z); hero.yaw = FACE_Z; hero.speed = 1.4; hero.mode = 'walk'; hero.side = 0; hero.tick(dt);
       setHour(0.1, X);
-      look(V(X - 2.4, PH + 1.8, lerp(-2.2, 6.5, k)), V(X, 5.2, 16), 50);
+      // камера идёт за героем чуть сбоку, дверь впереди — над его плечом
+      // двор между забором и зданием: герой идёт на камеру через проход в заборе, за ним — чёрный состав
+      look(V(X + 3.4 - k * 1.2, 1.7, 14.6), V(X + 0.4, hy + 1.2, z), 44 - k * 6);
+      st.tint = [0.86, 0.92, 1.04];
       st.white = 0;
     }],
     // серверная
@@ -468,9 +473,9 @@ function frame(now) {
   cur.weather.update(dt, camera.position, camVel);
   composer.render(dt);
   if (firstFrame) { firstFrame = false; document.body.classList.add('ready', 'on'); post('ready'); }
-  requestAnimationFrame(frame);
+  if (!window.__csManual) requestAnimationFrame(frame);
 }
 // сначала оба мира (нужные этой сцене) — потом пуск, чтобы не было рывков на склейке
 for (const p of PLAN) set(p[2]);
-requestAnimationFrame((t) => { last = t; frame(t); });
-window.__cs = { jump: (t) => { TT = t; }, get t() { return TT; }, st, SETS, clock };
+if (window.__csManual) { last = 0; } else requestAnimationFrame((t) => { last = t; frame(t); });
+window.__cs = { step: (d) => frame(last + d * 1000), jump: (t) => { TT = t; }, get t() { return TT; }, st, SETS, clock };
