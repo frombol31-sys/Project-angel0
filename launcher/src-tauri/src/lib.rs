@@ -24,7 +24,7 @@ use tauri_plugin_opener::OpenerExt;
 /// Для своей сборки можно задать другой переменной окружения ANGEL_MS_CLIENT_ID.
 const MS_CLIENT_ID: &str = match option_env!("ANGEL_MS_CLIENT_ID") {
     Some(id) if !id.is_empty() => id,
-    _ => "2d567144-a3b8-4e40-add8-eaf76f419878",
+    _ => "d666e2ee-4bef-4f08-90b6-95a4fd0b26f2",
 };
 
 fn client_id() -> Result<&'static str, AuthError> {
