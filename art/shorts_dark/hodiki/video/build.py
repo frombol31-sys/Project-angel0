@@ -430,12 +430,9 @@ def build_frames():
 
 
 def build_audio():
-    """Голос + музыка автора тихо (×0.08), затухание в конце."""
+    """Только голос (автор убрал музыку 21.12.2026)."""
     a = os.path.join(OUT, 'audio.m4a')
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', VOICE, '-stream_loop', '-1', '-i', MUSIC, '-filter_complex',
-                    f'[1:a]volume=0.08,atrim=0:{DUR},afade=t=in:d=1,afade=t=out:st={DUR - 2.5}:d=2.5[m];'
-                    f'[0:a]apad=whole_dur={DUR}[v];[v][m]amix=inputs=2:duration=first:normalize=0[a]',
-                    '-map', '[a]', '-c:a', 'aac', '-b:a', '160k', a], check=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', VOICE, '-af', f'apad=whole_dur={DUR}', '-c:a', 'aac', '-b:a', '160k', a], check=True)
     return a
 
 
