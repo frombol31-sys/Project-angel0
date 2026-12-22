@@ -2,6 +2,12 @@
 веки, нос с ноздрями, губы (верхняя темнее), шея, румянец. Зрачок всегда внутри белка (clipPath + ограничение)."""
 import math
 
+# 22.12.2026, решение автора: «Классика Ремастер» и «2.5D Ремастер» — НЕ такими реалистичными.
+# SIMPLE=True (по умолчанию): мультяшное лицо — круглые глаза-точки с бликом, бровь одной линией, нос-крючок,
+# рот одной тёмной формой, уши-овалы, волосы цельной формой с 3–4 прядями-волнами и одним бликом, без мелких морщинок/теней.
+# SIMPLE=False — прежняя реалистичная версия (для уже вышедших роликов, если понадобится пересобрать).
+SIMPLE = True
+
 _uid = [0]
 
 
@@ -120,39 +126,94 @@ def hair_strands(col, style):
     return ''.join(g)
 
 
+# ---------------------------------------------------------------- упрощённое (мультяшное) лицо
+def eye_s(cx, cy, mood, look, blink, skin):
+    if blink:
+        return f'<path d="M{cx - 11},{cy} Q{cx},{cy + 5} {cx + 11},{cy}" stroke="#24160f" stroke-width="4" fill="none" stroke-linecap="round"/>'
+    rx, ry = {'scared': (12, 13), 'oh': (11, 12), 'tired': (11, 6)}.get(mood, (11, 10))
+    i = uid()
+    dx, dy = clamp(look[0], -4, 4), clamp(look[1], -2, 2)
+    pr = 5 if mood == 'scared' else 6.5
+    return (f'<clipPath id="{i}"><ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}"/></clipPath><ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="#fbf8f2"/>'
+            f'<g clip-path="url(#{i})"><circle cx="{cx + dx}" cy="{cy + dy}" r="{pr}" fill="#1c120c"/>'
+            f'<circle cx="{cx + dx + 2}" cy="{cy + dy - 2}" r="2" fill="#fff"/></g>')
+
+
+def brow_s(sx, mood, col):
+    di, dm, do = BROWS.get(mood, (0, 0, 0))
+    return f'<path d="M{sx * 9},{-17 + di} Q{sx * 20},{-24 + dm} {sx * 31},{-18 + do}" stroke="{col}" stroke-width="6" fill="none" stroke-linecap="round"/>'
+
+
+def mouth_s(mood, skin, talk=0.0):
+    ins = '#4a1c18'
+    if mood == 'oh' or talk > .5:
+        ry = 9 if mood == 'oh' else 4 + 6 * (talk - .5)
+        return f'<ellipse cx="0" cy="48" rx="8" ry="{ry:.1f}" fill="{ins}"/>'
+    if mood == 'scared':
+        return f'<path d="M-13,46 Q0,40 13,46 Q0,62 -13,46Z" fill="{ins}"/>'
+    if mood == 'smile':
+        return f'<path d="M-15,44 Q0,58 15,44 Q0,50 -15,44Z" fill="{ins}"/>'
+    dip = 3 if mood in ('tense', 'worried', 'angry', 'tired') else -3
+    return f'<path d="M-12,48 Q0,{48 + dip} 12,48" stroke="{ins}" stroke-width="4" fill="none" stroke-linecap="round"/>'
+
+
+def hair_s(col, style):
+    hl = shade(col, 1.35)
+    if style == 'long':
+        return (f'<path d="M-57,-28 C-62,-92 -22,-108 0,-108 C26,-108 64,-92 57,-28 C40,-60 0,-66 -20,-46 C-34,-58 -50,-50 -57,-28Z" fill="{col}"/>'
+                f'<path d="M-52,-40 C-66,0 -62,40 -56,70 L-44,-30Z M52,-40 C66,0 62,40 56,70 L44,-30Z" fill="{col}"/>'
+                f'<path d="M-28,-92 C-10,-100 16,-100 30,-92" stroke="{hl}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".5"/>')
+    if style == 'neat':
+        return (f'<path d="M-57,-28 C-62,-92 -22,-106 0,-106 C26,-106 64,-92 57,-28 C40,-58 -10,-62 -30,-48 C-44,-50 -52,-42 -57,-28Z" fill="{col}"/>'
+                f'<path d="M-24,-94 C-6,-102 18,-100 32,-90" stroke="{hl}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".5"/>')
+    return (f'<path d="M-57,-24 C-62,-92 -22,-106 0,-106 C26,-106 64,-92 57,-24 C52,-40 42,-46 32,-38 C24,-50 10,-52 0,-40 '
+            f'C-10,-52 -26,-50 -32,-38 C-42,-46 -52,-40 -57,-24Z" fill="{col}"/>'
+            f'<path d="M-30,-90 C-12,-100 14,-100 30,-90" stroke="{hl}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".5"/>')
+
+
 def head_front(skin='#eab894', hair='#5a3420', style='boy', mood='calm', look=(0, 0), blink=False, faceless=False, talk=0.0,
                stubble=False, glasses=False):
     sd, sk2 = shade(skin, .85), shade(skin, .7)
     g = [f'<path d="M-60,-24 C-66,-90 -26,-108 0,-108 C28,-108 66,-90 60,-24 L58,{20 if style == "boy" else 0} L-58,{20 if style == "boy" else 0}Z" fill="{shade(hair, .7)}"/>']
     if style == 'long':
         g = [f'<path d="M-64,-24 C-72,-98 -26,-112 0,-112 C28,-112 72,-98 64,-24 L74,96 C40,108 -40,108 -74,96Z" fill="{shade(hair, .72)}"/>']
-    for sx in (-1, 1) if style != 'long' else ():
+    if SIMPLE and style != 'long':
+        g += [f'<ellipse cx="-56" cy="8" rx="11" ry="17" fill="{sd}"/>', f'<ellipse cx="56" cy="8" rx="11" ry="17" fill="{sd}"/>']
+    for sx in (-1, 1) if (style != 'long' and not SIMPLE) else ():
         g.append(f'<g transform="scale({sx},1)"><path d="M49,-14 C63,-24 75,-8 71,10 C69,25 61,34 51,30Z" fill="{sd}"/>'
                  f'<path d="M55,-9 C66,-12 67,6 61,18 C59,22 56,22 55,20" stroke="{sk2}" stroke-width="2.4" fill="none"/>'
                  f'<path d="M57,0 C61,2 61,8 57,10" stroke="{sk2}" stroke-width="1.8" fill="none"/>'
                  f'<ellipse cx="56" cy="27" rx="6.5" ry="5.5" fill="{shade(skin, .9)}"/></g>')
     g.append(f'<path d="M-52,-24 C-54,-84 54,-84 52,-24 L51,14 C48,46 24,70 0,72 C-24,70 -48,46 -51,14Z" fill="{skin}"/>')
-    g.append(f'<path d="M30,-28 C52,-14 52,30 22,64 C42,40 46,8 30,-28Z" fill="{sd}" opacity=".55"/>')
-    g.append(f'<path d="M-30,64 C-10,74 10,74 30,64 C14,70 -14,70 -30,64Z" fill="{sd}" opacity=".6"/>')
+    if not SIMPLE:
+        g.append(f'<path d="M30,-28 C52,-14 52,30 22,64 C42,40 46,8 30,-28Z" fill="{sd}" opacity=".55"/>')
+        g.append(f'<path d="M-30,64 C-10,74 10,74 30,64 C14,70 -14,70 -30,64Z" fill="{sd}" opacity=".6"/>')
     if faceless:
         g.append(f'<ellipse cx="-21" cy="0" rx="13" ry="7" fill="#000" opacity=".1"/><ellipse cx="21" cy="0" rx="13" ry="7" fill="#000" opacity=".1"/>'
                  f'<path d="M0,6 C-3,18 -6,26 -4,30" stroke="#000" stroke-opacity=".08" stroke-width="5" fill="none"/>')
-        g.append(hair_strands(hair, style))
+        g.append(hair_s(hair, style) if SIMPLE else hair_strands(hair, style))
         return ''.join(g)
     g.append(f'<ellipse cx="-31" cy="26" rx="11" ry="6" fill="#e2736a" opacity=".22"/><ellipse cx="31" cy="26" rx="11" ry="6" fill="#e2736a" opacity=".22"/>')
-    g.append(eye(-21, 2, mood, look, blink, skin) + eye(21, 2, mood, look, blink, skin))
-    g.append(f'<path d="M-2,6 C-3,16 -9,24 -9,30 C-5,34 5,34 9,30" stroke="{sk2}" stroke-width="2.2" fill="none" stroke-linecap="round"/>'
-             f'<path d="M3,6 C6,16 10,22 10,28" stroke="#000" stroke-opacity=".12" stroke-width="4" fill="none"/>'
-             f'<ellipse cx="-4.5" cy="31" rx="2.6" ry="1.5" fill="{shade(skin, .5)}"/><ellipse cx="4.5" cy="31" rx="2.6" ry="1.5" fill="{shade(skin, .5)}"/>'
-             f'<circle cx="-1" cy="25" r="2.2" fill="#fff" opacity=".35"/>')
+    if SIMPLE:
+        g.append(eye_s(-21, 2, mood, look, blink, skin) + eye_s(21, 2, mood, look, blink, skin))
+        g.append(f'<path d="M1,10 Q-8,26 4,28" stroke="{sk2}" stroke-width="3" fill="none" stroke-linecap="round"/>')
+    else:
+        g.append(eye(-21, 2, mood, look, blink, skin) + eye(21, 2, mood, look, blink, skin))
+        g.append(f'<path d="M-2,6 C-3,16 -9,24 -9,30 C-5,34 5,34 9,30" stroke="{sk2}" stroke-width="2.2" fill="none" stroke-linecap="round"/>'
+                 f'<path d="M3,6 C6,16 10,22 10,28" stroke="#000" stroke-opacity=".12" stroke-width="4" fill="none"/>'
+                 f'<ellipse cx="-4.5" cy="31" rx="2.6" ry="1.5" fill="{shade(skin, .5)}"/><ellipse cx="4.5" cy="31" rx="2.6" ry="1.5" fill="{shade(skin, .5)}"/>'
+                 f'<circle cx="-1" cy="25" r="2.2" fill="#fff" opacity=".35"/>')
     if stubble:
         g.append(f'<path d="M-50,10 C-48,46 -24,70 0,72 C24,70 48,46 50,10 C40,30 30,36 16,38 Q0,34 -16,38 C-30,36 -40,30 -50,10Z" fill="{shade(hair, .9)}" opacity=".38"/>'
                  f'<path d="M-18,40 Q0,34 18,40" stroke="{shade(hair, .8)}" stroke-width="5" fill="none" opacity=".5"/>')
-    g.append(mouth(mood, skin, talk))
+    g.append(mouth_s(mood, skin, talk) if SIMPLE else mouth(mood, skin, talk))
     if glasses:
         g.append('<rect x="-37" y="-11" width="32" height="24" rx="8" fill="#cfe6ff" fill-opacity=".18" stroke="#2a2a2a" stroke-width="3"/>'
                  '<rect x="5" y="-11" width="32" height="24" rx="8" fill="#cfe6ff" fill-opacity=".18" stroke="#2a2a2a" stroke-width="3"/>'
                  '<path d="M-5,-2 Q0,-6 5,-2 M-37,-4 L-50,-8 M37,-4 L50,-8" stroke="#2a2a2a" stroke-width="3" fill="none"/>')
+    if SIMPLE:
+        g.append(hair_s(hair, style) + brow_s(-1, mood, shade(hair, .7)) + brow_s(1, mood, shade(hair, .7)))
+        return ''.join(g)
     g.append(hair_strands(hair, style))
     g.append(f'<path d="M-44,-34 C-20,-44 20,-46 44,-34" stroke="#000" stroke-opacity=".12" stroke-width="6" fill="none"/>')  # тень у корней
     g.append(brow(-1, mood, shade(hair, .8)) + brow(1, mood, shade(hair, .8)))
@@ -169,7 +230,7 @@ def head_back(skin='#eab894', hair='#5a3420', style='boy', turn=0.0):
     low = 34 if style == 'boy' else 38
     hl, dk = shade(hair, 1.45), shade(hair, .7)
     g.append(f'<path d="M-57,-28 C-62,-98 62,-98 57,-28 L54,{low} C40,{low + 14} -40,{low + 14} -54,{low}Z" fill="{hair}"/>')
-    for k in range(9):
+    for k in range(0 if SIMPLE else 9):
         a = -50 + k * 12.5
         g.append(f'<path d="M6,-64 C{a * .4 + 6},-50 {a},-10 {a * .95},{low + 4}" stroke="{dk}" stroke-width="2" fill="none" opacity=".7"/>')
     g.append(f'<path d="M-36,-70 C-20,-86 20,-86 36,-70" stroke="{hl}" stroke-width="6" fill="none" stroke-linecap="round" opacity=".45"/>')
