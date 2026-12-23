@@ -7,6 +7,7 @@
 const EN = {
   "Главная": "Home",
   "Много сборок": "Many instances",
+  "Тёмная тема": "Dark theme",
   "Постройка одной командой": "Build in one command",
   "Название": "Name",
   "Например, Выживание с модами": "For example, Modded survival",

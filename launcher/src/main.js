@@ -8,6 +8,31 @@ const appWindow = tauri?.window?.getCurrentWindow?.();
 document.getElementById('btn-min').addEventListener('click', () => appWindow?.minimize());
 document.getElementById('btn-close').addEventListener('click', () => appWindow?.close());
 
+// ---------- Тема ----------
+// Светлая или тёмная. Выбор запоминается; в первый раз берём тему системы.
+const THEME_KEY = 'theme';
+let theme = localStorage.getItem(THEME_KEY)
+  ?? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+function applyTheme() {
+  document.documentElement.dataset.theme = theme;
+  const btn = document.getElementById('btn-theme');
+  const label = theme === 'dark'
+    ? window.i18n.t('Светлая тема', 'Light theme')
+    : window.i18n.t('Тёмная тема', 'Dark theme');
+  btn.title = label;
+  btn.setAttribute('aria-label', label);
+  // Стекло окна на Windows тоже подкрашиваем под тему.
+  tauri?.core?.invoke('glass_theme', { dark: theme === 'dark' }).catch(() => {});
+}
+applyTheme();
+
+document.getElementById('btn-theme').addEventListener('click', () => {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem(THEME_KEY, theme);
+  applyTheme();
+});
+
 // Узнаём у программы, включилось ли системное размытие.
 // Если нет (Linux или браузер), делаем фон плотнее.
 async function setupGlass() {
@@ -1046,6 +1071,7 @@ const langBtn = document.getElementById('btn-lang');
 
 function onLang(lang) {
   langBtn.textContent = lang.toUpperCase();
+  applyTheme();
   invoke?.('set_language', { lang }).catch(() => {});
   if (playState === 'idle') setStatus(t('Готово к запуску', 'Ready to play'));
   setPlayButton();

@@ -75,15 +75,36 @@ fn glass_mode(glass: State<Glass>) -> &'static str {
     *glass.0.lock().unwrap()
 }
 
+/// Подкрашивает стекло окна под тему. На Windows цвет Acrylic задаётся при включении,
+/// поэтому включаем его заново с другим цветом. На macOS и Linux ничего не нужно.
+#[tauri::command]
+#[allow(unused_variables)]
+fn glass_theme(window: tauri::WebviewWindow, glass: State<Glass>, dark: bool) {
+    #[cfg(target_os = "windows")]
+    {
+        let tint = glass_tint(dark);
+        match *glass.0.lock().unwrap() {
+            "acrylic" => { let _ = window_vibrancy::apply_acrylic(&window, Some(tint)); }
+            "blur" => { let _ = window_vibrancy::apply_blur(&window, Some(tint)); }
+            _ => {}
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn glass_tint(dark: bool) -> (u8, u8, u8, u8) {
+    if dark { (22, 20, 31, 120) } else { (246, 242, 236, 90) }
+}
+
 #[allow(unused_variables)]
 fn apply_glass(window: &tauri::WebviewWindow) -> &'static str {
     #[cfg(target_os = "windows")]
     {
         // Acrylic: Windows 10 1803+ и Windows 11. Если не вышло, обычное размытие.
-        if window_vibrancy::apply_acrylic(window, Some((246, 242, 236, 90))).is_ok() {
+        if window_vibrancy::apply_acrylic(window, Some(glass_tint(false))).is_ok() {
             return "acrylic";
         }
-        if window_vibrancy::apply_blur(window, Some((246, 242, 236, 90))).is_ok() {
+        if window_vibrancy::apply_blur(window, Some(glass_tint(false))).is_ok() {
             return "blur";
         }
     }
@@ -759,6 +780,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             glass_mode,
+            glass_theme,
             auth_window_login,
             auth_start,
             auth_open_page,
