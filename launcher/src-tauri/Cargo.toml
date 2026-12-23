@@ -1,6 +1,6 @@
 [package]
 name = "angel-launcher"
-version = "0.12.2"
+version = "0.13.0"
 description = "Открытый лаунчер Minecraft"
 edition = "2021"
 

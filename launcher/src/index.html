@@ -53,7 +53,7 @@
         <span class="count" id="instance-count">1</span>
       </div>
       <ul class="instance-list" id="instance-list" data-dynamic></ul>
-      <button class="new-instance" data-soon>+ Новая сборка</button>
+      <button class="new-instance" id="btn-new-instance">+ Новая сборка</button>
 
       <div class="studio" title="Angel Launcher сделан студией AI Protocol">
         <img src="img/ai-protocol.png" alt="" draggable="false" />
@@ -69,7 +69,7 @@
         </div>
         <div class="inst-actions">
           <button class="ghost" id="btn-folder">Папка</button>
-          <button class="ghost" data-soon>Изменить</button>
+          <button class="ghost" id="btn-edit-instance">Изменить</button>
         </div>
       </section>
 
@@ -101,6 +101,8 @@
           <section class="panel">
             <header class="panel-head"><h2>Новости</h2></header>
             <ul class="news">
+              <li><time>23.12</time><span>Много сборок</span></li>
+              <li><time>23.12</time><span>Постройка одной командой</span></li>
               <li><time>21.12</time><span>Вход в окне Microsoft</span></li>
               <li><time>20.12</time><span>Заставка студии AI Protocol</span></li>
               <li><time>20.12</time><span>Поиск модов с Modrinth</span></li>
@@ -218,7 +220,7 @@
               <li><span class="ai-name">Claude</span> продумывает постройку и присылает список блоков.</li>
               <li>Лаунчер проверяет каждый блок и превращает список в команды <code>/fill</code> и <code>/setblock</code>
                 с точными координатами.</li>
-              <li>Вы по очереди вставляете команды в чат игры. В мир лаунчер ничего не пишет.</li>
+              <li>Вы вставляете постройку одной командой в командный блок или по очереди командами в чат. В мир лаунчер ничего не пишет.</li>
             </ol>
             <p class="muted small">1 блок = 1 метр. Очень высокие здания уменьшаются, чтобы поместиться в выбранный размер.
               Получается узнаваемая копия, а не точный чертёж.</p>
@@ -234,11 +236,21 @@
             <header class="panel-head"><h2 id="done-title" data-dynamic></h2></header>
             <p id="done-summary" data-dynamic></p>
             <p class="muted small" id="done-stats" data-dynamic></p>
+            <div class="seg cmd-mode" role="radiogroup" aria-label="Как вставлять" id="cmd-mode">
+              <label><input type="radio" name="cmd-mode" value="one" checked /><span>Одной командой</span></label>
+              <label><input type="radio" name="cmd-mode" value="chat" /><span>По командам в чат</span></label>
+            </div>
+            <ol class="login-list copy-steps" data-mode="one">
+              <li>Скопируйте первую строку, в игре откройте чат (T), вставьте (Ctrl+V) и нажмите Enter: появится командный блок.</li>
+              <li>Поставьте его в 3–4 блоках от места постройки, откройте (правая кнопка мыши).</li>
+              <li>Скопируйте команду постройки, вставьте в блок, выберите «Всегда активен» и нажмите «Готово». Постройка появится сразу, вспомогательные блоки исчезнут сами.</li>
+            </ol>
+            <p class="muted small copy-hint" data-mode="chat" hidden>Нажмите кнопку, в игре откройте чат (T), вставьте (Ctrl+V) и нажмите Enter. Потом следующую.</p>
             <button type="button" class="primary" id="copy-next" data-dynamic>Копировать команду 1</button>
-            <p class="muted small copy-hint">Нажмите кнопку, в игре откройте чат (T), вставьте (Ctrl+V) и нажмите Enter. Потом следующую.</p>
             <ol class="cmd-list" id="cmd-list" data-dynamic></ol>
             <p class="muted small">Нужны читы (при создании мира или «Открыть для сети → Разрешить читы»)
               или права оператора на сервере. Стойте рядом с постройкой, чтобы место было загружено.</p>
+            <p class="muted small" data-mode="one">На сервере командные блоки должны быть включены (enable-command-block=true).</p>
           </div>
         </section>
       </div>
@@ -320,6 +332,39 @@
     <button id="btn-online" data-dynamic hidden></button>
     <div class="menu-sep"></div>
     <button id="btn-logout">Выйти из аккаунта</button>
+  </div>
+
+  <!-- Новая сборка / изменить сборку -->
+  <div class="modal" id="inst-modal" hidden>
+    <form class="modal-card" id="inst-form" role="dialog" aria-modal="true" aria-labelledby="inst-title">
+      <h2 id="inst-title" data-dynamic>Новая сборка</h2>
+      <label class="field-label" for="inst-input">Название</label>
+      <input class="text-input" id="inst-input" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Например, Выживание с модами" />
+      <div class="inst-new-only">
+        <label class="field-label" for="inst-version">Версия игры</label>
+        <select class="text-input" id="inst-version" data-dynamic></select>
+        <label class="field-label" for="inst-loader">Загрузчик модов</label>
+        <select class="text-input" id="inst-loader" data-dynamic>
+          <option value="vanilla">Без модов</option>
+          <option value="fabric">Fabric</option>
+          <option value="forge">Forge</option>
+          <option value="neoforge">NeoForge</option>
+        </select>
+        <p class="muted small">У каждой сборки свои миры, моды и настройки. Версию и загрузчик можно поменять потом внизу.</p>
+      </div>
+      <div class="inst-edit-only">
+        <p class="muted small">Удаление стирает папку сборки: её миры, моды и настройки. Игра и Java останутся.</p>
+        <button type="button" class="link-btn danger" id="inst-delete" data-dynamic>Удалить сборку</button>
+      </div>
+      <p class="form-error" id="inst-error" data-dynamic></p>
+      <div class="modal-actions">
+        <button type="button" class="ghost" id="inst-cancel">Отмена</button>
+        <button type="submit" class="primary narrow" id="inst-ok" data-dynamic>Создать</button>
+      </div>
+      <button type="button" class="modal-close" id="inst-close" aria-label="Закрыть">
+        <svg viewBox="0 0 10 10"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7" /></svg>
+      </button>
+    </form>
   </div>
 
   <!-- Офлайн-режим -->

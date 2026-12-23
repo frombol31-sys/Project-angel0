@@ -499,6 +499,21 @@ fn instance_mods(app: AppHandle, instance: String) -> Result<Vec<modrinth::ModFi
     Ok(modrinth::list(&instance_dir(&app, &instance)?.join("mods")))
 }
 
+/// Удаляет папку сборки: миры, моды, настройки. Пока идёт игра, не удаляем.
+#[tauri::command]
+fn instance_delete(app: AppHandle, running: State<'_, Running>, instance: String) -> Result<(), String> {
+    if running.0.load(Ordering::SeqCst) {
+        return Err(lang::tr("Сначала закройте игру.", "Close the game first.").into());
+    }
+    let dir = instance_dir(&app, &instance)?;
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir).map_err(|e| {
+            trf!("Не удалось удалить папку сборки: {}", "Could not delete the instance folder: {}", e)
+        })?;
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn instance_remove_mod(app: AppHandle, instance: String, file: String) -> Result<(), String> {
     modrinth::remove(&instance_dir(&app, &instance)?.join("mods"), &file)
@@ -646,6 +661,8 @@ struct BuildResult {
     title: String,
     summary: String,
     commands: Vec<String>,
+    /// Та же постройка одной командой для командного блока (если большая, несколько).
+    one: Vec<String>,
     blocks: i64,
     skipped: usize,
 }
@@ -701,9 +718,11 @@ async fn builder_generate(
         ));
     }
 
+    let one = builder::one_commands(&commands, builder::ONE_COMMAND_LIMIT);
     Ok(BuildResult {
         title: plan.title,
         summary: plan.summary,
+        one,
         commands,
         blocks: stats.blocks,
         skipped: stats.skipped,
@@ -755,6 +774,7 @@ pub fn run() {
             game_launch,
             instance_mods,
             instance_remove_mod,
+            instance_delete,
             mods_search,
             mods_install,
             instance_open_folder,

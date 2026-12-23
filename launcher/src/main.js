@@ -284,7 +284,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------- Сборки ----------
-// Пока одна сборка по умолчанию. Список сохраняется на компьютере.
+// Сборок может быть сколько угодно. Список сохраняется на компьютере.
 const instances = JSON.parse(localStorage.getItem('instances') || 'null') || [
   { id: 'default', name: 'Обычная игра', version: null, loader: 'vanilla' },
 ];
@@ -292,7 +292,7 @@ const LOADERS = ['vanilla', 'fabric', 'forge', 'neoforge'];
 for (const inst of instances) {
   if (!LOADERS.includes(inst.loader)) inst.loader = 'vanilla';
 }
-let selected = instances[0];
+let selected = instances.find((i) => i.id === localStorage.getItem('selectedInstance')) ?? instances[0];
 
 function saveInstances() {
   localStorage.setItem('instances', JSON.stringify(instances));
@@ -322,7 +322,7 @@ function renderInstances() {
     btn.innerHTML = '<span class="instance-icon"></span><span><div class="instance-name"></div><div class="instance-sub"></div></span>';
     btn.querySelector('.instance-name').textContent = instName(inst);
     btn.querySelector('.instance-sub').textContent = describe(inst);
-    btn.addEventListener('click', () => { selected = inst; render(); loadMods(); });
+    btn.addEventListener('click', () => selectInstance(inst));
     li.appendChild(btn);
     list.appendChild(li);
   }
@@ -416,6 +416,105 @@ async function openFolder(modsOnly) {
     setStatus(String(err));
   }
 }
+
+// ---------- Новая сборка, переименование, удаление ----------
+// У каждой сборки своя папка (миры, моды, настройки), игра и Java общие.
+const instModal = document.getElementById('inst-modal');
+const instInput = document.getElementById('inst-input');
+const instError = document.getElementById('inst-error');
+const instDelete = document.getElementById('inst-delete');
+const instVersion = document.getElementById('inst-version');
+const instLoader = document.getElementById('inst-loader');
+let instEditing = null; // null — новая сборка, иначе изменяемая
+
+function selectInstance(inst) {
+  selected = inst;
+  localStorage.setItem('selectedInstance', inst.id);
+  render();
+  loadMods();
+  if (modsOpen()) searchMods();
+}
+
+function newId() {
+  return 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+function openInstModal(inst) {
+  instEditing = inst;
+  instError.textContent = '';
+  instDelete.classList.remove('armed');
+  instDelete.textContent = t('Удалить сборку', 'Delete instance');
+  document.querySelector('.inst-new-only').hidden = !!inst;
+  document.querySelector('.inst-edit-only').hidden = !inst;
+  document.getElementById('inst-title').textContent = inst ? t('Сборка', 'Instance') : t('Новая сборка', 'New instance');
+  document.getElementById('inst-ok').textContent = inst ? t('Сохранить', 'Save') : t('Создать', 'Create');
+  instInput.value = inst ? instName(inst) : '';
+  if (!inst) {
+    instVersion.replaceChildren(...[...versionSelect.options].map((o) => new Option(o.textContent, o.value)));
+    instVersion.value = selected.version ?? versionSelect.value;
+    instLoader.options[0].textContent = t('Без модов', 'No mods');
+    instLoader.value = 'vanilla';
+  }
+  instModal.hidden = false;
+  instInput.focus();
+}
+
+const closeInst = () => { instModal.hidden = true; };
+
+document.getElementById('btn-new-instance').addEventListener('click', () => openInstModal(null));
+document.getElementById('btn-edit-instance').addEventListener('click', () => openInstModal(selected));
+document.getElementById('inst-cancel').addEventListener('click', closeInst);
+document.getElementById('inst-close').addEventListener('click', closeInst);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !instModal.hidden) closeInst();
+});
+
+document.getElementById('inst-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = instInput.value.trim().replace(/\s+/g, ' ');
+  if (!name) {
+    instError.textContent = t('Введите название сборки.', 'Enter an instance name.');
+    return;
+  }
+  if (instEditing) {
+    instEditing.name = name;
+    saveInstances();
+    render();
+  } else {
+    const inst = { id: newId(), name, version: instVersion.value, loader: instLoader.value };
+    instances.push(inst);
+    saveInstances();
+    selectInstance(inst);
+    setStatus(t(`Сборка «${name}» создана`, `Instance “${name}” created`));
+  }
+  closeInst();
+});
+
+// Удаление в два нажатия: первое спрашивает, второе удаляет.
+instDelete.addEventListener('click', async () => {
+  const inst = instEditing;
+  if (!inst) return;
+  if (instances.length === 1) {
+    instError.textContent = t('Это единственная сборка, её нельзя удалить.', 'This is the only instance, it cannot be deleted.');
+    return;
+  }
+  if (!instDelete.classList.contains('armed')) {
+    instDelete.classList.add('armed');
+    instDelete.textContent = t(`Точно удалить «${instName(inst)}» вместе с мирами?`, `Really delete “${instName(inst)}” with its worlds?`);
+    return;
+  }
+  try {
+    await invoke?.('instance_delete', { instance: inst.id });
+  } catch (err) {
+    instError.textContent = String(err);
+    return;
+  }
+  instances.splice(instances.indexOf(inst), 1);
+  saveInstances();
+  closeInst();
+  selectInstance(instances[0]);
+  setStatus(t(`Сборка «${instName(inst)}» удалена`, `Instance “${instName(inst)}” deleted`));
+});
 
 document.getElementById('btn-folder').addEventListener('click', () => openFolder(false));
 document.getElementById('btn-mods').addEventListener('click', () => openFolder(true));
@@ -844,7 +943,7 @@ document.getElementById('build-form').addEventListener('submit', async (e) => {
     document.getElementById('done-summary').textContent = res.summary;
     lastResult = res;
     renderStats();
-    showCommands(res.commands);
+    showResult();
     showBox('done');
     setStatus(t(`Постройка «${res.title}» готова`, `“${res.title}” is ready`));
   } catch (err) {
@@ -864,12 +963,37 @@ const copyNext = document.getElementById('copy-next');
 let commands = [];
 let nextCmd = 0;
 
+// Как вставлять: «one» — одной командой в командный блок (по умолчанию),
+// «chat» — по одной команде в чат. Выбор запоминается.
+const GIVE_BLOCK = '/give @s minecraft:command_block';
+let cmdMode = localStorage.getItem('cmdMode') === 'chat' ? 'chat' : 'one';
+document.querySelector(`#cmd-mode input[value="${cmdMode}"]`).checked = true;
+
+function showResult() {
+  for (const el of document.querySelectorAll('#build-done [data-mode]')) el.hidden = el.dataset.mode !== cmdMode;
+  if (!lastResult) return;
+  showCommands(cmdMode === 'one' ? [GIVE_BLOCK, ...lastResult.one] : lastResult.commands);
+}
+
+document.getElementById('cmd-mode').addEventListener('change', (e) => {
+  cmdMode = e.target.value;
+  localStorage.setItem('cmdMode', cmdMode);
+  showResult();
+});
+
+// Команда для командного блока длинная: в списке показываем только начало.
+function shortText(text) {
+  if (text.length <= 160) return text;
+  return t(`${text.slice(0, 90)}… (${text.length.toLocaleString('ru-RU')} символов)`,
+    `${text.slice(0, 90)}… (${text.length.toLocaleString('en-US')} characters)`);
+}
+
 function showCommands(list) {
   commands = list;
   nextCmd = 0;
   cmdList.replaceChildren(...list.map((text, i) => {
     const li = document.createElement('li');
-    li.textContent = text;
+    li.textContent = shortText(text);
     li.title = t('Нажмите, чтобы скопировать', 'Click to copy');
     li.addEventListener('click', () => copyCommand(i));
     return li;
@@ -885,6 +1009,15 @@ function renderNext() {
   if (nextCmd >= commands.length) {
     copyNext.textContent = t('Все команды скопированы', 'All commands copied');
     copyNext.disabled = true;
+  } else if (cmdMode === 'one') {
+    const parts = commands.length - 1;
+    copyNext.textContent = nextCmd === 0
+      ? t('Копировать: получить командный блок', 'Copy: get a command block')
+      : parts === 1
+        ? t('Копировать команду постройки', 'Copy the build command')
+        : t(`Копировать часть ${nextCmd} из ${parts} (каждую в свой командный блок)`, `Copy part ${nextCmd} of ${parts} (each into its own command block)`);
+    copyNext.disabled = false;
+    cmdList.children[nextCmd].scrollIntoView({ block: 'nearest' });
   } else {
     copyNext.textContent = t(`Копировать команду ${nextCmd + 1} из ${commands.length}`, `Copy command ${nextCmd + 1} of ${commands.length}`);
     copyNext.disabled = false;
@@ -923,7 +1056,10 @@ function onLang(lang) {
   renderStats();
   renderModsFor();
   renderHits();
-  if (commands.length) renderNext();
+  if (commands.length) {
+    [...cmdList.children].forEach((li, i) => { li.textContent = shortText(commands[i]); });
+    renderNext();
+  }
   if (!building) buildGo.textContent = t('Построить', 'Build');
   for (const li of cmdList.children) li.title = t('Нажмите, чтобы скопировать', 'Click to copy');
 }

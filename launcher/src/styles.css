@@ -140,6 +140,7 @@ button { cursor: pointer; }
   padding: 14px 10px 12px;
   border-right: 1px solid var(--line-dark);
   background: rgba(255, 255, 255, 0.16);
+  min-height: 0;
 }
 
 .instances-head {
@@ -152,7 +153,9 @@ button { cursor: pointer; }
 }
 .count { color: var(--ink-3); font-weight: 600; }
 
-.instance-list { list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.instance-list { list-style: none; display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; flex: 0 1 auto; }
+.instance-name, .instance-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.instance > span:last-child { min-width: 0; }
 .instance {
   display: flex;
   align-items: center;
@@ -385,6 +388,11 @@ button { cursor: pointer; }
 /* ---------- Окно входа ---------- */
 .link-btn { margin-top: 10px; padding: 2px 0; color: var(--ink-2); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
 .link-btn:hover { color: var(--ink); }
+.link-btn.danger { color: #a3392f; }
+.link-btn.danger.armed { font-weight: 700; }
+#inst-form select.text-input { cursor: pointer; }
+#inst-form .field-label { margin-top: 12px; }
+.inst-new-only[hidden], .inst-edit-only[hidden] { display: none; }
 .modal {
   position: fixed;
   inset: 0;
@@ -584,6 +592,10 @@ button { cursor: pointer; }
   font: 600 11.5px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace;
   color: var(--ink-2);
 }
+.cmd-mode { margin: 10px 0 8px; grid-template-columns: 1fr 1fr; }
+.cmd-mode span { text-align: center; white-space: nowrap; font-size: 12px; }
+.copy-steps { margin-bottom: 10px; font-size: 13px; }
+.copy-steps[hidden], .copy-hint[hidden], #build-done p[hidden] { display: none; }
 .cmd-list li { padding: 1px 4px; border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; }
 .cmd-list li:hover { background: rgba(44, 40, 56, 0.05); }
 .cmd-list li.done { color: var(--ink-3); text-decoration: line-through; text-decoration-color: rgba(44, 40, 56, 0.25); }
