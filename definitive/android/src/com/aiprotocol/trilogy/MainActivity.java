@@ -1,4 +1,4 @@
-package ru.aiprotocol.trilogy;
+package com.aiprotocol.trilogy;
 
 import android.app.Activity;
 import android.net.Uri;

@@ -37,7 +37,7 @@ aapt2 link --proto-format -o $B/base.apk -I $JAR --manifest AndroidManifest.xml 
   -A $B/site/assets $B/res.zip
 
 javac -nowarn -proc:none --release 8 -encoding UTF-8 -classpath $JAR -d $B/obj $(find src -name '*.java') 2>&1 | grep -v "warning\|^Note\|options\|Picked up" || true
-[ -f $B/obj/ru/aiprotocol/trilogy/MainActivity.class ] || { echo "javac не собрал MainActivity" >&2; exit 1; }
+[ -f $B/obj/com/aiprotocol/trilogy/MainActivity.class ] || { echo "javac не собрал MainActivity" >&2; exit 1; }
 dalvik-exchange --dex --output=$B/classes.dex $B/obj
 
 # модуль base: manifest/, dex/, res/, assets/, resources.pb

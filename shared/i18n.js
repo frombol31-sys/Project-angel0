@@ -1,16 +1,20 @@
-// Языки «Зацепера» и «Конечной». Русский — исходный текст, en.js сопоставляет ему английский.
+// Языки «Зацепера» и «Конечной». Русский — исходный текст, en.js и uk.js сопоставляют ему
+// английский и украинский.
 // TR('строка') или TR`строка ${x}` (ключ — текст с {0}, {1} на месте вставок). Язык общий для всей
-// трилогии: ключ localStorage `trilogy.lang` ('ru' | 'en'), смена языка перезагружает страницу.
+// трилогии: ключ localStorage `trilogy.lang` ('ru' | 'en' | 'uk'), смена языка перезагружает страницу.
 import EN from './en.js';
+import UK from './uk.js';
 
 const KEY = 'trilogy.lang';
 function detect() {
-  try { const v = localStorage.getItem(KEY); if (v === 'ru' || v === 'en') return v; } catch (e) { /* нет хранилища */ }
+  try { const v = localStorage.getItem(KEY); if (v === 'ru' || v === 'en' || v === 'uk') return v; } catch (e) { /* нет хранилища */ }
   const n = (navigator.language || 'ru').toLowerCase();
-  return /^(ru|uk|be|kk)/.test(n) ? 'ru' : 'en';
+  return /^uk/.test(n) ? 'uk' : /^(ru|be|kk)/.test(n) ? 'ru' : 'en';
 }
 export const LANG = detect();
 export const EN_ON = LANG === 'en';
+const DICT = LANG === 'en' ? EN : LANG === 'uk' ? UK : null;
+const ON = !!DICT;
 
 export function setLang(v) {
   try { localStorage.setItem(KEY, v); } catch (e) { /* нет хранилища */ }
@@ -20,8 +24,8 @@ export function setLang(v) {
 const missing = new Set();
 if (typeof window !== 'undefined') window.__i18nMissing = missing;
 function tr(key) {
-  if (!EN_ON) return key;
-  const t = EN[key];
+  if (!ON) return key;
+  const t = DICT[key];
   if (t == null) { missing.add(key); return key; }
   return t;
 }
@@ -49,7 +53,7 @@ function mixed(el) {
   return cy && el.children.length > 0;
 }
 export function translateDOM(root) {
-  if (!EN_ON || !root) return;
+  if (!ON || !root) return;
   const els = root.querySelectorAll('*');
   for (const el of els) {
     for (const at of ['placeholder', 'title', 'aria-label', 'alt', 'data-label']) {
@@ -59,7 +63,7 @@ export function translateDOM(root) {
     if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') continue;
     if (mixed(el)) {
       const key = norm(el.innerHTML);
-      if (EN[key] != null) { el.innerHTML = EN[key]; continue; }
+      if (DICT[key] != null) { el.innerHTML = DICT[key]; continue; }
     }
     for (const c of el.childNodes) {
       if (c.nodeType !== 3 || !CY.test(c.nodeValue)) continue;
@@ -72,7 +76,7 @@ export function translateDOM(root) {
 
 if (typeof document !== 'undefined') {
   document.documentElement.lang = LANG;
-  if (EN_ON) {
+  if (ON) {
     document.title = tr(document.title);
     translateDOM(document.body);
   }

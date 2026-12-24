@@ -16,7 +16,7 @@ for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do mkdir -p $B/res/mipmap-$d; cp ../ico
 for f in index.html zaceper/index.html konechnaya/index.html gorezone/index.html gorezone/three.min.js fonts/fonts.css; do [ -f "$B/assets/site/$f" ] || { echo "нет $f" >&2; exit 1; }; done
 aapt package -f -0 woff2 -0 png -M AndroidManifest.xml -S $B/res -A $B/assets -I $JAR -J $B/gen -F $B/app.unsigned.apk
 javac -nowarn --release 8 -encoding UTF-8 -classpath $JAR -d $B/obj $(find src $B/gen -name '*.java') 2>&1 | grep -v "warning\|^Note\|options\|Picked up" || true
-[ -f $B/obj/ru/aiprotocol/trilogy/MainActivity.class ] || { echo "javac не собрал MainActivity" >&2; exit 1; }
+[ -f $B/obj/com/aiprotocol/trilogy/MainActivity.class ] || { echo "javac не собрал MainActivity" >&2; exit 1; }
 dalvik-exchange --dex --output=$B/classes.dex $B/obj
 (cd $B && aapt add app.unsigned.apk classes.dex >/dev/null)
 zipalign -f 4 $B/app.unsigned.apk $B/app.aligned.apk

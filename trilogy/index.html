@@ -204,7 +204,7 @@
     <div class="brand"><b>AI PROTOCOL</b> · <span id="brandT">ТРИЛОГИЯ</span> · <span class="de">DEFINITIVE EDITION</span></div>
     <h1 id="tagline">ОДНА ЛИНИЯ. ТРИ ИСТОРИИ.</h1>
   </div>
-  <div class="side-r"><div class="lang" id="lang"><button data-l="ru">RU</button><button data-l="en">EN</button></div><div class="progress" id="progress"></div></div>
+  <div class="side-r"><div class="lang" id="lang"><button data-l="ru">RU</button><button data-l="en">EN</button><button data-l="uk">UA</button></div><div class="progress" id="progress"></div></div>
 </header>
 
 <nav id="line"></nav>
@@ -219,10 +219,11 @@
 <script>
 // Progress lives in each game's own localStorage keys. The games are served
 // from this same site, so the menu reads exactly what the games save.
-// Язык общий для трилогии: trilogy.lang ('ru' | 'en'). Gore Zone хранит свой в gz_settings.lang.
+// Язык общий для трилогии: trilogy.lang ('ru' | 'en' | 'uk'). Gore Zone хранит свой в gz_settings.lang.
 const LANG = (() => {
-  try { const v = localStorage.getItem('trilogy.lang'); if (v === 'ru' || v === 'en') return v; } catch (e) {}
-  return /^(ru|uk|be|kk)/i.test(navigator.language || 'ru') ? 'ru' : 'en';
+  try { const v = localStorage.getItem('trilogy.lang'); if (v === 'ru' || v === 'en' || v === 'uk') return v; } catch (e) {}
+  const n = navigator.language || 'ru';
+  return /^uk/i.test(n) ? 'uk' : /^(ru|be|kk)/i.test(n) ? 'ru' : 'en';
 })();
 const EN = {
   'ОДНА ЛИНИЯ. ТРИ ИСТОРИИ.': 'ONE LINE. THREE STORIES.',
@@ -265,7 +266,49 @@ const EN = {
   'Это был один и тот же провод.': 'It was the same wire all along.',
   'Провод всё ещё гудит.': 'The wire is still humming.',
 };
-const L = (s, ...a) => (LANG === 'en' && EN[s] != null ? EN[s] : s).replace(/\{(\d+)\}/g, (m, i) => a[i]);
+const UK = {
+  'ОДНА ЛИНИЯ. ТРИ ИСТОРИИ.': 'ОДНА ЛІНІЯ. ТРИ ІСТОРІЇ.',
+  'ТРИЛОГИЯ': 'ТРИЛОГІЯ',
+  'Пройдено <b>{0}</b> из 3': 'Пройдено <b>{0}</b> з 3',
+  'ЧАСТЬ I': 'ЧАСТИНА I', 'ЧАСТЬ II': 'ЧАСТИНА II', 'ЧАСТЬ III': 'ЧАСТИНА III',
+  'ЗАЦЕПЕР': 'ЗАЧЕПЕР', 'КОНЕЧНАЯ': 'КІНЦЕВА',
+  'Пригород, электрички и Лёха в красной олимпийке. Провод над головой — три тысячи вольт.': 'Передмістя, електрички й Льоха в червоній олімпійці. Дріт над головою — три тисячі вольт.',
+  'Заброшенная станция, зима и электричка 23:58, которой нет в расписании.': 'Покинута станція, зима й електричка 23:58, якої немає в розкладі.',
+  'Тест №4471. Оператор: Тестер №0. Каждое убийство кормит Порчу.': 'Тест №4471. Оператор: Тестер №0. Кожне вбивство годує Псування.',
+  'Пройдено': 'Пройдено',
+  'Пройдено · концовок {0} из {1}': 'Пройдено · кінцівок {0} з {1}',
+  'Сначала пройди «{0}»': 'Спершу пройди «{0}»',
+  'Эта часть откроется, когда пройдёшь «{0}»': 'Ця частина відкриється, коли пройдеш «{0}»',
+  'ИГРАТЬ': 'ГРАТИ', 'ИГРАТЬ СНОВА': 'ГРАТИ ЗНОВУ', 'В РАЗРАБОТКЕ': 'У РОЗРОБЦІ',
+  '✕ Трилогия': '✕ Трилогія', 'Игра': 'Гра',
+  'Прямой эфир': 'Прямий ефір', 'Миллион просмотров': 'Мільйон переглядів', 'Обычная жизнь': 'Звичайне життя', 'Лёха': 'Льоха', 'Кабина': 'Кабіна', 'Предатель': 'Зрадник', 'Конечная': 'Кінцева',
+  'Тестер №0': 'Тестер №0', 'Последний зацеп': 'Останній зачеп',
+  'Последняя лампа': 'Остання лампа', 'Красная щель': 'Червона щілина',
+  'ВНИМАНИЕ': 'УВАГА',
+  'Это вымысел. Зацепинг — езда на крышах и сцепках поездов — смертельно опасен: над вагонами контактная сеть 3000 вольт, падение на ходу убивает. Никогда не повторяйте это в жизни.': 'Це вигадка. Зачепінг — їзда на дахах і зчепах поїздів — смертельно небезпечний: над вагонами контактна мережа 3000 вольт, падіння на ходу вбиває. Ніколи не повторюйте цього в житті.',
+  'Игра содержит сцены насилия и крови (Gore Zone).': 'Гра містить сцени насильства й крові (Gore Zone).',
+  'ПОНЯТНО': 'ЗРОЗУМІЛО',
+  'ПРОПУСТИТЬ ›': 'ПРОПУСТИТИ ›', 'нажми, чтобы дальше': 'натисни, щоб далі', 'В МЕНЮ': 'У МЕНЮ', 'ДАЛЕЕ': 'ДАЛІ',
+  'ЧАСТЬ II ОТКРЫТА ›': 'ЧАСТИНУ II ВІДКРИТО ›', 'ЧАСТЬ III ОТКРЫТА ›': 'ЧАСТИНУ III ВІДКРИТО ›', 'ФИНАЛ ТРИЛОГИИ ›': 'ФІНАЛ ТРИЛОГІЇ ›',
+  'ТРИЛОГИЯ ПРОЙДЕНА': 'ТРИЛОГІЮ ПРОЙДЕНО', 'Финал': 'Фінал', '25 лет спустя': '25 років потому', 'год спустя': 'рік потому',
+  'Пригород. Одна ветка, последняя станция — Конечная.': 'Передмістя. Одна гілка, остання станція — Кінцева.',
+  'Над крышами вагонов — три тысячи вольт.': 'Над дахами вагонів — три тисячі вольт.',
+  'Эта линия переживёт всех, кто на ней катался.': 'Ця лінія переживе всіх, хто нею катався.',
+  'Июнь 2015. Последний ролик так и не выложили.': 'Червень 2015. Останній ролик так і не виклали.',
+  'Экшн-камера осталась на Конечной.': 'Екшн-камера лишилася на Кінцевій.',
+  'Двадцать пять зим снег заметал платформу.': 'Двадцять п’ять зим сніг замітав платформу.',
+  'Декабрь 2040. На Конечной кто-то живёт. Ему больше некуда идти.': 'Грудень 2040. На Кінцевій хтось живе. Йому більше нікуди йти.',
+  'Состав 23:58 ходит только в одну сторону.': 'Состав 23:58 ходить лише в один бік.',
+  'Имя стёрли из всех записей.': 'Ім’я стерли з усіх записів.',
+  '[AI PROTOCOL] Загрузка оператора…': '[AI PROTOCOL] Завантаження оператора…',
+  '[AI PROTOCOL] Тест №4471 запущен. Оператор: Тестер №0': '[AI PROTOCOL] Тест №4471 запущено. Оператор: Тестер №0',
+  'Одна линия. Двадцать семь лет.': 'Одна лінія. Двадцять сім років.',
+  'Парень на крыше электрички. Человек на заброшенной станции. Тестер №0.': 'Хлопець на даху електрички. Людина на покинутій станції. Тестер №0.',
+  'Это был один и тот же провод.': 'Це був той самий дріт.',
+  'Провод всё ещё гудит.': 'Дріт досі гуде.',
+};
+const DICT = LANG === 'en' ? EN : LANG === 'uk' ? UK : {};
+const L = (s, ...a) => (DICT[s] != null ? DICT[s] : s).replace(/\{(\d+)\}/g, (m, i) => a[i]);
 const cap = (t) => t.charAt(0) + t.slice(1).toLowerCase();
 
 const ZAC_ENDINGS = { vbad: 'Прямой эфир', bad: 'Миллион просмотров', normal: 'Обычная жизнь', good: 'Лёха', best: 'Кабина', traitor: 'Предатель', secret: 'Конечная' };
@@ -839,23 +882,28 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navi
 
 document.documentElement.lang = LANG;
 if (LANG === 'en') document.title = 'AI PROTOCOL — Trilogy · Definitive Edition';
+if (LANG === 'uk') document.title = 'AI PROTOCOL — Трилогія · Definitive Edition';
 document.getElementById('tagline').textContent = L('ОДНА ЛИНИЯ. ТРИ ИСТОРИИ.');
 document.getElementById('brandT').textContent = L('ТРИЛОГИЯ');
 document.getElementById('back').textContent = L('✕ Трилогия');
 document.getElementById('frame').title = L('Игра');
+// Gore Zone держит язык в gz_settings.lang ('ru' | 'uk' | 'en-GB' | 'en-US'): ставим ему язык трилогии.
+// Свой выбор английского (en-GB / en-US) не трогаем.
+function syncGzLang(l) {
+  try {
+    const gz = JSON.parse(localStorage.getItem('gz_settings') || '{}');
+    const want = l === 'en' ? (gz.lang === 'en-GB' || gz.lang === 'en-US' ? gz.lang : 'en-GB') : l;
+    if (gz.lang !== want) { gz.lang = want; localStorage.setItem('gz_settings', JSON.stringify(gz)); }
+  } catch (e) {}
+}
+syncGzLang(LANG); // и при первом запуске, когда язык взят из системы
 for (const b of document.querySelectorAll('#lang button')) {
   b.classList.toggle('on', b.dataset.l === LANG);
   b.addEventListener('click', () => {
     const l = b.dataset.l;
     if (l === LANG) return;
-    try {
-      localStorage.setItem('trilogy.lang', l);
-      // Gore Zone: свой выбор английского (en-GB / en-US) не трогаем, украинский меняем
-      const gz = JSON.parse(localStorage.getItem('gz_settings') || '{}');
-      if (l === 'ru') gz.lang = 'ru';
-      else if (gz.lang !== 'en-GB' && gz.lang !== 'en-US') gz.lang = 'en-GB';
-      localStorage.setItem('gz_settings', JSON.stringify(gz));
-    } catch (e) {}
+    try { localStorage.setItem('trilogy.lang', l); } catch (e) {}
+    syncGzLang(l);
     location.reload();
   });
 }
