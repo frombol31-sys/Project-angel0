@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module'; import { spawn } from 'node:child_process'; import fs from 'node:fs';
 let chromium; try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch { ({ chromium } = createRequire('/opt/')('playwright')); }
 const [SH, OF] = (process.env.SHARD || '0/1').split('/').map(Number), PORT = 4173 + SH, shots = new URL('./shots/', import.meta.url).pathname; fs.mkdirSync(shots, { recursive: true });
-const root = new URL('../', import.meta.url).pathname, srv = spawn(process.execPath, [root + 'node_modules/vite/bin/vite.js', 'preview', '--port', PORT, '--strictPort'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
+const root = new URL('../', import.meta.url).pathname, srv = spawn(process.execPath, [root + 'node_modules/vite/bin/vite.js', 'preview', '--port', PORT, '--strictPort', '--bypass-lock'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
 let up = false; for (let i = 0; i < 150 && !up; i++) { try { up = (await fetch(`http://localhost:${PORT}/`)).ok; } catch { await new Promise(r => setTimeout(r, 200)); } } if (!up) { console.error('preview server did not start on port ' + PORT); srv.kill(); process.exit(1); }
 const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required']; const b = await chromium.launch({ args }); const res = []; const only = process.argv[2];
 async function page(ctx, q = 'q=low&manual') {
