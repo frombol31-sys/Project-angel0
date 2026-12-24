@@ -1,15 +1,17 @@
-// Языки: русский (исходный текст) и английский (словарь lang-en.json).
+// Языки: русский (исходный текст), английский (lang-en.json) и украинский (lang-uk.json).
 // Все русские строки в коде при сборке оборачиваются в __t / __tt (см. build.mjs).
-import EN from './lang-en.json';
+import EN_ from './lang-en.json';
+import UK from './lang-uk.json';
 
 const KEY = 'zaceper.lang';
 function detect() {
-  try { const v = localStorage.getItem(KEY); if (v === 'ru' || v === 'en') return v; } catch (e) { /* */ }
+  try { const v = localStorage.getItem(KEY); if (v === 'ru' || v === 'en' || v === 'uk') return v; } catch (e) { /* */ }
   const nav = (typeof navigator !== 'undefined' && (navigator.language || '')).toLowerCase();
-  return /^(ru|uk|be|kk)/.test(nav) ? 'ru' : 'en';
+  return /^uk/.test(nav) ? 'uk' : /^(ru|be|kk)/.test(nav) ? 'ru' : 'en';
 }
 export const LANG = detect();
-const on = LANG === 'en';
+const EN = LANG === 'uk' ? UK : EN_; // словарь текущего языка
+const on = LANG !== 'ru';
 
 export function __t(s) {
   if (!on) return s;

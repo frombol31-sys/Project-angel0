@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // Сервер мультиплеера «Зацепер».
 // Комнаты по коду из 4 цифр, до 4 игроков. Первый в комнате — хост: у него «настоящие» поезда,
 // остальные получают их снимки. Сервер ничего не считает сам — только пересылает и следит за порядком.
@@ -23,7 +24,16 @@ const send = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function broadcast(room, o, except) { const s = JSON.stringify(o); for (const p of room.players.values()) if (p !== except && p.ws.readyState === 1) p.ws.send(s); }
 const roster = (room) => [...room.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, host: room.host === p.id }));
 
+// политика конфиденциальности для Google Play: /privacy (адрес почты — из переменной CONTACT_EMAIL)
+const PRIVACY = readFileSync(new URL('./privacy.html', import.meta.url), 'utf8');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const server = http.createServer((req, res) => {
+  const path = (req.url || '/').split('?')[0].replace(/\/+$/, '');
+  if (path === '/privacy' || path === '/privacy.html') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(PRIVACY.replaceAll('{{EMAIL}}', esc(process.env.CONTACT_EMAIL || 'contact@example.com')));
+    return;
+  }
   res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'access-control-allow-origin': '*' });
   res.end(`Зацепер: сервер мультиплеера работает. Комнат: ${rooms.size}\n`);
 });
