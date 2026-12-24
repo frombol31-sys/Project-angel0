@@ -54,6 +54,6 @@
 («Политика и программы» → «Политика конфиденциальности»).
 
 Адрес почты для связи задаётся переменной окружения `CONTACT_EMAIL`
-(на Render: Environment → Add Environment Variable). Без неё на странице будет `contact@example.com`.
+(на Render: Environment → Add Environment Variable). Без неё на странице будет nazarkrasuk0@gmail.com.
 
 Текст лежит в `server/privacy.html` (русский, украинский, английский).
