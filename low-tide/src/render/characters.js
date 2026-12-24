@@ -2,7 +2,6 @@
 // punches and crouching, and a verlet ragdoll on death. All posing is done in model space (centimetres).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as skelClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { patch } from './shared.js';
 import { groundY } from '../sim/city.js';
@@ -12,15 +11,17 @@ import { wrap, clamp, damp } from '../sim/util.js';
 const FEMALE = /^(f\d|fixer)$/, V3 = THREE.Vector3, Q4 = THREE.Quaternion;
 const v1 = new V3(), v2 = new V3(), v3 = new V3(), v4 = new V3(), v5 = new V3(), v6 = new V3(), qa = new Q4(), qb = new Q4(), qc = new Q4(), m4 = new THREE.Matrix4(), UP = new V3(0, 1, 0);
 
+// Some hosts forbid WebAssembly. The plain JavaScript decoder is slower but these meshes are small.
+async function meshopt() { try { new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); return (await import('three/examples/jsm/libs/meshopt_decoder.module.js')).MeshoptDecoder; } catch { return (await import('../vendor/meshopt_decoder_reference.js')).MeshoptDecoder; } }
 export class CharacterSystem {
-  constructor(base, kit, kitMat, q) { this.base = base; this.kit = kit; this.kitMat = kitMat; this.q = q; this.root = new THREE.Group(); this.assets = new Map(); this.map = new Map(); this.gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); this.tl = new THREE.TextureLoader(); this.frame = 0; this.pool = []; }
+  constructor(base, kit, kitMat, q) { this.base = base; this.kit = kit; this.kitMat = kitMat; this.q = q; this.root = new THREE.Group(); this.assets = new Map(); this.map = new Map(); this.gl = new GLTFLoader(); this.dec = meshopt().then(d => this.gl.setMeshoptDecoder(d)); this.tl = new THREE.TextureLoader(); this.frame = 0; this.pool = []; }
   async loadAnims() {
     const [man, buf] = await Promise.all([fetch(this.base + 'anims.json').then(r => r.json()), fetch(this.base + 'anims.bin').then(r => r.arrayBuffer())]); this.names = man.bones; this.idx = Object.fromEntries(man.bones.map((b, i) => [b, i])); this.nb = man.bones.length; this.clips = {};
     for (const [n, c] of Object.entries(man.clips)) this.clips[n] = { ...c, name: n, fps: man.fps, dur: (c.frames - 1) / man.fps, hips: new Float32Array(buf, c.off, c.frames * 3), rot: new Int16Array(buf, c.off + c.frames * 12, c.frames * this.nb * 4) };
   }
   load(name) {
     if (this.assets.has(name)) return this.assets.get(name).p; const a = { ready: false }; this.assets.set(name, a); const tex = (s, srgb) => this.tl.loadAsync(`${this.base}chars/${name}_${s}.webp`).then(t => { t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; });
-    return a.p = Promise.all([this.gl.loadAsync(`${this.base}chars/${name}.glb`), tex('c', true), tex('n')]).then(([g, c, n]) => {
+    return a.p = Promise.all([this.dec.then(() => this.gl.loadAsync(`${this.base}chars/${name}.glb`)), tex('c', true), tex('n')]).then(([g, c, n]) => {
       const mk = (o, k) => patch(new THREE.MeshStandardMaterial({ map: c, alphaTest: .4, roughness: .78, metalness: 0, ...o }), { rough: 'roughnessFactor = mix(0.82, 0.55, smoothstep(0.35, 0.05, dot(diffuseColor.rgb, vec3(0.33)))) - uWet * 0.15;' }, 'char' + k); const hi = mk({ normalMap: n, normalScale: new THREE.Vector2(.9, .9) }, 'h'), lo = mk({}, 'l');
       g.scene.traverse(o => { if (o.isSkinnedMesh) { o.material = o.name === 'hi' ? hi : lo; o.frustumCulled = false; o.receiveShadow = true; } }); a.scene = g.scene; a.ready = true; return a;
     });

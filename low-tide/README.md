@@ -52,5 +52,5 @@ See [docs/DESIGN.md](docs/DESIGN.md) for how it is put together and `licenses/` 
 
 - Character models and motion capture: Microsoft Rocketbox Avatar Library, MIT
 - Apex Concept: adapted from "Car Concept" by Eric Chadwick, Darmstadt Graphics Group, CC BY 4.0
-- three.js, MIT. Barlow typeface, SIL OFL 1.1
+- three.js and meshoptimizer, MIT. Barlow typeface, SIL OFL 1.1
 - Everything else, including the city, the other nine vehicles, props, textures, story, sound and music, was made for this game
