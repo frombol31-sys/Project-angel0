@@ -5,6 +5,7 @@
 | Что | Команда | Результат |
 |---|---|---|
 | Android | `definitive/android/build-apk.sh` | `definitive/release/AIProtocol-Trilogy-DE.apk` (пакет `ru.aiprotocol.trilogy`) |
+| Google Play (AAB) | `definitive/android/build-aab.sh` | `definitive/release/AIProtocol-Trilogy-DE.aab`, подпись ключом загрузки; всё для Console — в `definitive/play/README.md` |
 | Windows 10/11 | `definitive/windows/build-win.sh` | `definitive/release/AIProtocol-Trilogy-DE-Setup.exe` (~110 МБ, в git не кладётся — больше лимита GitHub) |
 
 - Android: WebView отдаёт файлы из `assets/site` по адресу `https://appassets.androidplatform.net/`, у меню и игр один origin, общий прогресс. «Назад» в игре — как Esc, в меню — свернуть.

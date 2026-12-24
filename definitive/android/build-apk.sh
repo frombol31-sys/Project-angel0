@@ -9,8 +9,9 @@ JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
 OUT=${OUT:-$ROOT/definitive/release}
 B=build
 rm -rf $B && mkdir -p $B/res $B/assets/site $B/gen $B/obj "$OUT"
+cp -r res/. $B/res/
 for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do mkdir -p $B/res/mipmap-$d; cp ../icon/ic_$d.png $B/res/mipmap-$d/ic_launcher.png; done
-(cd "$ROOT/trilogy" && tar -c --exclude='*.sh' --exclude='README.md' --exclude='privacy.html' .) | tar -x -C $B/assets/site
+(cd "$ROOT/trilogy" && tar -c --exclude='*.sh' --exclude='README.md' --exclude='privacy.html' --exclude='sw.js' --exclude='manifest.json' .) | tar -x -C $B/assets/site
 # aapt пропускает файлы и папки, начинающиеся с «_» и «.», — проверяем, что всё на месте
 for f in index.html zaceper/index.html konechnaya/index.html gorezone/index.html gorezone/three.min.js fonts/fonts.css; do [ -f "$B/assets/site/$f" ] || { echo "нет $f" >&2; exit 1; }; done
 aapt package -f -0 woff2 -0 png -M AndroidManifest.xml -S $B/res -A $B/assets -I $JAR -J $B/gen -F $B/app.unsigned.apk

@@ -31,6 +31,11 @@ public class MainActivity extends Activity {
         if (p.endsWith(".css")) return "text/css";
         if (p.endsWith(".json")) return "application/json";
         if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
+        if (p.endsWith(".webp")) return "image/webp";
+        if (p.endsWith(".mp3")) return "audio/mpeg";
+        if (p.endsWith(".ogg")) return "audio/ogg";
+        if (p.endsWith(".wasm")) return "application/wasm";
         if (p.endsWith(".woff2")) return "font/woff2";
         if (p.endsWith(".svg")) return "image/svg+xml";
         return "application/octet-stream";
@@ -41,6 +46,14 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // Android 9+: рисуем и под вырезом камеры (shortEdges = 1), чтобы не было чёрной полосы
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            try {
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                WindowManager.LayoutParams.class.getField("layoutInDisplayCutoutMode").setInt(lp, 1);
+                getWindow().setAttributes(lp);
+            } catch (Throwable ignored) {}
+        }
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -67,6 +80,13 @@ public class MainActivity extends Activity {
                     return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", new HashMap<String, String>(), null);
                 }
             }
+            // в приложении service worker не нужен (файлы и так локальные), а старый из прошлых версий
+            // мог бы отдавать устаревший кэш после обновления — снимаем его
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                v.evaluateJavascript("try{navigator.serviceWorker&&navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister()})});"
+                    + "window.caches&&caches.keys().then(function(k){k.forEach(function(c){caches.delete(c)})})}catch(e){}", null);
+            }
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
                 return !HOST.equals(Uri.parse(url).getHost());
@@ -79,6 +99,35 @@ public class MainActivity extends Activity {
         if (state != null) web.restoreState(state);
         else web.loadUrl(HOME);
         hideBars();
+        registerBack();
+    }
+
+    // Android 13+ (и обязательно при targetSdk 36): «Назад» приходит через OnBackInvokedDispatcher,
+    // onBackPressed() там уже не вызывается. Собрано без SDK 33+, поэтому через рефлексию.
+    private void registerBack() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return;
+        try {
+            Object disp = Activity.class.getMethod("getOnBackInvokedDispatcher").invoke(this);
+            Class<?> cb = Class.forName("android.window.OnBackInvokedCallback");
+            Object proxy = java.lang.reflect.Proxy.newProxyInstance(cb.getClassLoader(), new Class<?>[] { cb },
+                new java.lang.reflect.InvocationHandler() {
+                    @Override public Object invoke(Object o, java.lang.reflect.Method m, Object[] a) {
+                        if ("onBackInvoked".equals(m.getName())) { goBack(); return null; }
+                        if ("hashCode".equals(m.getName())) return System.identityHashCode(o);
+                        if ("equals".equals(m.getName())) return o == a[0];
+                        if ("toString".equals(m.getName())) return "TrilogyBack";
+                        return null;
+                    }
+                });
+            Class.forName("android.window.OnBackInvokedDispatcher")
+                .getMethod("registerOnBackInvokedCallback", int.class, cb).invoke(disp, 0, proxy);
+        } catch (Throwable ignored) {}
+    }
+
+    private void goBack() {
+        web.evaluateJavascript("window.__back ? window.__back() : false", new android.webkit.ValueCallback<String>() {
+            @Override public void onReceiveValue(String r) { if (!"true".equals(r)) moveTaskToBack(true); }
+        });
     }
 
     private void hideBars() {
@@ -95,11 +144,7 @@ public class MainActivity extends Activity {
 
     // «Назад»: в игре — как Esc (пауза, закрыть телефон), в меню трилогии — свернуть приложение
     @Override
-    public void onBackPressed() {
-        web.evaluateJavascript("window.__back ? window.__back() : false", new android.webkit.ValueCallback<String>() {
-            @Override public void onReceiveValue(String r) { if (!"true".equals(r)) moveTaskToBack(true); }
-        });
-    }
+    public void onBackPressed() { goBack(); }
 
     @Override protected void onPause() { super.onPause(); web.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); hideBars(); }

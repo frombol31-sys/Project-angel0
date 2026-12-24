@@ -164,6 +164,13 @@
   #next { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); display: none;
     font-family: 'Russo One', sans-serif; font-size: 13px; letter-spacing: .14em; color: #08090b; background: #e8c35a; border: 0; border-radius: 20px; padding: 8px 16px; cursor: pointer; box-shadow: 0 0 24px rgba(232,195,90,.55); animation: pulse 1.6s ease-in-out infinite; }
   #next.on { display: block; }
+  /* предупреждение при первом запуске */
+  #warn { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; padding: 24px; background: rgba(4,5,7,.94); }
+  #warn.on { display: flex; }
+  #warn .box { max-width: 560px; text-align: center; }
+  #warn .h { font-family: 'Russo One', sans-serif; font-size: 13px; letter-spacing: .4em; color: #e8c35a; margin-bottom: 18px; }
+  #warn p { font-size: clamp(15px, 2vw, 18px); line-height: 1.5; color: rgba(255,255,255,.86); margin-bottom: 12px; }
+  #warn .btn { margin-top: 14px; }
   @keyframes pulse { 50% { box-shadow: 0 0 6px rgba(232,195,90,.3); } }
 
   /* phones held upright and narrow screens: stack the three posters */
@@ -204,6 +211,7 @@
 <main id="games"></main>
 
 <div id="player"><iframe id="frame" title="Игра" allow="fullscreen; autoplay; gamepad; screen-wake-lock"></iframe><button id="back">✕ Трилогия</button><button id="next"></button></div>
+<div id="warn" role="dialog" aria-modal="true"><div class="box"></div></div>
 <div id="scene"><canvas></canvas><div class="sc-year"></div><div class="sc-lines"></div><div class="sc-hint"></div><div class="sc-card"><div class="n"></div><div class="t"></div><div class="y"></div><div class="row"></div></div><button class="sc-skip"></button></div>
 <div class="toast" id="toast"></div>
 <div id="dev"><button data-dev="zac">Зацепер ✓</button><button data-dev="kon">Конечная ✓</button><button data-dev="gz">Gore Zone ✓</button><button data-dev="reset">Сброс</button></div>
@@ -234,6 +242,10 @@ const EN = {
   'Прямой эфир': 'Live stream', 'Миллион просмотров': 'A million views', 'Обычная жизнь': 'An ordinary life', 'Лёха': 'Lyokha', 'Кабина': 'The cab', 'Предатель': 'Traitor', 'Конечная': 'Konechnaya',
   'Тестер №0': 'Tester No. 0', 'Последний зацеп': 'The last catch',
   'Последняя лампа': 'The last lamp', 'Красная щель': 'The red crack',
+  'ВНИМАНИЕ': 'WARNING',
+  'Это вымысел. Зацепинг — езда на крышах и сцепках поездов — смертельно опасен: над вагонами контактная сеть 3000 вольт, падение на ходу убивает. Никогда не повторяйте это в жизни.': 'This is fiction. Train surfing — riding on train roofs and couplings — kills: the overhead line above the cars carries 3,000 volts, and a fall from a moving train is fatal. Never try this in real life.',
+  'Игра содержит сцены насилия и крови (Gore Zone).': 'The game contains scenes of violence and blood (Gore Zone).',
+  'ПОНЯТНО': 'I UNDERSTAND',
   'ПРОПУСТИТЬ ›': 'SKIP ›', 'нажми, чтобы дальше': 'tap to continue', 'В МЕНЮ': 'MENU', 'ДАЛЕЕ': 'CONTINUE',
   'ЧАСТЬ II ОТКРЫТА ›': 'PART II UNLOCKED ›', 'ЧАСТЬ III ОТКРЫТА ›': 'PART III UNLOCKED ›', 'ФИНАЛ ТРИЛОГИИ ›': 'TRILOGY FINALE ›',
   'ТРИЛОГИЯ ПРОЙДЕНА': 'TRILOGY COMPLETE', 'Финал': 'Finale', '25 лет спустя': '25 years later', 'год спустя': 'a year later',
@@ -867,6 +879,16 @@ if (new URLSearchParams(location.search).has('dev')) {
 }
 
 render();
+// предупреждение — один раз, до первой игры
+if (!read('trilogy.warn')) {
+  const w = document.getElementById('warn');
+  w.querySelector('.box').innerHTML = `<div class="h">${L('ВНИМАНИЕ')}</div>`
+    + `<p>${L('Это вымысел. Зацепинг — езда на крышах и сцепках поездов — смертельно опасен: над вагонами контактная сеть 3000 вольт, падение на ходу убивает. Никогда не повторяйте это в жизни.')}</p>`
+    + `<p>${L('Игра содержит сцены насилия и крови (Gore Zone).')}</p>`
+    + `<button class="btn">${L('ПОНЯТНО')}</button>`;
+  w.classList.add('on');
+  w.querySelector('.btn').addEventListener('click', () => { try { localStorage.setItem('trilogy.warn', '1'); } catch (e) {} w.classList.remove('on'); });
+}
 </script>
 </body>
 </html>
