@@ -2,3 +2,4 @@ node_modules/
 packaging/windows/.cache/
 packaging/windows/build/
 release/Zaceper-Setup.exe
+packaging/android/.cache/
