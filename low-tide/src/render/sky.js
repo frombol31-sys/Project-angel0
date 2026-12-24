@@ -36,8 +36,11 @@ void main(){ vec3 d = normalize(vD); float y = max(d.y, 0.0), sd = max(dot(d, uS
 /** Local reflection probe: re-renders static city + sky one cube face per frame, then prefilters. */
 export class Probe {
   constructor(renderer, scene, size) { this.r = renderer; this.s = scene; this.rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false }); this.cube = new THREE.CubeCamera(.3, 900, this.rt); this.pm = new THREE.PMREMGenerator(renderer); this.face = 0; this.wait = 0; this.cur = null; }
+  /** redo all six faces on the next frame, after the light or place has jumped */
+  refresh() { this.force = true; }
   step(pos, hide, dt, all) {
-    this.wait -= dt; if (this.wait > 0 && !all) return; const n = all ? 6 : 1; if (this.face === 0) { this.cube.position.set(pos.x, Math.max(1.6, pos.y + 1.4), pos.z); this.cube.updateMatrixWorld(true); if (this.cube.coordinateSystem !== this.r.coordinateSystem) { this.cube.coordinateSystem = this.r.coordinateSystem; this.cube.updateCoordinateSystem(); } this.cube.updateMatrixWorld(true); }
+    // start from no ambient at all, or the old time of day lights the new capture; the second pass adds the bounce
+    if (this.force) { this.force = false; this.s.environment = null; this.step(pos, hide, dt, true); all = true; } this.wait -= dt; if (this.wait > 0 && !all) return; if (all) this.face = 0; const n = all ? 6 : 1; if (this.face === 0) { this.cube.position.set(pos.x, Math.max(1.6, pos.y + 1.4), pos.z); this.cube.updateMatrixWorld(true); if (this.cube.coordinateSystem !== this.r.coordinateSystem) { this.cube.coordinateSystem = this.r.coordinateSystem; this.cube.updateCoordinateSystem(); } this.cube.updateMatrixWorld(true); }
     const vis = hide.map(o => o.visible); hide.forEach(o => o.visible = false); const tm = this.r.toneMapping, rt = this.r.getRenderTarget(), sm = this.r.shadowMap.autoUpdate; this.r.toneMapping = THREE.NoToneMapping; this.r.shadowMap.autoUpdate = false; for (let k = 0; k < n; k++) { this.r.setRenderTarget(this.rt, this.face); this.r.clear(); this.r.render(this.s, this.cube.children[this.face]); this.face++; }
     this.r.shadowMap.autoUpdate = sm; if (this.face >= 6) { this.face = 0; this.wait = 1.1; const old = this.cur; this.cur = this.pm.fromCubemap(this.rt.texture); this.s.environment = this.cur.texture; old?.dispose(); } this.r.setRenderTarget(rt); this.r.toneMapping = tm; hide.forEach((o, i) => o.visible = vis[i]);
   }

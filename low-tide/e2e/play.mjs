@@ -1,0 +1,8 @@
+// dev helper: node e2e/play.mjs <out.png> <w> <h> '<js run in page with g, w>' [query]
+import { createRequire } from 'node:module'; const { chromium } = createRequire('/opt/')('playwright');
+const [out, w, h, js, q = 'q=low&manual', ...rest] = process.argv.slice(2), port = process.env.PORT || 5173;
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +w, height: +h }, hasTouch: rest.includes('touch') });
+p.on('console', m => ['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text()) && console.log(m.type(), m.text().slice(0, 500))); p.on('pageerror', e => console.log('PAGEERROR', e.message, e.stack?.slice(0, 500)));
+await p.goto(`http://localhost:${port}/?${q}`); await p.waitForFunction(() => window.__ready, null, { timeout: 50000 }); await p.waitForTimeout(950);
+if (!process.env.FAST) await p.waitForFunction(() => window.__game.view.streamed, null, { timeout: 60000 });
+const r = await p.evaluate(async (js) => { const g = window.__game, w = g.w; const V = g.view, pr = V.post.render, ps = V.probe.step; const run = (n, dt = 1 / 30) => { V.post.render = () => V.info; V.probe.step = () => {}; for (let i = 0; i < n - 2; i++) g.step(dt); V.post.render = pr; V.probe.step = ps; g.step(dt); V.probe.refresh(); g.step(dt); }; return await (new (Object.getPrototypeOf(async () => {}).constructor)('g', 'w', 'run', js))(g, w, run); }, js); if (r !== undefined) console.log(JSON.stringify(r)); await p.screenshot({ path: out, timeout: 60000 }); await b.close();
