@@ -45,6 +45,7 @@ P = Part(); P.tube([(0,0,0),(0,0,7)], .05, 'galv', 6); [P.tube([(-1+i*.12,0,4+i*
 # shipping container 6.06 x 2.44 x 2.59, corrugated
 P = Part(); L, W, H = 6.06, 2.44, 2.59
 P.box((0,0,H/2+.02), (L-.16,W-.16,H-.14), 'contd')
+for i in range(20): P.box((-L/2+.12+(i+.5)*(L-.24)/20, 0, H-.045), ((L-.24)/20*.6,W-.14,.07), 'cont')
 n = 24
 for s in (-1,1):
     for i in range(n): P.box((-L/2+.2+(i+.5)*(L-.4)/n, s*(W/2-.05), H/2), ((L-.4)/n*.55,.07,H-.26), 'cont')

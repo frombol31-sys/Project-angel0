@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 export const U = {
-  uNight: { value: 0 }, uWet: { value: 0 }, uTime: { value: 0 },
+  uRain: { value: 0 }, uHour: { value: 12 }, uNight: { value: 0 }, uWet: { value: 0 }, uTime: { value: 0 },
   uLightMap: { value: null }, uLightRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uLightGain: { value: 1 },
 };
 const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true;
