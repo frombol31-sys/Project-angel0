@@ -15,6 +15,10 @@ rm -rf trilogy/zaceper trilogy/gorezone trilogy/konechnaya
 mkdir -p trilogy/zaceper trilogy/gorezone trilogy/konechnaya
 git archive "origin/$GOREZONE_BRANCH" game | tar -x -C trilogy/gorezone --strip-components=1
 rm -f trilogy/gorezone/README.md trilogy/gorezone/index2d.html
+# Gore Zone в трилогии — всегда в редакции для Google Play (её флаг GZ_PLAY): без самоубийства,
+# детей и подростков нельзя убить (их только сбивает с ног, без крови). Остальное как в игре.
+sed -i 's#<head>#<head>\n<script>window.GZ_PLAY = 1;</script>#' trilogy/gorezone/index.html
+grep -q 'window.GZ_PLAY = 1' trilogy/gorezone/index.html || { echo "GZ_PLAY не вставлен" >&2; exit 1; }
 
 for g in zaceper konechnaya; do
   (cd $g && { [ -d node_modules ] || npm ci --silent; } && node build.mjs)
