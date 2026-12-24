@@ -1,0 +1,10 @@
+import { World } from '../src/sim/world.js';
+import { heading, dist } from '../src/sim/util.js';
+export const DT = 1 / 60;
+export const mk = (opts = {}, seed = 1987) => new World({ seed, opts: { autoTalk: true, ...opts } });
+export const quiet = (opts = {}) => mk({ noSpawn: true, citizens: 0, peds: 0, traffic: 0, ...opts });
+export const run = (w, secs, input = {}, until) => { for (let i = 0; i < secs / DT; i++) { w.update(DT, typeof input === 'function' ? input(w, i) : input); if (until?.(w)) return true; } return false; };
+export const tele = (w, p, off = 0) => { const P = w.player; if (P.veh) { Object.assign(P.veh, { x: p.x + off, z: p.z, vx: 0, vz: 0, w: 0 }); } P.x = p.x + off; P.z = p.z; };
+export const rayTo = (P, c, h = 1.2) => { const ox = P.x, oy = P.y + 1.5, oz = P.z, dx = c.x - ox, dy = (c.y || 0) + h - oy, dz = c.z - oz, L = Math.hypot(dx, dy, dz); return { ox, oy, oz, dx: dx / L, dy: dy / L, dz: dz / L }; };
+export const shootAt = (w, c) => { const P = w.player, r = rayTo(P, c); return { aim: true, fire: true, firePressed: true, yaw: heading(c.x - P.x, c.z - P.z), pitch: 0, ray: r }; };
+export { dist, heading };

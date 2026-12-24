@@ -1,0 +1,40 @@
+// usage: node tools/pack.mjs <chars dir> <anims dir> <out dir>
+// Meshopt-compresses avatar GLBs and packs all mocap into one quantised binary.
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { meshopt, prune, dedup, weld } from '@gltf-transform/functions';
+import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
+import fs from 'node:fs'; import path from 'node:path';
+const [chars, anims, out] = process.argv.slice(2);
+await MeshoptEncoder.ready;
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+fs.mkdirSync(out + '/chars', { recursive: true });
+for (const f of fs.readdirSync(chars)) {
+  if (f.endsWith('.webp')) { fs.copyFileSync(`${chars}/${f}`, `${out}/chars/${f}`); continue; }
+  if (!f.endsWith('.glb')) continue;
+  const doc = await io.read(`${chars}/${f}`);
+  await doc.transform(prune({ keepLeaves: true }), dedup(), weld(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  await io.write(`${out}/chars/${f}`, doc);
+}
+const STEP = 2; // 30fps -> 15fps, slerped at runtime
+const man = { fps: 15, bones: [], clips: {} }; const chunks = []; let off = 0;
+for (const f of fs.readdirSync(anims).filter(f => f.endsWith('.glb'))) {
+  const n = f.slice(0, -4), doc = await io.read(`${anims}/${f}`), meta = JSON.parse(fs.readFileSync(`${anims}/${n}.json`));
+  const an = doc.getRoot().listAnimations()[0]; const tr = {}; let hips, nf = 0;
+  for (const c of an.listChannels()) {
+    const b = c.getTargetNode().getName(), s = c.getSampler();
+    if (c.getTargetPath() === 'rotation') { tr[b] = s.getOutput().getArray(); nf = Math.max(nf, s.getOutput().getCount()); }
+    if (c.getTargetPath() === 'translation' && b === 'Pelvis') hips = s.getOutput().getArray();
+  }
+  if (!man.bones.length) man.bones = Object.keys(tr).filter(b => !/Bip01|Helper/.test(b)).sort();
+  const N = Math.floor((nf - 1) / STEP) + 1, q = new Int16Array(N * man.bones.length * 4), h = new Float32Array(N * 3);
+  man.bones.forEach((b, bi) => {
+    const a = tr[b], one = !a || a.length === 4;
+    for (let i = 0; i < N; i++) for (let k = 0; k < 4; k++) q[(i * man.bones.length + bi) * 4 + k] = Math.round((a ? a[(one ? 0 : i * STEP) * 4 + k] : k === 3 ? 1 : 0) * 32767);
+  });
+  for (let i = 0; i < N; i++) for (let k = 0; k < 3; k++) h[i * 3 + k] = hips[(hips.length === 3 ? 0 : i * STEP) * 3 + k];
+  man.clips[n.replace(/_01$/, '')] = { off, frames: N, speed: +meta.speed.toFixed(3) };
+  const p = Buffer.concat([Buffer.from(h.buffer), Buffer.from(q.buffer)]); chunks.push(p); off += p.length;
+}
+fs.writeFileSync(out + '/anims.bin', Buffer.concat(chunks)); fs.writeFileSync(out + '/anims.json', JSON.stringify(man));
+console.log('bones', man.bones.length, 'clips', Object.keys(man.clips).length, 'bytes', off);
