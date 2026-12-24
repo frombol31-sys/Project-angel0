@@ -1,0 +1,5 @@
+Назва / Title: GORE ZONE: Ragdoll Sandbox
+
+uk: 3D-пісочниця з ragdoll-фізикою: зброя, машини, зомбі, сюжет. Офлайн, без реклами
+ru: 3D-песочница с ragdoll-физикой: оружие, машины, зомби, сюжет. Офлайн без рекламы
+en: 3D ragdoll sandbox: 35 weapons, cars, zombies and a story. Offline, no ads
