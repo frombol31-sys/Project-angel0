@@ -1,0 +1,26 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#000;font-family:Montserrat,sans-serif}
+#stage,#ov{position:absolute;left:0;top:0;width:1080px;height:1920px}
+.t{position:absolute;left:0;width:1080px;text-align:center;font-weight:900;line-height:1;white-space:nowrap;color:#fff;-webkit-text-stroke:0;text-shadow:0 0 0 #000;paint-order:stroke}
+.st{-webkit-text-stroke:14px #1d3b2a;paint-order:stroke fill}
+.chip{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:#2db85c;color:#fff;font-weight:900;font-size:56px;padding:14px 46px;border-radius:60px;box-shadow:0 8px 0 #1d7a3c}
+.sub{position:absolute;left:40px;right:40px;bottom:170px;text-align:center;font-weight:900;font-size:76px;color:#fff;-webkit-text-stroke:13px #000;paint-order:stroke fill;line-height:1.1}
+.sub b{color:#ffd633}
+.stk{position:absolute;left:50%;transform:translateX(-50%) rotate(-3deg);background:#ffd633;color:#1d3b2a;font-weight:900;padding:14px 40px;border-radius:24px;box-shadow:0 10px 24px rgba(0,0,0,.35);white-space:nowrap}
+</style></head><body><div id="stage"></div><div id="ov"></div>
+<script src="node_modules/three/build/three.min.js"></script><script src="tl.js"></script>
+<script>
+const ov=document.getElementById('ov');
+function ease(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+function pop(t,t0){const k=ease((t-t0)/0.25);return {k,s:1.25-0.25*k}}
+window.overlay=function(t,seg){
+  let h='';const lt=t-seg.t0;
+  if(seg.chip) h+=`<div class="chip">${seg.chip}</div>`;
+  (seg.titles||[]).forEach(ti=>{const p=pop(lt,ti.at);if(p.k>0)h+=`<div class="t st" style="top:${ti.y}px;font-size:${ti.size}px;color:${ti.color||'#fff'};opacity:${p.k};transform:scale(${p.s})">${ti.text}</div>`});
+  (seg.stickers||[]).forEach(s=>{const p=pop(lt,s.at);if(p.k>0)h+=`<div class="stk" style="top:${s.y}px;font-size:${s.size||52}px;background:${s.bg||'#ffd633'};color:${s.fg||'#1d3b2a'};opacity:${p.k};transform:translateX(-50%) rotate(-3deg) scale(${p.s})">${s.text}</div>`});
+  if(seg.logo){const k=ease(lt/0.4);h+=`<img src="icon.png" style="position:absolute;left:390px;top:${330-80*(1-k)}px;width:300px;opacity:${k}">`}
+  if(!seg.nosub){let cur=null;for(let i=0;i<TL.chunks.length;i++){const c=TL.chunks[i],end=i+1<TL.chunks.length?TL.chunks[i+1][0][0]:c[c.length-1][0]+1.5;if(t>=c[0][0]-0.05&&t<end){cur=c;break}}
+    if(cur)h+=`<div class="sub">${cur.map(([t0,w])=>t0<=t?`<b>${w}</b>`:w).join(' ')}</div>`}
+  ov.innerHTML=h;
+};
+</script><script src="scene.js"></script></body></html>
