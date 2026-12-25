@@ -363,68 +363,6 @@ fn api_error(e: anthropic::CallError) -> String {
     }
 }
 
-// ---------- Одна команда для командного блока ----------
-//
-// Вся постройка в одной команде: её вставляют в командный блок. Команда ставит
-// сверху падающий редстоун-блок, на нём рельс-активатор и стопку вагонеток
-// с командными блоками. Каждая вагонетка один раз выполняет свою команду
-// (по порядку), последние две убирают рельс, редстоун и сами вагонетки.
-// Проверено на настоящих серверах 1.21.4 и 26.4.1.
-
-/// Сколько символов вмещает командный блок (32 500), с запасом.
-pub const ONE_COMMAND_LIMIT: usize = 32_000;
-
-/// Строка в одинарных кавычках SNBT.
-fn snbt(s: &str) -> String {
-    format!("'{}'", s.replace('\\', "\\\\").replace('\'', "\\'"))
-}
-
-fn cart(cmd: &str) -> String {
-    format!("{{id:\"minecraft:command_block_minecart\",Command:{}}}", snbt(cmd))
-}
-
-// BlockState записан и по-старому (Name), и по-новому (id): так команду
-// понимают и 1.21, и 26.x.
-const ONE_HEAD: &str = "summon minecraft:falling_block ~ ~1 ~ {BlockState:{Name:\"minecraft:redstone_block\",id:\"minecraft:redstone_block\"},Time:1,\
-Passengers:[{id:\"minecraft:falling_block\",BlockState:{Name:\"minecraft:activator_rail\",id:\"minecraft:activator_rail\"},Time:1,Passengers:[";
-const ONE_TAIL: &str = "]}]}";
-
-fn cleanup() -> [String; 2] {
-    [
-        cart("setblock ~ ~1 ~ minecraft:command_block{auto:1b,Command:\"fill ~ ~ ~ ~ ~-2 ~ minecraft:air\"}"),
-        cart("kill @e[type=minecraft:command_block_minecart,distance=..1]"),
-    ]
-}
-
-/// Собирает команды для чата в как можно меньше команд для командного блока.
-/// Обычно получается одна; если постройка не влезает, несколько по очереди.
-pub fn one_commands(cmds: &[String], limit: usize) -> Vec<String> {
-    let tail: Vec<String> = cleanup().into();
-    let fixed = ONE_HEAD.len() + ONE_TAIL.len() + tail.iter().map(|c| c.len() + 1).sum::<usize>();
-    let mut out = Vec::new();
-    let mut carts: Vec<String> = Vec::new();
-    let mut len = fixed;
-    let flush = |carts: &mut Vec<String>, out: &mut Vec<String>| {
-        if carts.is_empty() {
-            return;
-        }
-        let mut all = std::mem::take(carts);
-        all.extend(tail.iter().cloned());
-        out.push(format!("{ONE_HEAD}{}{ONE_TAIL}", all.join(",")));
-    };
-    for c in cmds {
-        let c = cart(c.trim_start_matches('/'));
-        if !carts.is_empty() && len + c.len() + 1 > limit {
-            flush(&mut carts, &mut out);
-            len = fixed;
-        }
-        len += c.len() + 1;
-        carts.push(c);
-    }
-    flush(&mut carts, &mut out);
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -498,50 +436,8 @@ mod tests {
         assert_eq!(c.len(), 1);
     }
 
-    #[test]
-    fn one_command_packs_and_splits() {
-        let cmds: Vec<String> = (0..10).map(|i| format!("/setblock {i} 64 0 minecraft:stone")).collect();
-        let one = one_commands(&cmds, ONE_COMMAND_LIMIT);
-        assert_eq!(one.len(), 1);
-        let c = &one[0];
-        assert!(c.starts_with("summon minecraft:falling_block ~ ~1 ~ {BlockState:{Name:\"minecraft:redstone_block\",id:"));
-        assert!(c.contains("Command:'setblock 0 64 0 minecraft:stone'"), "без косой черты");
-        assert!(c.ends_with("Command:'kill @e[type=minecraft:command_block_minecart,distance=..1]'}]}]}"));
-        // Порядок сохраняется: 0 раньше 9, уборка в конце.
-        assert!(c.find("setblock 0 64").unwrap() < c.find("setblock 9 64").unwrap());
-        assert!(c.find("setblock 9 64").unwrap() < c.find("fill ~ ~ ~").unwrap());
 
-        // Не влезает: несколько команд, каждая не длиннее лимита, все команды на месте.
-        let many: Vec<String> = (0..2000).map(|i| format!("/fill {i} 64 0 {i} 70 5 minecraft:oak_planks")).collect();
-        let parts = one_commands(&many, ONE_COMMAND_LIMIT);
-        assert!(parts.len() > 1);
-        assert!(parts.iter().all(|p| p.len() <= ONE_COMMAND_LIMIT));
-        assert_eq!(parts.iter().map(|p| p.matches("oak_planks").count()).sum::<usize>(), 2000);
-        assert!(parts.iter().all(|p| p.contains("kill @e")));
-        assert!(one_commands(&[], ONE_COMMAND_LIMIT).is_empty());
-    }
 
-    /// Пишет команду для проверки на сервере: ANGEL_ONE=/tmp/one.txt cargo test --lib write_one -- --ignored
-    #[test]
-    #[ignore]
-    fn write_one_command_for_server_test() {
-        let ops = vec![
-            fill(p(0, 0, 0), p(8, 5, 8), "minecraft:stone_bricks", FillMode::Hollow),
-            fill(p(0, 6, 0), p(8, 6, 8), "minecraft:oak_slab[type=bottom]", FillMode::Replace),
-            Operation { kind: OpKind::Setblock, from: p(4, 1, 0), to: p(4, 1, 0), block: "minecraft:oak_door[facing=north,half=lower]".into(), mode: FillMode::Replace },
-            Operation { kind: OpKind::Setblock, from: p(4, 2, 0), to: p(4, 2, 0), block: "minecraft:oak_door[facing=north,half=upper]".into(), mode: FillMode::Replace },
-            Operation { kind: OpKind::Setblock, from: p(4, 4, 4), to: p(4, 4, 4), block: "minecraft:lantern[hanging=true]".into(), mode: FillMode::Replace },
-        ];
-        let (c, _) = to_commands(&plan(ops), Size::Small, Pos { x: 5, y: 0, z: 5 });
-        let one = one_commands(&c, ONE_COMMAND_LIMIT);
-        assert_eq!(one.len(), 1);
-        std::fs::write(std::env::var("ANGEL_ONE").unwrap(), &one[0]).unwrap();
-    }
-
-    #[test]
-    fn one_command_quotes() {
-        assert_eq!(snbt(r"a'b\c"), r"'a\'b\\c'");
-    }
 
     #[test]
     fn every_line_is_fill_or_setblock() {

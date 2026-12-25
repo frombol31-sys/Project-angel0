@@ -607,7 +607,20 @@ button { cursor: pointer; }
 .cmd-mode { margin: 10px 0 8px; grid-template-columns: 1fr 1fr; }
 .cmd-mode span { text-align: center; white-space: nowrap; font-size: 12px; }
 .copy-steps { margin-bottom: 10px; font-size: 13px; }
-.copy-steps[hidden], .copy-hint[hidden], #build-done p[hidden] { display: none; }
+#build-done [data-mode][hidden], #build-done p[hidden] { display: none; }
+.one-box .field-label { margin-top: 4px; }
+.one-box #one-go { width: 100%; margin: 6px 0 8px; }
+.one-cmd {
+  margin: 0 0 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--solid);
+  border: 1px solid var(--gold);
+  font: 600 13px/1.4 ui-monospace, Consolas, monospace;
+  user-select: text;
+  cursor: text;
+  overflow-wrap: anywhere;
+}
 .cmd-list li { padding: 1px 4px; border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; }
 .cmd-list li:hover { background: rgba(var(--lo), 0.05); }
 .cmd-list li.done { color: var(--ink-3); text-decoration: line-through; text-decoration-color: rgba(var(--lo), 0.25); }

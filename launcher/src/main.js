@@ -458,6 +458,7 @@ function selectInstance(inst) {
   render();
   loadMods();
   if (modsOpen()) searchMods();
+  if (lastResult && cmdMode === 'one') { oneDone = ''; loadWorlds(); }
 }
 
 function newId() {
@@ -967,6 +968,7 @@ document.getElementById('build-form').addEventListener('submit', async (e) => {
     document.getElementById('done-title').textContent = res.title;
     document.getElementById('done-summary').textContent = res.summary;
     lastResult = res;
+    oneDone = '';
     renderStats();
     showResult();
     showBox('done');
@@ -988,16 +990,23 @@ const copyNext = document.getElementById('copy-next');
 let commands = [];
 let nextCmd = 0;
 
-// Как вставлять: «one» — одной командой в командный блок (по умолчанию),
+// Как вставлять: «one» — одной командой в чат (постройка кладётся в мир датапаком),
 // «chat» — по одной команде в чат. Выбор запоминается.
-const GIVE_BLOCK = '/give @s minecraft:command_block';
 let cmdMode = localStorage.getItem('cmdMode') === 'chat' ? 'chat' : 'one';
 document.querySelector(`#cmd-mode input[value="${cmdMode}"]`).checked = true;
+
+const worldSelect = document.getElementById('world-select');
+const worldNote = document.getElementById('world-note');
+const oneGo = document.getElementById('one-go');
+const oneCmd = document.getElementById('one-cmd');
+let worlds = [];
+let oneDone = ''; // команда для последней постройки, если её уже положили в мир
 
 function showResult() {
   for (const el of document.querySelectorAll('#build-done [data-mode]')) el.hidden = el.dataset.mode !== cmdMode;
   if (!lastResult) return;
-  showCommands(cmdMode === 'one' ? [GIVE_BLOCK, ...lastResult.one] : lastResult.commands);
+  if (cmdMode === 'chat') showCommands(lastResult.commands);
+  else loadWorlds();
 }
 
 document.getElementById('cmd-mode').addEventListener('change', (e) => {
@@ -1006,19 +1015,64 @@ document.getElementById('cmd-mode').addEventListener('change', (e) => {
   showResult();
 });
 
-// Команда для командного блока длинная: в списке показываем только начало.
-function shortText(text) {
-  if (text.length <= 160) return text;
-  return t(`${text.slice(0, 90)}… (${text.length.toLocaleString('ru-RU')} символов)`,
-    `${text.slice(0, 90)}… (${text.length.toLocaleString('en-US')} characters)`);
+// Миры выбранной сборки: папки instances/<сборка>/saves.
+async function loadWorlds() {
+  const keep = worldSelect.value || localStorage.getItem('buildWorld');
+  try {
+    worlds = (await invoke?.('builder_worlds', { instance: selected.id })) ?? [];
+  } catch {
+    worlds = [];
+  }
+  worldSelect.replaceChildren(...worlds.map((w) => new Option(w.folder, w.folder)));
+  if (worlds.some((w) => w.folder === keep)) worldSelect.value = keep;
+  renderOne();
 }
+
+function renderOne() {
+  const none = worlds.length === 0;
+  worldSelect.disabled = none;
+  oneGo.disabled = none;
+  worldNote.textContent = none
+    ? t(`В сборке «${instName(selected)}» пока нет миров. Запустите игру, создайте мир с читами, выйдите в меню и нажмите «Обновить».`,
+      `The “${instName(selected)}” instance has no worlds yet. Start the game, create a world with cheats, go back to the menu and press “Refresh”.`)
+    : t(`Миры сборки «${instName(selected)}».`, `Worlds of the “${instName(selected)}” instance.`);
+  oneGo.textContent = oneDone ? t('Скопировать команду ещё раз', 'Copy the command again') : t('Положить в мир и скопировать команду', 'Put into the world and copy the command');
+  oneCmd.hidden = !oneDone;
+  oneCmd.textContent = oneDone;
+}
+
+document.getElementById('world-refresh').addEventListener('click', loadWorlds);
+worldSelect.addEventListener('change', () => {
+  localStorage.setItem('buildWorld', worldSelect.value);
+  oneDone = '';
+  renderOne();
+});
+
+oneGo.addEventListener('click', async () => {
+  if (!lastResult) return;
+  try {
+    if (!oneDone) {
+      oneDone = await invoke('builder_to_world', {
+        instance: selected.id, world: worldSelect.value, title: lastResult.title, commands: lastResult.commands,
+      });
+      localStorage.setItem('buildWorld', worldSelect.value);
+    }
+    renderOne();
+    await navigator.clipboard.writeText(oneDone);
+    setStatus(t(`Скопировано: ${oneDone}. Вставьте в чат игры.`, `Copied: ${oneDone}. Paste it into the game chat.`));
+  } catch (err) {
+    setStatus(oneDone
+      ? t('Не удалось скопировать, выделите команду вручную', 'Could not copy, select the command by hand')
+      : String(err));
+  }
+});
 
 function showCommands(list) {
   commands = list;
   nextCmd = 0;
   cmdList.replaceChildren(...list.map((text, i) => {
     const li = document.createElement('li');
-    li.textContent = shortText(text);
+    li.textContent = text;
     li.title = t('Нажмите, чтобы скопировать', 'Click to copy');
     li.addEventListener('click', () => copyCommand(i));
     return li;
@@ -1034,15 +1088,6 @@ function renderNext() {
   if (nextCmd >= commands.length) {
     copyNext.textContent = t('Все команды скопированы', 'All commands copied');
     copyNext.disabled = true;
-  } else if (cmdMode === 'one') {
-    const parts = commands.length - 1;
-    copyNext.textContent = nextCmd === 0
-      ? t('Копировать: получить командный блок', 'Copy: get a command block')
-      : parts === 1
-        ? t('Копировать команду постройки', 'Copy the build command')
-        : t(`Копировать часть ${nextCmd} из ${parts} (каждую в свой командный блок)`, `Copy part ${nextCmd} of ${parts} (each into its own command block)`);
-    copyNext.disabled = false;
-    cmdList.children[nextCmd].scrollIntoView({ block: 'nearest' });
   } else {
     copyNext.textContent = t(`Копировать команду ${nextCmd + 1} из ${commands.length}`, `Copy command ${nextCmd + 1} of ${commands.length}`);
     copyNext.disabled = false;
@@ -1082,10 +1127,8 @@ function onLang(lang) {
   renderStats();
   renderModsFor();
   renderHits();
-  if (commands.length) {
-    [...cmdList.children].forEach((li, i) => { li.textContent = shortText(commands[i]); });
-    renderNext();
-  }
+  if (commands.length) renderNext();
+  if (lastResult) renderOne();
   if (!building) buildGo.textContent = t('Построить', 'Build');
   for (const li of cmdList.children) li.title = t('Нажмите, чтобы скопировать', 'Click to copy');
 }

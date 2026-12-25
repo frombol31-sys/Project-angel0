@@ -10,6 +10,7 @@ mod java;
 mod download;
 mod game;
 mod modrinth;
+mod datapack;
 
 use auth::{AccountInfo, AuthError, DeviceCode, Endpoints, Session};
 use serde::{Deserialize, Serialize};
@@ -682,10 +683,30 @@ struct BuildResult {
     title: String,
     summary: String,
     commands: Vec<String>,
-    /// Та же постройка одной командой для командного блока (если большая, несколько).
-    one: Vec<String>,
     blocks: i64,
     skipped: usize,
+}
+
+/// Миры сборки, в которые можно положить постройку.
+#[tauri::command]
+fn builder_worlds(app: AppHandle, instance: String) -> Result<Vec<datapack::World>, String> {
+    Ok(datapack::worlds(&instance_dir(&app, &instance)?))
+}
+
+/// Кладёт постройку в мир датапаком и возвращает одну команду для чата.
+#[tauri::command]
+fn builder_to_world(
+    app: AppHandle,
+    instance: String,
+    world: String,
+    title: String,
+    commands: Vec<String>,
+) -> Result<String, String> {
+    let game = instance_dir(&app, &instance)?;
+    let dir = datapack::world_dir(&game, &world)
+        .ok_or_else(|| lang::tr("Мир не найден. Нажмите «Обновить» и выберите его снова.", "World not found. Press “Refresh” and choose it again."))?;
+    datapack::add_build(&dir, &title, &commands)
+        .map_err(|e| trf!("Не удалось записать постройку в мир: {}", "Could not write the build into the world: {}", e))
 }
 
 #[tauri::command]
@@ -739,11 +760,9 @@ async fn builder_generate(
         ));
     }
 
-    let one = builder::one_commands(&commands, builder::ONE_COMMAND_LIMIT);
     Ok(BuildResult {
         title: plan.title,
         summary: plan.summary,
-        one,
         commands,
         blocks: stats.blocks,
         skipped: stats.skipped,
@@ -797,6 +816,8 @@ pub fn run() {
             instance_mods,
             instance_remove_mod,
             instance_delete,
+            builder_worlds,
+            builder_to_world,
             mods_search,
             mods_install,
             instance_open_folder,
