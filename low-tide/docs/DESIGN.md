@@ -8,6 +8,10 @@
 
 Units are metres. x is east, z is south, y is up. A yaw of 0 faces +z.
 
+## Extras
+
+`src/sim/extras.js` holds the helicopter, roadblocks, grenades, ramps, bundles, muggings and achievements; `src/render/extras.js` draws them. Bundle spots are found by flood-filling each block from the street, so every one can be walked to. Progress is stored under `ex` in the save; saves made before it existed load with everything still to find. Tuned cars get a private copy of their spec, the shared vehicle table is never changed.
+
 ## Keeping it fast
 
 - Ground and facades use texture arrays, so the city is a handful of draw calls. Props, wheels and vehicles are instanced, with a simpler mesh at distance.

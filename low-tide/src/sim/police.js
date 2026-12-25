@@ -22,10 +22,10 @@ export class Police {
     const w = this.w, P = w.player;
     for (let i = this.pending.length - 1; i >= 0; i--) { const p = this.pending[i]; if (p.wit.dead || p.wit.gone) { this.pending.splice(i, 1); continue; } if ((p.t -= dt) <= 0) { this.pending.splice(i, 1); this.add(p.amt); } }
     if (!this.stars) { this.heat = Math.max(0, this.heat - dt * 1.2); return; }
-    let seen = false; for (const c of w.chars) if (c.kind === 'cop' && !c.dead) { const R = P.veh ? 85 : P.crouch ? 28 : 60, q = c.veh || c; c.sees = dist2(q, P) < R * R && los(w.city, q, P, 1.4); if (c.sees) seen = true; }
+    let seen = false; for (const c of w.chars) if (c.kind === 'cop' && !c.dead) { const R = P.veh ? 85 : P.crouch ? 28 : 60, q = c.veh || c; c.sees = dist2(q, P) < R * R && los(w.city, q, P, 1.4); if (c.sees) seen = true; } if (w.ex.heli?.sees) seen = true;
     this.seen = seen; if (seen) { this.lost = 0; this.last = { x: P.x, z: P.z }; } else { this.lost += dt; if (this.lost > this.escapeTime()) { this.clear(); return; } }
     // reinforcements
-    this.spawnT -= dt; const units = w.vehicles.filter(v => v.unit && !v.dead && v.crew > 0), want = [0, 1, 2, 3, 5, 6][this.stars]; for (const v of w.vehicles) if (v.unit) v.crew = w.chars.filter(c => c.unit === v && !c.dead).length;
+    this.spawnT -= dt; const units = w.vehicles.filter(v => v.unit && !v.dead && v.crew > 0 && !(v.hold > w.time)), want = [0, 1, 2, 3, 5, 6][this.stars]; for (const v of w.vehicles) if (v.unit) v.crew = w.chars.filter(c => c.unit === v && !c.dead).length;
     if (units.length < want && this.spawnT <= 0) { this.spawnT = 2.5; this.spawnUnit(); }
     for (const v of w.vehicles) if (v.patrol && !v.unit && v.driver && dist2(v, P) < 110 * 110) { v.unit = true; v.patrol = false; v.driver.unit = v; v.siren = true; v.keep = true; v.crew = 1; }
     for (const v of w.vehicles) if (v.unit && dist2(v, P) > 230 * 230) { for (const c of w.chars) if (c.unit === v) w.removeChar(c); w.removeVehicle(v); }
@@ -49,7 +49,8 @@ export class Police {
     const w = this.w, P = w.player; if (c.stun > 0) { c.stun -= dt; c.move = 0; c.anim = 'idle'; return; }
     if (!this.stars) { c.aiming = false; const v = c.unit; if (v && !v.dead && !v.gone && !v.driver) { const d = dist(c, v); if (d < 3.2) { w.seat(c, v); v.siren = false; v.keep = false; const l = this.lane(v); startAI(v, w.city, l.id, l.from, w.rng); v.patrol = true; v.unit = false; return; } go(c, heading(v.x - c.x, v.z - c.z), 2.2, dt); } else { c.anim = 'idle'; c.move = 0; } if (c.leave !== undefined && (c.leave -= dt) < 0 && dist2(c, P) > 900 && !w.visible(c)) w.removeChar(c); return; }
     const d = dist(c, P), a = heading(P.x - c.x, P.z - c.z), sees = c.sees; c.strafe = (c.strafe || 0) - dt;
-    if (P.veh && Math.abs(speedOf(P.veh)) > 5 && c.unit && !c.unit.dead && !c.unit.gone && d > 14) { const v = c.unit, e = dist(c, v); if (e < 3.4) { w.seat(c, v, v.driver ? 1 : 0); return; } go(c, heading(v.x - c.x, v.z - c.z), 5.4, dt); c.aiming = false; return; }
+    const hold = c.unit?.hold > w.time; if (hold && d > 38) { c.move = 0; c.anim = 'move'; c.aiming = true; c.yaw = dampAngle(c.yaw, a, 6, dt); return; }
+    if (!hold && P.veh && Math.abs(speedOf(P.veh)) > 5 && c.unit && !c.unit.dead && !c.unit.gone && d > 14) { const v = c.unit, e = dist(c, v); if (e < 3.4) { w.seat(c, v, v.driver ? 1 : 0); return; } go(c, heading(v.x - c.x, v.z - c.z), 5.4, dt); c.aiming = false; return; }
     const lethal = this.stars >= 2; if (sees && lethal && d < 38) { c.aiming = true; c.yaw = dampAngle(c.yaw, a, 9, dt); if (d > 12) { c.move = 2.4; c.moveYaw = a; } else { if (c.strafe <= 0) { c.strafe = w.rng.range(1, 2.6); c.sd = w.rng.pick([-1, 0, 1]); } c.move = c.sd ? 1.6 : 0; c.moveYaw = a + c.sd * 1.57; } c.anim = 'move'; w.npcShoot(c, P, d); return; }
     c.aiming = false; const T = sees ? P : this.last; if (d < 1.5 && sees) { c.move = 0; c.anim = 'fight'; c.yaw = dampAngle(c.yaw, a, 10, dt); if (this.stars <= 2 && (P.move || 0) > 2.5) w.melee(c); return; }
     if (sees) { c.route = null; go(c, a, 5.6, dt); } else { if (!c.route || c.rt <= 0) { c.route = walkPath(w, c, T); c.ri = 0; c.rt = 5; } c.rt -= dt; const q = c.route[c.ri]; if (!q) { go(c, c.yaw + .5 * dt, 1.2, dt); return; } if (Math.hypot(q.x - c.x, q.z - c.z) < 1.5) c.ri++; go(c, heading(q.x - c.x, q.z - c.z), 4.6, dt); }

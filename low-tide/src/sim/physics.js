@@ -5,21 +5,29 @@ import { VEHICLES } from './data.js';
 let VID = 1;
 export function makeVehicle(type, x, z, yaw, paint) {
   const s = VEHICLES[type];
-  return { id: VID++, type, spec: s, x, z, y: groundY(x, z), yaw, vx: 0, vz: 0, w: 0, steer: 0, hp: s.hp, paint: s.paint ?? paint ?? 0x888888, driver: null, passengers: [], ctl: { throttle: 0, brake: 0, steer: 0, hand: false }, roll: 0, pitch: 0, spin: 0, brakeLight: false, skid: 0, siren: false, horn: 0, dead: false, burn: 0, lights: false, ai: null, owned: false, stolen: false, hitCool: 0, age: 0, power: 1 };
+  return { id: VID++, type, spec: s, x, z, y: groundY(x, z), yaw, vx: 0, vz: 0, w: 0, steer: 0, hp: s.hp, paint: s.paint ?? paint ?? 0x888888, driver: null, passengers: [], ctl: { throttle: 0, brake: 0, steer: 0, hand: false }, roll: 0, pitch: 0, spin: 0, brakeLight: false, skid: 0, siren: false, horn: 0, vy: 0, fl: groundY(x, z), nos: 1, mods: null, dead: false, burn: 0, lights: false, ai: null, owned: false, stolen: false, hitCool: 0, age: 0, power: 1 };
 }
+/** bolt-on upgrades change a private copy of the spec, never the shared table */
+export function applyMods(v, mods) {
+  const s = VEHICLES[v.type], m = v.mods = { engine: 0, tyres: 0, armour: 0, nitro: 0, ...mods }, k = v.hp / v.spec.hp;
+  v.spec = { ...s, accel: s.accel * (1 + m.engine * .13), vmax: s.vmax * (1 + m.engine * .05), grip: s.grip * (1 + m.tyres * .11), brake: s.brake * (1 + m.tyres * .1), hp: Math.round(s.hp * (1 + m.armour * .45)) }; v.hp = v.spec.hp * k; return v;
+}
+function floorAt(ramps, x, z) { let y = groundY(x, z), on = null; for (const r of ramps) { const dx = x - r.x, dz = z - r.z; if (dx * dx + dz * dz > 40) continue; const s = Math.sin(r.yaw), c = Math.cos(r.yaw), f = dx * s + dz * c, l = dx * c - dz * s; if (Math.abs(f) <= r.len / 2 && Math.abs(l) <= r.w / 2) { y += r.h * (f / r.len + .5); on = r; } } return { y, on }; }
+export { floorAt };
 export const fwd = (v) => [Math.sin(v.yaw), Math.cos(v.yaw)];
 export const speedOf = (v) => v.vx * Math.sin(v.yaw) + v.vz * Math.cos(v.yaw);
 
 /** Arcade bicycle model: longitudinal engine/brake + friction-limited lateral slip and yaw. */
-export function stepVehicle(v, dt, wet = 0) {
+export function stepVehicle(v, dt, wet = 0, ramps = NONE) {
+  if (v.air) return fly(v, dt, ramps);
   const s = v.spec, c = v.ctl, sn = Math.sin(v.yaw), cs = Math.cos(v.yaw);
   let vf = v.vx * sn + v.vz * cs, vl = v.vx * cs - v.vz * sn; // lateral: +right
-  const offroad = v.z > 292 ? .55 : 1, grip = s.grip * (1 - wet * .22) * offroad * (.85 + .15 * v.power);
+  const offroad = v.z > 292 ? .55 : 1, grip = s.grip * (1 - wet * .22) * (v.flat ? .62 : 1) * offroad * (.85 + .15 * v.power);
   const alive = !v.dead && v.hp > 0, thr = alive ? c.throttle : 0;
   v.steer = damp(v.steer, clamp(c.steer, -1, 1), 9, dt);
   const smax = .62 / (1 + (vf / 15) ** 2 * .9);
   let a = 0;
-  if (thr > 0) a += thr * s.accel * v.power * Math.max(0, 1 - (Math.max(0, vf) / (s.vmax * v.power)) ** 2) * (vf < 0 ? 2 : 1) * (.55 + .45 * offroad);
+  const top = s.vmax * v.power * (v.flat ? .5 : 1) * (v.boost ? 1.22 : 1); if (thr > 0) a += thr * s.accel * v.power * (v.boost ? 2 : 1) * Math.max(0, 1 - (Math.max(0, vf) / top) ** 2) * (vf < 0 ? 2 : 1) * (.55 + .45 * offroad);
   if (c.brake > 0) a -= vf > .6 ? c.brake * s.brake * (1 - wet * .2) : (alive ? c.brake * s.accel * .55 * Math.max(0, 1 + vf / 11) : 0);
   if (c.hand) a -= Math.sign(vf) * Math.min(Math.abs(vf) / dt, 6);
   a -= vf * .012 + vf * Math.abs(vf) * .0009 + (Math.abs(vf) > .1 ? Math.sign(vf) * (thr || c.brake ? .15 : .9) : 0);
@@ -35,10 +43,17 @@ export function stepVehicle(v, dt, wet = 0) {
   // velocity stays in world space, so turning naturally generates slip
   const sn2 = sn, cs2 = cs; v.vx = sn2 * vf + cs2 * vl; v.vz = cs2 * vf - sn2 * vl;
   v.x += v.vx * dt; v.z += v.vz * dt; clampToWorldVel(v, s.hl * .8);
-  v.y = damp(v.y, groundY(v.x, v.z), 14, dt);
+  let F = floorAt(ramps, v.x, v.z); if (F.on && F.y - v.fl > .7) { v.x -= v.vx * dt * 1.5; v.z -= v.vz * dt * 1.5; v.vx *= -.3; v.vz *= -.3; F = floorAt(ramps, v.x, v.z); }
+  if (F.y < v.fl - .3 && v.ramp) { v.air = { x: v.x, z: v.z, t: 0, ramp: v.ramp }; v.vy = Math.min(9, v.climb || 0); v.y = v.fl; v.ramp = null; v.speed = vf; return; }
+  if (F.on) { v.climb = Math.max(0, (F.y - v.fl) / dt); v.y = damp(v.y, F.y, 45, dt); } else v.y = damp(v.y, F.y, 14, dt); v.ramp = F.on; v.fl = F.y;
   v.brakeLight = alive && (c.brake > .05 && vf > -.5 || c.hand); v.spin += vf * dt / .35;
-  v.pitch = damp(v.pitch, clamp(-(vf - vf0) / dt * .0042, -.05, .05), 7, dt); v.roll = damp(v.roll, clamp(-v.w * vf * .0052, -.075, .075), 6, dt);
+  v.pitch = damp(v.pitch, F.on ? -Math.atan2(v.climb, Math.max(4, Math.hypot(v.vx, v.vz))) : clamp(-(vf - vf0) / dt * .0042, -.05, .05), F.on ? 16 : 7, dt); v.roll = damp(v.roll, clamp(-v.w * vf * .0052, -.075, .075), 6, dt);
   v.speed = vf; v.hitCool = Math.max(0, v.hitCool - dt); v.horn = Math.max(0, v.horn - dt);
+}
+const NONE = [];
+function fly(v, dt, ramps) {
+  v.air.t += dt; v.vy -= 13.5 * dt; v.x += v.vx * dt; v.z += v.vz * dt; v.y += v.vy * dt; v.yaw = wrap(v.yaw + v.w * dt); v.w *= 1 - dt; clampToWorldVel(v, v.spec.hl * .8); v.skid = 0; v.speed = speedOf(v); v.spin += v.speed * dt / .35; v.hitCool = Math.max(0, v.hitCool - dt);
+  v.pitch = damp(v.pitch, clamp(-Math.atan2(v.vy, Math.max(6, Math.hypot(v.vx, v.vz))), -.3, .3), 3, dt); v.roll = damp(v.roll, 0, 2, dt); const F = floorAt(ramps, v.x, v.z); if (v.y <= F.y) { v.landed = { ...v.air, vy: v.vy }; v.y = v.fl = F.y; v.vy = 0; v.air = null; v.ramp = F.on; }
 }
 function clampToWorldVel(v, r) { const x = v.x, z = v.z; clampToWorld(v, r); if (v.x !== x) v.vx *= -.2; if (v.z !== z) v.vz *= -.2; }
 
@@ -68,7 +83,7 @@ function impulse(v, cx, cz, nx, nz, e, other) {
 export function vehicleVsStatic(v, city, cb) {
   const R = v.spec.hl + 1.2, list = city.hash.query(v.x - R, v.z - R, v.x + R, v.z + R, v._q ??= []);
   for (const c of list) {
-    if (c.off) continue;
+    if (c.off || v.air && v.y > c.h) continue;
     if (c.t === 0) {
       const P = corners(v), B = [[c.x0, c.z0], [c.x1, c.z0], [c.x1, c.z1], [c.x0, c.z1]], m = sat(P, B, [[1, 0], [0, 1], ...axesOf(v)]); if (!m) continue;
       let px = 0, pz = 0, n = 0; for (const [x, z] of P) if (x > c.x0 - .02 && x < c.x1 + .02 && z > c.z0 - .02 && z < c.z1 + .02) { px += x; pz += z; n++; }
@@ -84,7 +99,7 @@ export function vehicleVsStatic(v, city, cb) {
   }
 }
 export function vehicleVsVehicle(a, b, cb) {
-  const dx = a.x - b.x, dz = a.z - b.z, R = a.spec.hl + b.spec.hl + .6; if (dx * dx + dz * dz > R * R) return;
+  const dx = a.x - b.x, dz = a.z - b.z, R = a.spec.hl + b.spec.hl + .6; if (dx * dx + dz * dz > R * R || Math.abs(a.y - b.y) > 1.35) return;
   const A = corners(a), B = corners(b), m = sat(A, B, [...axesOf(a), ...axesOf(b)]); if (!m) return;
   let px = 0, pz = 0, n = 0; for (const [x, z] of A) if (inside(B, x, z, b)) { px += x; pz += z; n++; } for (const [x, z] of B) if (inside(A, x, z, a)) { px += x; pz += z; n++; }
   if (!n) { px = (a.x + b.x) / 2; pz = (a.z + b.z) / 2; n = 1; }
@@ -103,7 +118,7 @@ export function charVsStatic(p, city, r = .32) {
 }
 export function charVsVehicle(p, v, r = .3) {
   const dx = p.x - v.x, dz = p.z - v.z; if (dx * dx + dz * dz > 16) return null;
-  const s = Math.sin(v.yaw), c = Math.cos(v.yaw), lf = dx * s + dz * c, ll = dx * c - dz * s, L = v.spec.hl + r, W = v.spec.hw + r; if (Math.abs(lf) > L || Math.abs(ll) > W || p.y - v.y > v.spec.h) return null;
+  const s = Math.sin(v.yaw), c = Math.cos(v.yaw), lf = dx * s + dz * c, ll = dx * c - dz * s, L = v.spec.hl + r, W = v.spec.hw + r; if (Math.abs(lf) > L || Math.abs(ll) > W || p.y - v.y > v.spec.h || v.y - p.y > 1.7) return null;
   const pf = L - Math.abs(lf), pl = W - Math.abs(ll); let nf = 0, nl = 0; if (pf < pl) nf = Math.sign(lf) * pf; else nl = Math.sign(ll) * pl;
   p.x += nf * s + nl * c; p.z += nf * c - nl * s; const l = Math.hypot(nf, nl) || 1, nx = (nf * s + nl * c) / l, nz = (nf * c - nl * s) / l;
   return { rel: (v.vx - (p.vx || 0)) * nx + (v.vz - (p.vz || 0)) * nz, nx, nz };

@@ -19,6 +19,11 @@ export const WEAPONS = {
   smg:     { name: 'Wasp SMG', dmg: 15, rate: .075, range: 60, spread: .034, mag: 32, reload: 1.7, price: 1900, ammoPrice: 90, slot: 2, auto: true, noise: 45 },
   shotgun: { name: 'Breaker 12', dmg: 13, pellets: 8, rate: .8, range: 28, spread: .065, mag: 6, reload: 2.2, price: 2400, ammoPrice: 80, slot: 3, noise: 55 },
   rifle:   { name: 'Halberd AR', dmg: 29, rate: .105, range: 120, spread: .013, mag: 30, reload: 1.9, price: 5200, ammoPrice: 160, slot: 4, auto: true, noise: 60 },
+  grenade: { name: 'Pineapple', thrown: true, dmg: 0, rate: .9, range: 40, spread: 0, mag: 1, reload: .7, price: 900, ammoPrice: 350, slot: 5, noise: 20 },
+};
+export const TUNE = {
+  engine: { name: 'Engine', max: 3, base: 900, k: .06, text: 'Quicker off the line, higher top speed' }, tyres: { name: 'Tyres and suspension', max: 2, base: 700, k: .04, text: 'More grip, shorter braking' },
+  armour: { name: 'Body plating', max: 2, base: 1100, k: .05, text: 'Takes a lot more punishment' }, nitro: { name: 'Nitrous', max: 1, base: 3200, k: .05, text: 'Hold Shift for a burst. Refills by itself' },
 };
 export const FOOD = [{ id: 'coffee', name: 'Black coffee', price: 6, hp: 15 }, { id: 'noodles', name: 'Heron noodles', price: 18, hp: 45 }, { id: 'plate', name: 'The Blue Plate', price: 32, hp: 100 }];
 export const OUTFITS = [{ id: 'player', name: 'Red leather', price: 0 }, { id: 'm2', name: 'Grey zip-up', price: 180 }, { id: 'm3', name: 'Dock crew tee', price: 220 }, { id: 'm4', name: 'Track jacket', price: 350 }, { id: 'm5', name: 'Charcoal suit', price: 1400 }];

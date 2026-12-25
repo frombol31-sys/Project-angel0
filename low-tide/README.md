@@ -21,7 +21,9 @@ It needs WebGL 2. Quality is guessed from the graphics card on first run; change
 | Sprint, jump or handbrake, crouch | Shift, Space, C |
 | Enter or leave a vehicle | F |
 | Use, talk, shop, start a mission | E |
-| Reload, choose weapon | R, 1 to 5 or wheel |
+| Reload, choose weapon | R, 1 to 6 or wheel |
+| Nitrous in a tuned car | Shift |
+| Photo mode | O |
 | Horn, radio, look behind | H, Q, B |
 | Map, pause | M, P |
 
@@ -30,10 +32,12 @@ Gamepads and touch screens work too.
 ## What is in it
 
 - A street grid with a downtown, brick quarter, seafront, park, port and pier, with traffic lights the traffic obeys
-- Ten story missions, plus courier runs and a street race
+- Ten story missions, plus courier runs, taxi shifts and three street races, two of them against rival drivers
 - Ten vehicles to steal, nine of them for sale, with respray, repair and a chop shop
 - Residents with homes, jobs and daily schedules; they flee, fight back or call the police
-- Five wanted levels: patrol cars that shoot from two stars, ram from three and bring tactical units from four, with a search you can escape
+- Five wanted levels: patrol cars that shoot from two stars, ram from three and bring tactical units from four, with a search you can escape. From three stars expect roadblocks with spike strips and a helicopter with a searchlight, which can be shot down
+- Grenades, muggers to chase down, six stunt ramps, 24 hidden bundles, 16 achievements and a photo mode
+- Engine, tyre, plating and nitrous upgrades for cars you own, kept in the save
 - Gun shops, food, clothes, a car dealer, respray shops, three businesses that earn money
 - Day and night, rain and wet streets, reflections, dynamic shadows, three procedural radio stations
 - Three save slots, autosave, and save codes to move a game to another device
@@ -41,8 +45,8 @@ Gamepads and touch screens work too.
 ## Tests
 
 ```
-npm test                     # simulation: 43 tests, no browser needed
-npm run build && npm run e2e # 10 browser tests with real input; needs Playwright
+npm test                     # simulation: 55 tests, no browser needed
+npm run build && npm run e2e # 13 browser tests with real input; needs Playwright
 SHARD=0/2 npm run e2e        # half of them, to run two halves side by side
 ```
 

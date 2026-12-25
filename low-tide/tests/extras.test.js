@@ -1,0 +1,39 @@
+import { test, expect } from 'vitest';
+import { mk, quiet, run, tele, heading, dist } from './helpers.js';
+import { applyMods, stepVehicle } from '../src/sim/physics.js';
+import { RAMPS } from '../src/sim/extras.js';
+import { VEHICLES } from '../src/sim/data.js';
+import { serialize, apply } from '../src/sim/save.js';
+const jump = (w, r, type = 'sport', sp = 24) => { const v = w.addVehicle(type, r.x - Math.sin(r.yaw) * 14, r.z - Math.cos(r.yaw) * 14, r.yaw); tele(w, v); w.seat(w.player, v); v.vx = Math.sin(r.yaw) * sp; v.vz = Math.cos(r.yaw) * sp; return v; };
+
+test('every ramp throws a car clear and lands it upright on the ground', () => {
+  for (const r of RAMPS) { const w = quiet(), v = jump(w, r); let hop = 0, got = null; w.ev.on('stunt', s => { got = s; }); run(w, 3, { throttle: .3 }, () => { hop = Math.max(hop, v.y); }); expect(hop, r.id).toBeGreaterThan(1.8); expect(got, r.id).toBeTruthy(); expect(got.first).toBe(true); expect(got.d).toBeGreaterThan(14); expect(got.d).toBeLessThan(60); expect(v.air).toBeFalsy(); expect(v.y).toBeLessThan(.4); expect(v.dead).toBe(false); }
+});
+test('driving into the high end of a ramp stops the car', () => { const w = quiet(), r = RAMPS[2], v = w.addVehicle('sedan', r.x + Math.sin(r.yaw) * 12, r.z + Math.cos(r.yaw) * 12, r.yaw + Math.PI); tele(w, v); w.seat(w.player, v); run(w, 2.5, { throttle: 1 }); expect(v.y).toBeLessThan(.5); expect(v.z).toBeGreaterThan(r.z); });
+test('grenades fly, bounce and hurt what is near', () => {
+  const w = quiet(), P = w.player; tele(w, { x: -72, z: -60 }); const c = w.spawnChar('gang', -72, -42, 0, { hp: 80 }), far = w.spawnChar('gang', -72, -28, 0, { hp: 80 }); c.stun = far.stun = 99; w.giveWeapon('grenade', 2); w.selectWeapon('grenade'); run(w, .4); let booms = 0; w.ev.on('explode', () => booms++);
+  const ray = { ox: P.x, oy: 1.6, oz: P.z, dx: 0, dy: -.12, dz: .99 }; w.update(1 / 60, { fire: true, firePressed: true, yaw: 0, ray }); expect(w.ex.shots.length).toBe(1); run(w, 3, { yaw: 0 }); expect(booms).toBe(1); expect(c.dead).toBe(true); expect(far.dead).toBe(false); expect(P.weapons.grenade).toEqual({ clip: 1, ammo: 1 });
+});
+test('tuning makes a real difference and never touches the shared table', () => {
+  const base = JSON.stringify(VEHICLES), w = quiet(), top = (m, boost) => { const v = w.addVehicle('sedan', 0, 0, 0); if (m) applyMods(v, m); v.ctl.throttle = 1; v.boost = boost; for (let i = 0; i < 300; i++) { v.z = 0; stepVehicle(v, 1 / 60); } return v.speed; }; const a = top(), b = top({ engine: 3 }), c = top({ engine: 3, nitro: 1 }, true); expect(b).toBeGreaterThan(a * 1.08); expect(c).toBeGreaterThan(b * 1.05); expect(JSON.stringify(VEHICLES)).toBe(base);
+  w.eco.cash = 99999; const v = w.eco.buyCar('sedan'); w.seat(w.player, v); for (const k of ['engine', 'engine', 'nitro', 'armour']) expect(w.eco.tune(v, k), k).toBe(true); expect(w.eco.tune(v, 'nitro')).toBe(false); expect(v.spec.hp).toBeGreaterThan(110); expect(w.eco.garage[0].mods).toMatchObject({ engine: 2, nitro: 1, armour: 1 });
+  run(w, 1, { throttle: 1, nitro: true }); expect(v.nos).toBeLessThan(.8); const w2 = mk(); expect(apply(w2, serialize(w))).toBe(true); expect(w2.eco.garage[0].mods.engine).toBe(2); expect(w2.eco.retrieve(0, w2.city.pois.safehouse).spec.accel).toBeCloseTo(v.spec.accel);
+});
+test('helicopter hunts at three stars, can be shot down and leaves when you escape', () => {
+  const w = quiet(), P = w.player; P.god = true; tele(w, { x: -72, z: -60 }); w.police.set(3); let near = 1e9; run(w, 25, {}, () => { const h = w.ex.heli; if (h) near = Math.min(near, dist(h, P)); if (h?.sees) return true; }); expect(near).toBeLessThan(62); expect(w.ex.heli.sees).toBe(true); const h = w.ex.heli; w.ex.hitHeli(300, P); expect(h.down).toBe(true); run(w, 8, {}, () => !w.ex.heli); expect(w.ex.heli).toBe(null); expect(w.ex.n.heli).toBe(1);
+  const u = quiet(); u.player.god = true; tele(u, { x: -72, z: -60 }); u.police.set(3); run(u, 6); expect(u.ex.heli).toBeTruthy(); u.police.clear(); run(u, 30); expect(u.ex.heli).toBe(null);
+});
+test('bullets aimed at the helicopter hit it', () => { const w = quiet(), P = w.player; P.god = true; tele(w, { x: -72, z: -60 }); w.ex.heli = { x: -72, z: -35, y: 30, vx: 0, vz: 0, yaw: 0, hp: 260, spin: 0, cool: 99, tilt: 0 }; w.police.set(3); const dy = 28.6, dz = 25, L = Math.hypot(dy, dz); expect(w.trace(P.x, 1.4, P.z, 0, dy / L, dz / L, 120, P).heli).toBe(true); });
+test('roadblocks appear ahead of a fleeing car and spikes burst its tyres', () => {
+  const w = mk({ peds: 0, traffic: 0, noHeli: true }), P = w.player; P.god = true; const v = w.addVehicle('sport', -20, 230, Math.PI); tele(w, v); w.seat(P, v); w.police.set(3); w.ex.blockT = 0; let blk = null; w.ev.on('roadblock', c => { blk = c; }); for (let i = 0; i < 400 && !blk; i++) { v.vx = 0; v.vz = -20; v.x = -20; v.hp = 100; w.update(1 / 60, { throttle: 1 }); } expect(blk).toBeTruthy(); expect(blk.z).toBeLessThan(v.z - 60); const s = w.ex.spikes[0]; Object.assign(v, { x: s.x, z: s.z + 4, vx: 0, vz: -15, yaw: Math.PI }); run(w, .5, {}); expect(v.flat).toBe(true); w.police.clear(); expect(w.eco.respray(v, 1) || w.eco.cash < 5000).toBe(true);
+});
+test('bundles are reachable, pay once and survive a save', () => {
+  const w = quiet(); expect(w.ex.stash.length).toBe(24); const s = w.ex.stash[3], c0 = w.eco.cash; tele(w, s); run(w, .2); expect(dist(w.player, s)).toBeLessThan(.3); expect(w.ex.found.has(3)).toBe(true); expect(w.eco.cash).toBe(c0 + 250); const u = quiet(); apply(u, serialize(w)); expect(u.ex.found.has(3)).toBe(true); expect(u.pickups.filter(p => p.type === 'stash').length).toBe(23);
+  const old = serialize(w); delete old.ex; expect(apply(u, old)).toBe(true); expect(u.ex.found.size).toBe(0);
+});
+test('a mugger runs, can be stopped and the bag pays', () => { const w = quiet(), P = w.player; tele(w, { x: -72, z: -60 }); const c = w.spawnChar('civ', -72, -40, 0, { state: 'routine' }), T = w.ex.mug(c), d = dist(T, P); run(w, 4); expect(dist(T, P)).toBeGreaterThan(d + 6); w.hurt(T, 99, P, {}); const bag = w.pickups.find(p => p.type === 'bag'); expect(bag).toBeTruthy(); const c0 = w.eco.cash; tele(w, bag); run(w, .2); expect(w.eco.cash).toBeGreaterThan(c0); expect(w.ex.n.thief).toBe(1); expect(w.police.stars).toBe(0); });
+test('a taxi shift takes three fares and pays with tips', () => { const w = quiet(), v = w.addVehicle('taxi', -20, 200, 0); w.seat(w.player, v); const c0 = w.eco.cash; expect(w.missions.start(w.missions.taxi())).toBe(true); let rode = 0; for (let i = 0; i < 30 && w.missions.active; i++) { const t = w.missions.target; if (t) { tele(w, t); } run(w, .1); rode = Math.max(rode, v.passengers.length); } expect(w.missions.active).toBe(null); expect(rode).toBe(1); expect(v.passengers.length).toBe(0); expect(w.eco.cash).toBeGreaterThan(c0 + 400); expect(w.ex.n.taxi).toBe(1); });
+test('rivals finish each new street race, and the player can win', () => {
+  for (const i of [1, 2]) { const w = quiet(), v = w.addVehicle('sport', 0, 0, 0); tele(w, { x: 0, z: 262 }); w.seat(w.player, v); w.player.god = true; const def = w.missions.races()[i]; let why; w.ev.on('mission', e => { if (e.type !== 'start') why = e.type; }); w.missions.start(def); tele(w, w.missions.target); run(w, 4.5); expect(w.missions.active.step.t).toBe('race'); run(w, 150, {}, () => !w.missions.active || w.missions.active.tag.riv.some(q => q.lap >= 4)); expect(Math.max(...w.missions.active.tag.riv.map(q => q.lap || 0)), def.id).toBeGreaterThanOrEqual(4); for (let k = 0; k < 12 && w.missions.active; k++) { tele(w, w.missions.target); run(w, .05); } expect(why, def.id).toBe('pass'); expect(w.ex.n.races).toContain(def.id); }
+});
+test('achievements fire once', () => { const w = quiet(); let n = 0; w.ev.on('achievement', () => n++); w.missions.done.add('homecoming'); run(w, 3); expect(n).toBe(1); expect(w.ex.ach.has('start')).toBe(true); void heading; });
